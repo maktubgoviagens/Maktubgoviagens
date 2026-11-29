@@ -926,6 +926,12 @@ button,select,textarea,input{font-size:16px}
 .seg{border-radius:12px;overflow:hidden}
 .seg button,.gjseg button,.kc .mv button,.obs button,.resq button{text-transform:none;letter-spacing:.01em;font-size:14px}
 .seg button{min-height:44px}
+/* fileira de abas da ficha: rola na horizontal com o dedo (o .seg acima tem overflow:hidden e vencia o .fseg da linha de cima);
+   sem barra de rolagem e com um esmaecido na borda direita enquanto houver mais abas */
+.seg.fseg{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain;white-space:nowrap;scrollbar-width:none}
+.seg.fseg::-webkit-scrollbar{display:none}
+.seg.fseg button{flex:1 0 auto;white-space:nowrap}
+.seg.fseg.tem-mais{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)}
 /* forma de compra do bloco (ida e volta com fornecedores diferentes): quatro opções em duas linhas, cabe no celular */
 .seg-2x2 .seg{display:grid;grid-template-columns:1fr 1fr}
 .seg-2x2 .seg button:nth-child(-n+2){border-bottom:1px solid var(--linha)}
@@ -7806,6 +7812,29 @@ function telaClientes(P) {
   P.querySelectorAll('.chips button').forEach(b => b.onclick = () => { FILTRO = b.dataset.f; telaClientes(P); });
   P.querySelectorAll('[data-c]').forEach(b => b.onclick = () => abrirFicha(b.dataset.c));
 }
+/* ---------- fileiras de abas que rolam na horizontal (.seg.fseg) ----------
+   A ficha é redesenhada a cada toque numa aba: a posição da rolagem é guardada e devolvida,
+   a aba escolhida rola para ficar inteira na tela (só na horizontal) e o esmaecido da direita
+   aparece enquanto houver mais abas. Com reduzir movimento, sem animação. */
+const FILEIRA_X = {};
+function ligarFileira(el) {
+  if (!el || el._fileira) return; el._fileira = true;
+  const k = el.id || 'fileira';
+  const marca = () => el.classList.toggle('tem-mais', el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  if (FILEIRA_X[k] != null) el.scrollLeft = FILEIRA_X[k];
+  el.addEventListener('scroll', () => { FILEIRA_X[k] = el.scrollLeft; marca(); }, { passive: true });
+  const on = el.querySelector('button.on');
+  if (on) {
+    const r = el.getBoundingClientRect(), b = on.getBoundingClientRect(), folga = 44;
+    const alvo = b.left < r.left ? el.scrollLeft - (r.left - b.left) - 8 : b.right > r.right - folga ? el.scrollLeft + (b.right - r.right) + folga : null;
+    if (alvo !== null) { const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches; el.scrollTo({ left: Math.max(0, alvo), behavior: reduz ? 'auto' : 'smooth' }); }
+  }
+  marca();
+}
+const ligarFileiras = (raiz) => (raiz || document).querySelectorAll('.seg.fseg').forEach(ligarFileira);
+window.ligarFileiras = ligarFileiras;
+addEventListener('resize', () => document.querySelectorAll('.seg.fseg').forEach(el => el.classList.toggle('tem-mais', el.scrollLeft + el.clientWidth < el.scrollWidth - 2)));
+
 /* ---------- ficha do cliente da Gestão ---------- */
 let FI_ABA = 'resumo', FI_FORM = null, FI_PRE = null;
 const PROG_PADRAO = ['Livelo', 'Esfera', 'Smiles', 'LATAM Pass', 'Azul Fidelidade', 'TAP Miles&Go', 'Iberia Plus', 'British Airways Executive Club', 'Qatar Privilege Club', 'AAdvantage', 'Átomos C6', 'Inter Loop', 'Itaú Pontos', 'KMV'];
@@ -7830,6 +7859,7 @@ function telaFicha(P, id) {
     <div class="seg fseg" id="fiAbas">${abas.map(([k, l]) => `<button data-a="${k}" class="${FI_ABA === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="fiCorpo"></div>`;
   $('voltar').onclick = () => voltarSeguro('clientes');
+  ligarFileiras(P);
   $('fiAbas').onclick = (e) => { const b = e.target.closest('button'); if (b) { FI_ABA = b.dataset.a; FI_FORM = null; telaFicha(P, id); } };
   if ($('fichaAbas')) $('fichaAbas').onclick = (ev) => { const b = ev.target.closest('[data-fa]'); const pf = (D.pessoas || []).find(x => x.cliente_id === c.id); if (b && b.dataset.fa === 'dados' && pf) ir('crm', () => CRM.abrir(pf.id)); };
   ({ resumo: fiResumo, trajetoria: fiTrajetoria, tarefas: fiTarefas, carteira: fiCarteira, cartoes: fiCartoes, viagens: fiViagens, reunioes: fiReunioes, relatorio: fiRelatorio, docs: fiDocs }[FI_ABA])($('fiCorpo'), c);

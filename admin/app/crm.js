@@ -96,7 +96,7 @@ export function resumoPessoa(D, p) {
   return `<div class="numeros" style="margin-top:10px">${it.join('')}</div>`;
 }
 // abas da ficha única: dados e compras (Clientes) e, para quem é da Gestão, a carteira
-export const abasFicha = (atual) => `<div class="seg" id="fichaAbas" style="margin-top:10px"><button type="button" data-fa="dados" class="${atual === 'dados' ? 'on' : ''}">Dados e compras</button><button type="button" data-fa="gestao" class="${atual === 'gestao' ? 'on' : ''}">Gestão de Milhas</button></div>`;
+export const abasFicha = (atual) => `<div class="seg fseg" id="fichaAbas" style="margin-top:10px"><button type="button" data-fa="dados" class="${atual === 'dados' ? 'on' : ''}">Dados e compras</button><button type="button" data-fa="gestao" class="${atual === 'gestao' ? 'on' : ''}">Gestão de Milhas</button></div>`;
 export function hash() { return VISTA === 'nova' ? '/nova' : VISTA === 'dups' ? '/duplicadas' : PID && (VISTA === 'ficha' || VISTA === 'editar') ? '/' + PID + (VISTA === 'editar' ? '/editar' : '') : ''; }
 export function rota(h) { if (h[1] === 'nova') { VISTA = 'nova'; PID = null; } else if (h[1] === 'duplicadas') { VISTA = 'dups'; PID = null; } else if (h[1]) { VISTA = h[2] === 'editar' ? 'editar' : 'ficha'; PID = h[1]; } else { VISTA = 'lista'; PID = null; } }
 
@@ -335,6 +335,7 @@ function telaFicha(P, X) {
   $('novaCot').onclick = () => X.novaCotacao({ cliente: p.nome, contato: p.celular || p.email || '', pessoa_id: p.id, origem: p.origem || '' });
   $('linkCad').onclick = () => gerarLink(P, X, p);
   if ($('fichaAbas')) $('fichaAbas').onclick = (ev) => { const b = ev.target.closest('[data-fa]'); if (b && b.dataset.fa === 'gestao') X.abrirFicha(p.cliente_id); };
+  if (window.ligarFileiras) window.ligarFileiras(P);
   P.querySelectorAll('[data-p]').forEach(b => b.onclick = () => ir(X, 'ficha', b.dataset.p));
   P.querySelectorAll('[data-at]').forEach(b => b.onclick = () => X.abrirAtendimento(b.dataset.at));
   P.querySelectorAll('[data-dgcp]').forEach(b => b.onclick = () => X.copiarDiag && X.copiarDiag(b.dataset.dgcp));
