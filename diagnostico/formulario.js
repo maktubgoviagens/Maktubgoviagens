@@ -23,6 +23,18 @@
   var convite = new URLSearchParams(location.search).get('convite');
   if(convite){ como.value = 'Indicação'; $('fdInd').value = convite.slice(0,120); mostraInd(); opcionais.open = true; }
 
+  /* WhatsApp: aceita qualquer jeito de digitar (com ou sem parênteses, traço, espaço,
+     +55 ou zero na frente) e, ao sair do campo, mostra no formato (21) 99999-9999. */
+  var whats = $('fdWhats');
+  if(whats) whats.addEventListener('blur', function(){
+    var n = whats.value.replace(/\D/g, '');
+    if(n.length > 11 && n.indexOf('55') === 0) n = n.slice(2);
+    if(n.length > 11 && n.charAt(0) === '0') n = n.slice(1);
+    if(n.length === 11 && n.charAt(0) === '0') n = n.slice(1);
+    if(n.length === 11) whats.value = '(' + n.slice(0,2) + ') ' + n.slice(2,7) + '-' + n.slice(7);
+    else if(n.length === 10) whats.value = '(' + n.slice(0,2) + ') ' + n.slice(2,6) + '-' + n.slice(6);
+  });
+
   var esc = function(s){ return String(s || '').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]; }); };
   function dizer(html, estado){
     msg.innerHTML = html;
@@ -31,7 +43,10 @@
   function erro(texto, campo){
     form.querySelectorAll('[aria-invalid]').forEach(function(el){ el.removeAttribute('aria-invalid'); });
     dizer(texto, 'erro');
-    if(campo){ campo.setAttribute('aria-invalid','true'); campo.focus(); }
+    if(campo){
+      campo.setAttribute('aria-invalid','true'); campo.focus();
+      campo.classList.remove('fd-aceno'); void campo.offsetWidth; campo.classList.add('fd-aceno');
+    }
   }
   async function grava(row){
     var r = await fetch(SUPABASE_URL + '/rest/v1/' + TABELA, {

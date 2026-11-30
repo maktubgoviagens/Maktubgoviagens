@@ -134,6 +134,34 @@ html.mov .jornada>.passo.reveal.is-visible::after{height:34%}
   }
 }
 
+/* ---------- 9b. Toque e resposta ----------
+   Princípios de UX aplicados sem peso extra (só CSS):
+   - resposta imediata ao toque: o botão afunda 3% enquanto é pressionado e volta na hora;
+   - áreas de toque de pelo menos 44px no celular, sem mudar o desenho dos elementos
+     (a área extra é invisível, feita com um pseudo-elemento ou com espaçamento). */
+@media (prefers-reduced-motion:no-preference){
+  html :is(.btn,.btn-cheio,.btn-ouro,.btn-gold,.btn-grande,.btn-linha,.fd-botao,.mk-cta,.nav-cta,.zap):active:not(:disabled){scale:.97}
+  html .cta-redondo:active{scale:.96}
+}
+/* menu de três linhas: o desenho continua 30px, a área de toque passa a 44px */
+html :is(.mk-burger,.nav-burger){position:relative}
+html :is(.mk-burger,.nav-burger)::after{content:"";position:absolute;inset:-11px -8px}
+/* links de texto dourados ("Ver todas as viagens" e parecidos) */
+html .link-texto{position:relative}
+html .link-texto::before{content:"";position:absolute;inset:-5px -4px}
+/* links dos selos (Cadastur e Google) e da nota de avaliações */
+html :is(.confianca-base,.nota-google) a{display:inline-block;padding-block:7px}
+/* pontinhos dos carrosséis: o desenho continua igual, a área de toque cresce */
+html .carrossel-pontos{gap:0}
+html .carrossel-pontos button{width:36px;height:44px}
+@media (max-width:760px){
+  html .canal{padding-block:8px}
+  html .mk-rodape ul{gap:0}
+  html .mk-rodape ul a{padding-block:12px}
+  html .mk-rodape .rodape-legal{gap:0 22px}
+  html .mk-rodape .rodape-legal a{display:inline-block;padding-block:12px}
+}
+
 /* ---------- 10. Menos movimento e impressão ---------- */
 @media (prefers-reduced-motion:reduce){
   #navbar.mov-escondido{transform:none}
