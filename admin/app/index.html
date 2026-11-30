@@ -1329,7 +1329,7 @@ a.cal-ok{text-decoration:none;display:inline-flex;align-items:center}
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import * as OPM from '/admin/app/op-milhas.js?v=7';
-import * as MKT from '/admin/app/marketing.js?v=28';
+import * as MKT from '/admin/app/marketing.js?v=29';
 import * as CART from '/admin/app/carteira.js?v=4';
 import * as CARTOES from '/admin/app/cartoes.js?v=32';
 import * as CALC from '/admin/app/cartoes-calculadora.js?v=5';
@@ -1672,6 +1672,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
   history.pushState(null, '', u.pathname + u.search + u.hash); ANTERIOR = null; lerHash(); marcarNav(); tela(); scrollTo(0, 0);
 });
 window.addEventListener('popstate', () => {
+  // camada em tela cheia aberta por cima da tela (teleprompter do marketing): o voltar só fecha a camada e fica onde estava
+  if (typeof window.fecharCamada === 'function') { const f = window.fecharCamada; window.fecharCamada = null; if (f()) return; }
   // voltar do celular (ou do app) com formulário não salvo: se a pessoa cancelar, fica na mesma tela com tudo preenchido
   if (pendente() && !sairOk()) { history.pushState(null, '', URL_PREENCHIDO || location.href); return; }
   // folha aberta (sino, botão +, busca, detalhe do marketing) fecha junto ao trocar de tela pelo voltar
