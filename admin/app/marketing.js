@@ -130,6 +130,87 @@ export function postar(id) { ED = String(id); PRE = { status: 'publicado' }; ED_
 export function abrir(v) { VIEW = v; ED = null; ED_EST = null; PRE = null; CONF = null; }
 
 const fmtN = (p) => (FMT[p.formato] || FMT.feed)[0] + (p.formato === 'reels' && p.reels_teste ? ' teste' : '');
+
+/* ---------- falas do roteiro (para quem grava) ----------
+   O roteiro vem do Notion e fica na Descrição do card (obs). Aqui só se lê: nada é gravado no banco.
+   Formato esperado, cena por cena:
+     CENA 1 (0 a 3s), descrição da cena
+     Texto na tela: ...            (fica de fora)
+     Fala: "texto"   ou   Narração: "texto"   ou   Matheus: "texto"   ou   Fala (Isadora): "texto"
+   Quem fala, quando a linha diz só "Fala:", vem do cabeçalho "Quem fala: Matheus".
+   Qualquer coisa que não dê para ler com segurança (aspas sem fechar, fala sem dono, roteiro sem cenas)
+   devolve ok:false, e a tela mostra o aviso com o roteiro completo. Nunca sai fala pela metade. */
+const ehNotion = (s) => /https?:\/\/(?:[\w-]+\.)*notion\.(?:so|site|com)\//i.test(String(s || ''));
+export const temRoteiroNotion = (p) => !!p && ehVideo(p) && !!String(p.obs || '').trim() && (ehNotion(p.link_referencia) || /roteiro no notion\s*:\s*https?:\/\/\S*notion\./i.test(p.instrucoes_post || ''));
+const ABRE = '"“', FECHA = '"”';
+const nomeFala = (s) => {
+  s = String(s || '').replace(/\(.*?\)/g, '').trim();
+  if (/^narra[çc][aã]o\b/i.test(s)) return 'Narração';
+  return /^[A-Za-zÀ-ÿ]{2,20}$/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : null;
+};
+export function lerFalas(txt) {
+  // título com # (cópia direta do Notion) vira título em maiúsculas, para encerrar as cenas como LEGENDA encerra
+  const L = String(txt || '').replace(/\r\n?/g, '\n').split('\n').map(l => { l = l.replace(/\*\*|__/g, '').trim(); return /^#+\s/.test(l) ? l.replace(/^#+\s*/, '').replace(/:/g, '').toUpperCase() : l; });
+  const ruim = { ok: false, falas: [], pessoas: [] };
+  const cab = L.find(l => /^quem fala\s*:/i.test(l));
+  const doCab = cab ? [...new Set(cab.replace(/^quem fala\s*:/i, '').split('|')[0].split(/,|\s+e\s+/i).map(nomeFala).filter(Boolean))] : [];
+  const rotulo = /^(fala|narra[çc][aã]o|[A-Za-zÀ-ÿ]{2,20})(?:\s*\(([^)]*)\))?\s*:\s*(.*)$/i;
+  const titulo = (l) => !!l && !/:/.test(l) && /[A-ZÀ-Ý]{3}/.test(l) && l === l.toUpperCase() && !/^cena\s+\d/i.test(l);
+  const falas = []; let cena = null, viuCena = false, i = 0;
+  while (i < L.length) {
+    const l = L[i];
+    const c = l.match(/^cena\s+(\d+)\b/i);
+    if (c) { cena = +c[1]; viuCena = true; i++; continue; }
+    if (titulo(l)) { cena = null; i++; continue; } // LEGENDA, SUGESTÕES...: acabaram as cenas
+    if (cena === null) { i++; continue; }
+    const m = l.match(rotulo);
+    let quem = null;
+    if (m) {
+      const r = m[1].toLowerCase();
+      if (r === 'fala') quem = m[2] ? nomeFala(m[2]) : (doCab.length === 1 ? doCab[0] : null);
+      else if (/^narra/.test(r)) quem = 'Narração';
+      else if (doCab.includes(nomeFala(m[1])) || ['Matheus', 'Isadora'].includes(nomeFala(m[1]))) quem = nomeFala(m[1]);
+      else { i++; continue; } // "Texto:", "Obs:" e parecidos não são fala
+      if (!quem) return ruim; // fala sem dono
+      let v = m[3].trim(), texto = null;
+      if (!v) return ruim;
+      if (ABRE.includes(v[0])) {
+        let resto = v.slice(1), partes = [];
+        // procura a aspa que fecha, na mesma linha ou nas seguintes (sem pular linha em branco nem outra cena)
+        for (;;) {
+          const k = Math.max(...[...FECHA].map(q => resto.lastIndexOf(q)));
+          if (k >= 0) {
+            const depois = resto.slice(k + 1).trim();
+            if (depois && !/^\(.*\)$/.test(depois)) return ruim;
+            partes.push(resto.slice(0, k)); break;
+          }
+          partes.push(resto); i++;
+          const prox = L[i];
+          if (prox === undefined || !prox || /^cena\s+\d/i.test(prox) || rotulo.test(prox) || titulo(prox)) return ruim; // aspas sem fechar
+          resto = prox;
+        }
+        texto = partes.join('\n').trim();
+      } else {
+        // fala sem aspas: vale a linha inteira; se a linha seguinte parecer continuação, não dá para saber onde acaba
+        texto = v;
+        const prox = L[i + 1];
+        if (prox && !/^cena\s+\d/i.test(prox) && !rotulo.test(prox) && !titulo(prox) && !/^\(.*\)$/.test(prox)) return ruim;
+      }
+      if (!texto) return ruim;
+      falas.push({ cena, quem, texto });
+      i++; continue;
+    }
+    // "(Versão curta, se ...: "texto")": alternativa da fala de cima
+    const alt = l.match(/^\((.*?):\s*["“](.+)["”]\s*\)$/);
+    if (alt && falas.length && falas[falas.length - 1].cena === cena) {
+      const ult = falas[falas.length - 1];
+      if (!ult.alt) ult.alt = { rotulo: alt[1].split(',')[0].trim() || 'Outra versão', texto: alt[2].trim() };
+    }
+    i++;
+  }
+  if (!viuCena || !falas.length) return ruim;
+  return { ok: true, falas, pessoas: [...new Set(falas.map(f => f.quem))] };
+}
 // post com data que passou e não foi publicado, inclusive o que ficou em Planejado (antes sumia sem aviso)
 const atrasado = (p) => p.status !== 'publicado' && p.data_prevista && p.data_prevista < hoje();
 const cfg = () => EST.find(e => e.chave === 'config');
@@ -184,7 +265,7 @@ body.mk-arrastando *{cursor:grabbing!important}
 @media (min-width:700px){.mk-cm{margin:10px 0 0}.mk-cm .d{min-height:110px;padding:4px}.mk-chip{font-size:14px;padding:3px 6px}}
 .mk-dots{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;max-width:90%}.mk-dots i{width:6px;height:6px;border-radius:50%}
 .mk-fmts{display:flex;gap:6px;flex-wrap:wrap}
-.mk-fmts label{cursor:pointer}.mk-fmts input{position:absolute;opacity:0;pointer-events:none}
+.mk-fmts label{cursor:pointer;position:relative}.mk-fmts input{position:absolute;opacity:0;pointer-events:none} /* o campo escondido fica dentro do chip: sem isso ele saía da tela e a página ficava mais larga que o celular */
 .mk-fmts span{display:inline-block;padding:9px 14px;border:1px solid var(--linha);background:var(--branco);font-size:14px;border-radius:20px;color:var(--tinta-2)}
 .mk-fmts input:checked+span{background:var(--c);border-color:var(--c);color:#fff}
 .mk-cores{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.mk-cores label{cursor:pointer}.mk-cores input{position:absolute;opacity:0}
@@ -258,6 +339,50 @@ body.mk-arrastando *{cursor:grabbing!important}
 .mk-pas .fl{display:block;margin-top:12px}.mk-pas .fl>span{display:block;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--tinta-2);margin-bottom:6px}
 .mk-pas select,.mk-pas input[type=date],.mk-pas input[type=time]{width:100%;padding:11px 10px;border:1px solid var(--linha);background:var(--branco);font:inherit;font-size:16px;color:var(--tinta)}
 .mk-pas .mk-btns{margin-top:16px}
+/* falas do roteiro, no topo do card de vídeo */
+.mk-falas{background:var(--branco);border:1px solid var(--linha);border-radius:12px;padding:4px 16px 16px;margin-top:14px}
+.mk-falas .secao{margin:12px 0 10px}
+.mk-falas .secao button{font-size:16px;letter-spacing:.01em;color:var(--dourado);font-weight:500;min-height:44px}
+.mk-fl{list-style:none;margin:12px 0 0;padding:0}
+.mk-f{border-top:1px solid var(--linha);padding:6px 0 16px;transition:opacity .2s}
+.mk-f.esm{opacity:.35}
+.mk-ft{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.mk-ft span{font-size:14px;color:var(--tinta-3)}
+.mk-ft button{background:none;border:1px solid var(--linha);border-radius:999px;padding:0 16px;min-height:44px;font-size:14px;color:var(--tinta-2);cursor:pointer}
+.mk-f b{display:block;font-size:16px;font-weight:600;color:var(--verde)}
+.mk-f p{font-size:22px;line-height:1.4;color:var(--tinta);margin-top:4px;white-space:pre-line;overflow-wrap:anywhere}
+.mk-f p.alt{font-size:18px;color:var(--tinta-2);border-left:3px solid var(--dourado-claro);padding-left:12px;margin-top:12px}
+.mk-f p.alt small{display:block;font-size:14px;color:var(--dourado)}
+.mk-col{background:rgba(168,139,74,.16);color:var(--dourado);border-radius:4px;padding:0 3px}
+.mk-faviso{background:rgba(160,86,31,.08);border-left:3px solid var(--alerta);border-radius:0 12px 12px 0;padding:10px 12px;font-size:16px;margin-top:4px}
+.mk-frot{white-space:pre-wrap;font-size:16px;line-height:1.5;margin-top:12px;overflow-wrap:anywhere}
+#mkTp{width:100%;margin-top:12px}
+/* teleprompter em tela cheia */
+.mk-tp{position:fixed;inset:0;z-index:1000;background:#193826;color:#EBE0C4;display:flex;flex-direction:column;font-family:'Jost',-apple-system,'Segoe UI',sans-serif}
+.mk-tp button{font:inherit;font-size:16px;color:#EBE0C4;background:rgba(235,224,196,.08);border:1px solid rgba(235,224,196,.28);border-radius:12px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+.mk-tp button:focus-visible,.mk-tp-rolo:focus-visible{outline:2px solid #B49755;outline-offset:2px}
+.mk-tp-topo{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));border-bottom:1px solid rgba(168,139,74,.35)}
+.mk-tp .sair{background:#B49755;border-color:#B49755;color:#193826;font-weight:600;padding:0 20px}
+.mk-tp-aj{margin-left:auto;display:flex;gap:8px 14px;flex-wrap:wrap;justify-content:flex-end}
+.mk-tp-aj .g{display:flex;align-items:center;gap:6px}
+.mk-tp-aj span{font-size:14px;color:rgba(235,224,196,.75);margin-right:2px;white-space:nowrap}
+.mk-tp .a1{font-size:14px}.mk-tp .a2{font-size:22px}
+.mk-tp-meio{flex:1;min-height:0;position:relative;display:flex}
+.mk-tp-rolo{flex:1;overflow-y:auto;overscroll-behavior:contain;position:relative;padding:0 max(20px,6vw);cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;scrollbar-width:none}
+.mk-tp-rolo::-webkit-scrollbar{display:none}
+.mk-tp-rolo section{max-width:920px;margin:0 auto 1.2em}
+.mk-tp-rolo .q{font-size:16px;color:#B49755;letter-spacing:.03em;margin-bottom:.15em}
+.mk-tp-rolo p{font-size:var(--tpf,36px);line-height:1.35;white-space:pre-line;overflow-wrap:anywhere}
+.mk-tp-rolo p.alt{font-size:calc(var(--tpf,36px) * .75);color:rgba(235,224,196,.8);border-left:3px solid #A88B4A;padding-left:.5em;margin-top:.4em}
+.mk-tp-rolo p.alt small{display:block;font-size:16px;color:#B49755}
+.mk-tp-rolo mark{background:rgba(180,151,85,.22);color:#B49755;border-radius:6px;padding:0 .12em}
+.mk-tp-rolo .esp.f{display:flex;justify-content:center;padding-top:1.5em}
+.mk-tp-rolo .esp.f span{font-size:16px;color:rgba(235,224,196,.55)}
+.mk-tp-guia{position:absolute;left:0;right:0;top:30%;border-top:2px solid rgba(168,139,74,.55);pointer-events:none}
+.mk-tp-guia:before{content:'';position:absolute;left:6px;top:-7px;border:6px solid transparent;border-left:9px solid #A88B4A}
+.mk-tp-pe{display:flex;align-items:center;gap:8px;padding:8px calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));border-top:1px solid rgba(168,139,74,.35)}
+.mk-tp-pe .st{flex:1;text-align:center;font-size:16px;color:rgba(235,224,196,.85);line-height:1.3}
+@media (prefers-reduced-motion:reduce){.mk-f{transition:none}}
 `;
   document.head.appendChild(s);
 }
@@ -641,9 +766,12 @@ function formPost(P) {
   const p = { ...base, ...(PRE || {}) };
   const pode = (s) => s === 'publicado' || X.ADMIN || !exigir() || ['ideia', ...EM_PRODUCAO, 'aprovacao'].includes(s) || base.aprovado_em || base.status === s;
   const marketing = TIME.filter(t => t.user_id);
+  // vídeo com roteiro do Notion: as falas aparecem no topo, separadas do resto, para quem vai gravar
+  const FL = !nova && temRoteiroNotion(base) ? lerFalas(base.obs) : null;
   P.innerHTML = `<button class="voltar" id="mkVoltarF">‹ Marketing</button><h1 class="titulo" style="margin-top:6px">${nova ? (p.status === 'ideia' ? 'Nova <em>ideia</em>' : 'Novo <em>post</em>') : 'Editar <em>post</em>'}</h1>
     ${!nova && base.ajuste && EM_PRODUCAO.includes(base.status) ? `<div class="mk-ajuste"><b>Ajuste pedido:</b> ${esc(base.ajuste)}</div>` : ''}
     ${!nova && base.aprovado_em ? `<div class="sub">Aprovado por ${esc(primeiro(nomeT(base.aprovado_por)) || 'administrador')} em ${new Date(base.aprovado_em).toLocaleDateString('pt-BR')}.</div>` : ''}
+    ${FL ? secFalas(base, FL) : ''}
     <div class="seg" id="mkAbasF">${[['geral', 'Geral'], ['briefing', 'Briefing'], ['arquivos', 'Arquivos e postagem']].map(([k, n], i) => `<button type="button" data-aba="${k}" class="${i ? '' : 'on'}">${n}</button>`).join('')}</div>
     <form class="bloco form" id="mkF" novalidate style="--kc:${contaCor(p)}">
       <div data-tab="geral">
@@ -687,6 +815,7 @@ function formPost(P) {
       <div class="mk-salvar" style="bottom:calc(${navVisivel() ? 'var(--barra-h)' : '0px'} + env(safe-area-inset-bottom))"><div class="mk-msg" id="mkMsg" hidden></div><button class="zap grande" type="submit" id="mkSalvar">${nova ? 'Salvar' : 'Salvar alterações'}</button></div>
       ${!nova ? '<button class="sec grande" type="button" id="mkExcluir" style="margin-top:10px;width:100%">Excluir post</button>' : ''}
     </form>`;
+  if (FL) ligarFalas(base, FL);
   const f = document.getElementById('mkF'), el = f.elements;
   let fmtAnt = p.formato;
   const vidSel = () => (f.querySelector('[name=video]:checked') || {}).value === '1';
@@ -775,6 +904,146 @@ function formPost(P) {
   };
 }
 const navVisivel = () => { const n = document.getElementById('nav'); return !!n && !n.hidden; };
+
+/* ---------- seção Falas e teleprompter ---------- */
+let FALA_Q = ''; // pessoa escolhida no filtro; vale para a lista e para o teleprompter
+// trecho entre colchetes ainda precisa ser preenchido na hora de gravar: aparece destacado
+const marcaCol = (s) => X.esc(s).replace(/\[[^\]\n]*\]/g, (m) => `<mark class="mk-col">${m}</mark>`);
+const textoFala = (f) => f.texto + (f.alt ? `\n${f.alt.rotulo}: ${f.alt.texto}` : '');
+function secFalas(p, r) {
+  const { esc } = X;
+  if (!r.ok) return `<section class="mk-falas" id="mkFalas"><div class="secao">Falas</div><div class="mk-faviso">Não consegui separar as falas deste roteiro. Abaixo, o roteiro completo.</div><div class="mk-frot">${esc(p.obs)}</div></section>`;
+  if (FALA_Q && !r.pessoas.includes(FALA_Q)) FALA_Q = '';
+  return `<section class="mk-falas" id="mkFalas">
+    <div class="secao">Falas <button type="button" data-fcop="todas">Copiar todas</button></div>
+    <div class="mk-fmts" id="mkFq" role="radiogroup" aria-label="Destacar as falas de">${[['', 'Todos'], ...r.pessoas.map(n => [n, n])].map(([k, n]) => `<label style="--c:var(--verde)"><input type="radio" name="mkfq" value="${esc(k)}" ${FALA_Q === k ? 'checked' : ''}><span>${esc(n)}</span></label>`).join('')}</div>
+    <ol class="mk-fl">${r.falas.map((f, k) => `<li class="mk-f${FALA_Q && FALA_Q !== f.quem ? ' esm' : ''}" data-quem="${esc(f.quem)}">
+      <div class="mk-ft"><span>Cena ${f.cena}</span><button type="button" data-fcop="${k}" aria-label="Copiar a fala da cena ${f.cena}">Copiar</button></div>
+      <b>${esc(f.quem)}</b><p>${marcaCol(f.texto)}</p>${f.alt ? `<p class="alt"><small>${esc(f.alt.rotulo)}</small>${marcaCol(f.alt.texto)}</p>` : ''}</li>`).join('')}</ol>
+    <button type="button" class="sec grande" id="mkTp">Gravar com teleprompter</button>
+  </section>`;
+}
+function ligarFalas(p, r) {
+  const s = document.getElementById('mkFalas'); if (!s || !r.ok) return;
+  const copiar = async (t, ok) => { try { await navigator.clipboard.writeText(t); X.aviso(ok); } catch (_) { prompt('Copie o texto:', t); } };
+  s.querySelectorAll('[data-fcop]').forEach(b => b.onclick = () => {
+    const k = b.dataset.fcop;
+    if (k === 'todas') copiar(r.falas.map(f => `Cena ${f.cena}, ${f.quem}: ${textoFala(f)}`).join('\n\n'), 'Todas as falas copiadas.');
+    else copiar(textoFala(r.falas[+k]), 'Fala copiada.');
+  });
+  s.querySelectorAll('[name=mkfq]').forEach(i => i.onchange = () => {
+    FALA_Q = i.value;
+    s.querySelectorAll('.mk-f').forEach(li => li.classList.toggle('esm', !!FALA_Q && li.dataset.quem !== FALA_Q));
+  });
+  document.getElementById('mkTp').onclick = () => abrirTp(r);
+}
+
+/* Teleprompter: tela cheia por cima do app (presa ao body, então nenhuma atualização da tela fecha),
+   só com as falas. Tocar no texto pausa e retoma; a tela do celular fica acesa enquanto está aberto. */
+const TP_TAM = [28, 36, 48, 64], TP_VEL = [0.5, 0.65, 0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
+function abrirTp(r) {
+  if (document.querySelector('.mk-tp')) return;
+  const { esc } = X;
+  const L = r.falas.filter(f => !FALA_Q || f.quem === FALA_Q);
+  let cfg = {}; try { cfg = JSON.parse(localStorage.getItem('mk_tp') || '{}') || {}; } catch (_) {}
+  let ti = TP_TAM.includes(cfg.f) ? TP_TAM.indexOf(cfg.f) : (innerWidth >= 900 ? 2 : 1);
+  let vi = Number.isInteger(cfg.v) && cfg.v >= 0 && cfg.v < TP_VEL.length ? cfg.v : 4;
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const d = document.createElement('div');
+  d.className = 'mk-tp'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Teleprompter');
+  d.innerHTML = `
+    <div class="mk-tp-topo">
+      <button type="button" class="sair" data-tp="sair">Sair</button>
+      <div class="mk-tp-aj">
+        <div class="g"><span>Letra</span><button type="button" data-tp="f-" aria-label="Letra menor" class="a1">A</button><button type="button" data-tp="f+" aria-label="Letra maior" class="a2">A</button></div>
+        <div class="g"><span class="vn"></span><button type="button" data-tp="v-" aria-label="Mais devagar">−</button><button type="button" data-tp="v+" aria-label="Mais rápido">+</button></div>
+      </div>
+    </div>
+    <div class="mk-tp-meio">
+      <div class="mk-tp-rolo" tabindex="0" aria-label="Falas. Toque para pausar ou continuar">
+        <div class="esp i"></div>
+        ${L.map((f, k) => `<section data-k="${k}"><div class="q">Cena ${f.cena} · ${esc(f.quem)}</div><p>${marcaCol(f.texto)}</p>${f.alt ? `<p class="alt"><small>${esc(f.alt.rotulo)}</small>${marcaCol(f.alt.texto)}</p>` : ''}</section>`).join('')}
+        <div class="esp f"><span>Fim das falas</span></div>
+      </div>
+      <div class="mk-tp-guia" aria-hidden="true"></div>
+    </div>
+    <div class="mk-tp-pe">
+      <button type="button" data-tp="ant" aria-label="Cena anterior">‹ Cena</button>
+      <div class="st" aria-live="polite"></div>
+      <button type="button" data-tp="prox" aria-label="Próxima cena">Cena ›</button>
+    </div>`;
+  document.body.appendChild(d);
+  const rolo = d.querySelector('.mk-tp-rolo'), st = d.querySelector('.st'), secs = [...rolo.querySelectorAll('section')];
+  const raiz = document.documentElement, ovAnt = raiz.style.overflow; raiz.style.overflow = 'hidden';
+  let aberto = true, rodando = false, fim = false, pos = 0, ult = 0, raf = 0, cont = 0, tCont = null, wl = null;
+  const linha = () => Math.round(rolo.clientHeight * 0.3); // a linha de leitura fica a 30% do alto
+  const medir = () => { rolo.querySelector('.esp.i').style.height = linha() + 'px'; rolo.querySelector('.esp.f').style.height = (rolo.clientHeight - linha()) + 'px'; };
+  const maxPos = () => Math.max(0, rolo.scrollHeight - rolo.clientHeight);
+  const guardar = () => { try { localStorage.setItem('mk_tp', JSON.stringify({ f: TP_TAM[ti], v: vi })); } catch (_) {} };
+  const status = () => {
+    st.textContent = fim ? 'Fim. Toque para voltar ao começo.' : cont ? `Começa em ${cont}` : rodando ? 'Toque para pausar' : pos > 0 ? 'Pausado. Toque para continuar.' : 'Toque no texto para começar';
+    d.querySelector('.vn').textContent = 'Velocidade ' + (vi + 1);
+  };
+  const atual = () => { const y = rolo.scrollTop + linha() + 4; let k = 0; secs.forEach((s, j) => { if (s.offsetTop <= y) k = j; }); return k; };
+  const passo = (t) => {
+    if (!rodando) return;
+    const dt = ult ? Math.min(0.1, (t - ult) / 1000) : 0; ult = t;
+    // velocidade em pixels por segundo, proporcional ao tamanho da letra
+    pos = Math.min(maxPos(), pos + 40 * TP_VEL[vi] * (TP_TAM[ti] / 36) * dt);
+    rolo.scrollTop = pos;
+    if (pos >= maxPos() - 0.5) { parar(); fim = true; status(); return; }
+    raf = requestAnimationFrame(passo);
+  };
+  const iniciar = () => { rodando = true; fim = false; ult = 0; status(); raf = requestAnimationFrame(passo); };
+  function parar() { rodando = false; cancelAnimationFrame(raf); clearInterval(tCont); cont = 0; status(); }
+  const irPara = (k) => { if (!secs[k]) return; pos = Math.min(maxPos(), Math.max(0, secs[k].offsetTop - linha())); rolo.scrollTop = pos; fim = false; status(); };
+  const alternar = () => {
+    if (fim) { irPara(0); return; }
+    if (rodando || cont) { parar(); return; }
+    if (pos > 0) { iniciar(); return; }
+    cont = 3; status(); // contagem curta antes da primeira rolada
+    tCont = setInterval(() => { cont--; if (cont <= 0) { clearInterval(tCont); cont = 0; iniciar(); } else status(); }, 1000);
+  };
+  const anterior = () => { const k = atual(); irPara(rolo.scrollTop - (secs[k].offsetTop - linha()) > 24 ? k : Math.max(0, k - 1)); };
+  const proxima = () => irPara(Math.min(secs.length - 1, atual() + 1));
+  const letra = (n) => { const k = atual(); ti = Math.max(0, Math.min(TP_TAM.length - 1, ti + n)); rolo.style.setProperty('--tpf', TP_TAM[ti] + 'px'); medir(); irPara(k); guardar(); };
+  const veloc = (n) => { vi = Math.max(0, Math.min(TP_VEL.length - 1, vi + n)); guardar(); status(); };
+  const pedirTela = async () => { try { if ('wakeLock' in navigator && !document.hidden && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (_) { wl = null; } };
+  const vis = () => { if (document.hidden) parar(); else pedirTela(); };
+  const tecla = (e) => {
+    if ((e.key === ' ' || e.key === 'Enter') && e.target.closest && e.target.closest('button')) return;
+    const a = { ' ': alternar, Escape: () => sair(), ArrowDown: proxima, PageDown: proxima, ArrowUp: anterior, PageUp: anterior, '+': () => veloc(1), '=': () => veloc(1), '-': () => veloc(-1) }[e.key];
+    if (a) { e.preventDefault(); a(); }
+  };
+  const naRolagem = () => { if (Math.abs(rolo.scrollTop - pos) > 2) { pos = rolo.scrollTop; if (!rodando) { fim = false; status(); } } }; // dedo arrastando o texto
+  function fechar() {
+    if (!aberto) return; aberto = false;
+    parar(); try { if (wl) wl.release(); } catch (_) {} wl = null;
+    document.removeEventListener('keydown', tecla); document.removeEventListener('visibilitychange', vis);
+    removeEventListener('resize', medir); removeEventListener('popstate', fechar);
+    if (window.fecharCamada === porVoltar) window.fecharCamada = null;
+    raiz.style.overflow = ovAnt; d.remove();
+    const b = document.getElementById('mkTp'); if (b) b.focus({ preventScroll: true });
+  }
+  const porVoltar = () => { fechar(); return true; };
+  // o teleprompter entra no histórico: o voltar do celular fecha o teleprompter e fica no card
+  function sair() { if (history.state && history.state.mkTp) history.back(); else fechar(); }
+  history.pushState({ ...(history.state || {}), mkTp: 1 }, '', location.href);
+  window.fecharCamada = porVoltar; addEventListener('popstate', fechar);
+  d.querySelector('[data-tp=sair]').onclick = sair;
+  d.querySelector('[data-tp="f-"]').onclick = () => letra(-1);
+  d.querySelector('[data-tp="f+"]').onclick = () => letra(1);
+  d.querySelector('[data-tp="v-"]').onclick = () => veloc(-1);
+  d.querySelector('[data-tp="v+"]').onclick = () => veloc(1);
+  d.querySelector('[data-tp=ant]').onclick = anterior;
+  d.querySelector('[data-tp=prox]').onclick = proxima;
+  rolo.addEventListener('click', alternar);
+  rolo.addEventListener('scroll', naRolagem, { passive: true });
+  document.addEventListener('keydown', tecla); document.addEventListener('visibilitychange', vis); addEventListener('resize', medir);
+  if (quieto) d.classList.add('quieto');
+  rolo.style.setProperty('--tpf', TP_TAM[ti] + 'px'); medir(); status(); pedirTela();
+  rolo.focus({ preventScroll: true });
+}
 // valores do formulário para o rascunho (escolhas e caixas viram listas)
 function valores(f) {
   const v = {};
