@@ -288,6 +288,77 @@ export function itensDaCotacao(d, k = 0) {
   if (itens.length === 1 && op.valor) itens[0].venda = op.valor;
   return { itens, valor: op.valor || 0, nome: op.nome };
 }
+// quando a cotação foi enviada ao cliente (último envio); sem envio, a última vez que foi salva
+export const quandoCotacao = (c) => { const H = (c && c.dados && c.dados.historico) || []; return String((H[H.length - 1] || {}).em || (c && c.atualizado_em) || ''); };
+// cotações ligadas ao card: a última enviada primeiro, cada opção com nome e valor, e a opção que o cliente escolheu no link.
+// Usado pelos dois caminhos do Fechou (funil e card aberto).
+export async function cotacoesDoCard(sb, ids) {
+  const vazio = { L: [], ops: [], esc: null };
+  if (!ids || !ids.length) return vazio;
+  const q = await sb.from('propostas').select('id,titulo,modelo,dados,atualizado_em').in('id', ids);
+  const L = q.error ? [] : (q.data || []).filter(c => c.dados);
+  if (!L.length) return vazio;
+  L.sort((a, b) => quandoCotacao(b).localeCompare(quandoCotacao(a)));
+  const ops = L.flatMap(c => opcoesCotacao(c.dados).map((o, k) => ({ c, k, sel: c.id + '|' + k, nome: o.nome || '', valor: o.valor || 0, em: quandoCotacao(c) })));
+  let esc = null;
+  const refs = L.map(c => c.dados.escolha_ref).filter(Boolean);
+  if (refs.length) {
+    const e = await sb.from('cotacao_escolhas').select('ref,opcao,criado_em').in('ref', refs).order('criado_em', { ascending: false }).limit(1);
+    const x = !e.error && e.data && e.data[0], c = x && L.find(c => c.dados.escolha_ref === x.ref);
+    if (c && opcoesCotacao(c.dados)[x.opcao - 1]) esc = { c, k: x.opcao - 1, sel: c.id + '|' + (x.opcao - 1), em: x.criado_em };
+  }
+  return { L, ops, esc };
+}
+// a opção que vem marcada no Fechou: a que o cliente escolheu no link; sem escolha, a primeira da última cotação enviada
+export const opcaoInicial = (R) => R.esc || R.ops[0] || null;
+// Pix e cartão que a cotação oferece na opção (para os botões da forma de pagamento)
+export function valoresPagamento(d, k) {
+  if (!d) return { pix: null, cartao: null, n: 0 };
+  if (d.modelo === 'go') { const op = opcoesCotacao(d)[k || 0] || opcoesCotacao(d)[0]; if (!op) return { pix: null, cartao: null, n: 0 }; const p = precos(op.o); return { pix: p.pix || null, cartao: p.cartao || null, n: p.cartao ? p.parc : 0 }; }
+  if (d.modelo === 'corp') { const op = opcoesCotacao(d)[k || 0] || opcoesCotacao(d)[0]; return { pix: op ? op.valor || null : null, cartao: null, n: 0 }; }
+  const pr = precoRapida(d);
+  return pr ? { pix: pr.pix, cartao: pr.cartao.total, n: pr.n } : { pix: num(d.por) || null, cartao: null, n: 0 };
+}
+// forma de pagamento que a própria cotação define (uma forma só). Com Pix e cartão, quem fecha escolhe.
+export function pagamentoDaCotacao(d, k) {
+  const v = valoresPagamento(d, k);
+  if (v.pix && !v.cartao) return { forma: 'pix', bruto: null, taxa_pct: 0 };
+  if (v.cartao && !v.pix) return { forma: 'cartao', parcelas: v.n || null, bruto: v.cartao, taxa_pct: v.n ? +taxaCartao(v.n) || 0 : 0 };
+  return null;
+}
+// passageiros: vale o número de cada voo (é o que o cliente vê ao lado de cada trecho). Se todos os voos dizem um número
+// e o total da cotação diz outro, quem fecha confere (a cotação 28 tinha 2 no total e 1 em cada voo).
+export function divergenciaPax(d) {
+  if (!d || d.modelo === 'go') return null;
+  const vs = (d.voos || []).filter(v => v.ocod || v.dcod), ns = [...new Set(vs.map(v => parseInt(v.pax) || 0).filter(n => n > 0))], tot = parseInt(d.pessoas) || 0;
+  return ns.length === 1 && tot > 0 && ns[0] !== tot ? { voos: ns[0], cotacao: tot } : null;
+}
+// serviço com dado de emissão (custo, milhas, fornecedor, localizador ou já na planilha): a cotação não troca mais os serviços
+export const temEmissao = (IT, enviado) => (IT || []).some(x => !x.cancelado_em && (+x.custo || +x.milhas || +x.taxas || x.localizador || x.fornecedor || x.gestor || x.conta || x.grupo || (enviado && enviado(x))));
+// a forma de pagamento que veio da cotação fica marcada sem ir para o banco (propriedade escondida do JSON)
+const marcaCot = (F, v) => Object.defineProperty(F, '_formaCot', { value: v, writable: true, configurable: true, enumerable: false });
+// aplica a opção k da cotação no fechamento: serviços (voos, hotéis, carro), valor e, se a cotação define, a forma de pagamento.
+// Na primeira vez (o.manterVenda), o valor de venda que a equipe já tinha digitado no card fica. Quando a pessoa toca
+// numa opção, vale o valor da opção. O custo do dia da cotação vem como sugestão.
+export function aplicarCotacao(IT, F, d, k, o = {}) {
+  const z = itensDaCotacao(d, k); if (!z.itens.length) return null;
+  const usados = new Set();
+  z.itens.forEach(x => {
+    const a = IT.find(y => y.produto === x.produto && y.custo_dia != null && y.custo_dia !== ''); if (a) x.custo_dia = a.custo_dia;
+    const v = o.manterVenda && IT.find(y => !usados.has(y) && y.produto === x.produto && +y.venda > 0); if (v) { usados.add(v); x.venda = +v.venda; }
+  });
+  const valor = usados.size ? Math.round(z.itens.reduce((a, x) => a + (+x.venda || 0), 0) * 100) / 100 || z.valor : z.valor;
+  // mais de um serviço sem venda: o total da cotação é dividido em partes iguais (o rateio pelo custo refaz quando o custo entra)
+  const L = z.itens.filter(x => !(+x.venda));
+  if (z.valor && z.itens.length > 1 && L.length === z.itens.length) { let resto = z.valor; z.itens.forEach((x, i) => { const v = i === z.itens.length - 1 ? Math.round(resto * 100) / 100 : Math.round(z.valor / z.itens.length * 100) / 100; resto -= v; x.venda = v; }); }
+  IT.splice(0, IT.length, ...z.itens);
+  if (F && (!F.forma || F._formaCot)) {
+    const pg = pagamentoDaCotacao(d, k);
+    if (pg) { Object.assign(F, pg, { bruto_manual: false }); if (pg.forma === 'pix') delete F.parcelas; marcaCot(F, true); }
+    else if (F._formaCot) { delete F.forma; delete F.parcelas; F.bruto = null; F.taxa_pct = null; marcaCot(F, false); }
+  }
+  return { valor, nome: z.nome, itens: z.itens };
+}
 function ir(X, id) { ED = id; history.pushState(null, '', '#cotador' + (id ? '/' + id : '')); tela(X.$('pagina'), X); scrollTo(0, 0); }
 
 async function lista(P, X) {
@@ -610,6 +681,8 @@ async function gravar(X, quieto) {
   S._id = r.data.id; ED = String(r.data.id); history.replaceState(null, '', '#cotador/' + ED);
   if (X.cotSalva) X.cotSalva({ id: r.data.id, titulo: row.titulo, modelo: row.modelo, atualizado_em: row.atualizado_em, reuniao_id: S.reuniao_id || null, hist: S.historico || null });
   if (S.reuniao_id && X.cotacaoEnviada) X.cotacaoEnviada(S.reuniao_id, { iniciada: true });
+  // o card ligado recebe a viagem da cotação (só no que ainda está vazio no card)
+  if (S.reuniao_id && X.viagemDaCotacao) X.viagemDaCotacao(S.reuniao_id, S.modelo === 'go' ? autoGo(S) : dados).catch(() => {});
   // fotos de hotel entram no banco de fotos do fornecedor
   if (S.modelo === 'go') for (const o of S.opcoes) for (const ht of o.hoteis) { const urls = linhas(ht.fotos).filter(u => /^https?:/.test(u)); const f = ht.fornecedor_id && X.fornecedores && X.fornecedores.lista().find(x => x.id === ht.fornecedor_id); if (f && urls.length) { const todas = [...new Set([...(f.fotos_maktub || []), ...urls])].slice(0, 30); if (todas.length !== (f.fotos_maktub || []).length) { const u = await X.sb.from('fornecedores').update({ fotos_maktub: todas }).eq('id', f.id); if (!u.error) f.fotos_maktub = todas; } } }
   if (!quieto) X.aviso('Rascunho salvo.'); return true;
@@ -1051,6 +1124,9 @@ function editorRapida(P, X) {
   const ligarEco = () => { const ck = $('rpEcoCk'); if (ck) ck.onchange = () => { S.eco = ck.checked; previa(); }; };
   let tm = null; const previa = () => { clearTimeout(tm); tm = setTimeout(() => { if (!num(S.por) || !$('rpPrevia')) return; imagemRapida().then(b => { if ($('rpPrevia')) $('rpPrevia').innerHTML = `<div class="sub">Prévia</div><img src="${URL.createObjectURL(b)}" style="max-width:100%;border:1px solid var(--linha)">`; }); }, 400); };
   let slugManual = !!S.slug; $('slugC').addEventListener('input', () => { slugManual = true; });
+  // "Passageiros" mudou depois dos voos: os voos que estavam com o total de antes passam para o novo
+  // (voo com outro número, de quem viaja separado, fica como está)
+  let paxTotAnt = Math.max(1, parseInt(S.pessoas) || 1);
   f.addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k) return;
     const vk = k.match(/^voos\.(\d+)\.(\w+)$/);
     set(k, vk && /^(ocod|dcod)$/.test(vk[2]) ? e.target.value.toUpperCase().trim() : e.target.value);
@@ -1060,6 +1136,10 @@ function editorRapida(P, X) {
     if (k === 'por' && $('rpParc')) $('rpParc').innerHTML = resumoParc();
     previa(); });
   ligarEco();
+  // aplicado ao sair do campo, para não mexer nos voos a cada dígito (de 2 para 12 passa por 1)
+  f.addEventListener('change', (e) => { if (e.target.dataset.k !== 'pessoas') return; const nv = parseInt(S.pessoas) || 0; if (!(nv > 0) || nv === paxTotAnt) return;
+    (S.voos || []).forEach((v, i) => { if (parseInt(v.pax) === paxTotAnt) { v.pax = String(nv); const el = f.querySelector(`[data-k="voos.${i}.pax"]`); if (el) el.value = v.pax; } });
+    paxTotAnt = nv; if ($('rpLista')) $('rpLista').innerHTML = listaVoos(); });
   const lembrar = () => { try { localStorage.setItem('cotRapPadrao', JSON.stringify({ marca: S.marca, forma: S.forma })); } catch (e) {} };
   // data ou horário mudou à mão: põe os trechos de novo na ordem do calendário
   f.addEventListener('change', (e) => { const k = e.target.dataset.k || ''; if (/^voos\.\d+\.(data|saida)$/.test(k)) { const antes = S.voos.slice(); rotular(S.voos); if (S.voos.some((v, i) => v !== antes[i])) { ABERTOS.add('rpVoosD'); editorRapida(P, X); } } });
@@ -1139,6 +1219,7 @@ function enviada(X, canal, link) {
     fotoDoEnvio(X, S, H.includes(reg) ? reg : ult);
   }
   if (S.reuniao_id && X.cotacaoEnviada) X.cotacaoEnviada(S.reuniao_id, { valor: valorCotacao(d) });
+  if (S.reuniao_id && X.viagemDaCotacao) X.viagemDaCotacao(S.reuniao_id, JSON.parse(JSON.stringify(d))).catch(() => {});
 }
 // a "foto" do envio: a imagem (rápida) ou a página (Maktub Go e corporativo) exatamente como o cliente recebeu.
 // Vai sozinha para o arquivo privado, sem passo a mais para o time. Se falhar, o registro com os valores continua.
@@ -1226,6 +1307,8 @@ export function valorDaOpcao(d, k, forma, n) {
   return valorPelaCotacao(d, forma, n);
 }
 export function valorPelaCotacao(d, forma, n) {
+  // cotação só no Pix: o valor no Pix é exatamente o digitado (sem ele, o Fechou não trazia o valor ao tocar em Pix)
+  if (d && d.so_pix) return forma === 'pix' ? num(d.por) || null : null;
   const pr = precoRapida(d); if (!pr) return null;
   if (forma === 'pix') return pr.pix;
   if (forma !== 'cartao' || !(n >= 1 && n <= 12)) return null;

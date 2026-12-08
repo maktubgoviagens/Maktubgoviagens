@@ -213,7 +213,7 @@ export function faltasConferencia(r) {
 export const pendenciasConferencia = (r) => emTexto(r, faltasConferencia(r));
 // voos da emissão (ida, volta, cada trecho do multitrecho) com a data e o horário de saída que o check-in vai usar.
 // O horário vem da cotação quando bate a rota; o digitado no fechamento vale mais (ida, volta e cada trecho do meio).
-function voosDaEmissao(x) {
+export function voosDaEmissao(x) {
   const tipo = x.tipo_trecho || 'iv', ct = Array.isArray(x.ct) ? x.ct : [], porTrecho = !!(x.ct_on && ct.length);
   let ls = (porTrecho ? ct : linhasPadrao(x, { tipoPadrao: tipo })).map(l => ({ o: up3(l.o), d: up3(l.d), data: l.data || '', hora: l.hora || '', chegada: l.chegada || '' }));
   // só ida: a volta que sobrou de antes (campo escondido) não é voo
@@ -234,13 +234,15 @@ export function voosEditaveis(x) {
   const ls = voosDaEmissao(x), tipo = x.tipo_trecho || 'iv', porTrecho = !!(x.ct_on && Array.isArray(x.ct) && x.ct.length), multi = tipo === 'multi' && !porTrecho;
   const nome = (k) => ls.length === 1 ? 'Ida' : tipo === 'iv' && ls.length === 2 ? (k ? 'Volta' : 'Ida') : `Voo ${k + 1}`;
   const ult = ls.length - 1;
-  return ls.map((l, k) => ({ rot: nome(k) + (l.o && l.d ? ` (${l.o} → ${l.d})` : ''), data: l.data, hora: l.hora,
+  return ls.map((l, k) => ({ rot: nome(k) + (l.o && l.d ? ` (${l.o} → ${l.d})` : ''), data: l.data, hora: l.hora, chegada: l.chegada,
     setData: (v) => {
       if (porTrecho) { x.ct[k].data = v; return; }
       if (multi) { const L = String(x.trechos || '').split('\n'), cheias = L.map((t, j) => t.trim() ? j : -1).filter(j => j >= 0), j = cheias[k] ?? L.length; L[j] = String(L[j] || '').replace(/\s+\d{1,2}\/\d{1,2}(\/\d{2,4})?/, '') + (v ? ' ' + v.split('-').reverse().join('/') : ''); x.trechos = L.join('\n'); if (k === 0) x.data_ida = v || null; if (k === ult) x.data_volta = v || null; return; }
       if (k === 0) x.data_ida = v || null; else x.data_volta = v || null;
     },
-    setHora: (v) => { x.hrs = Array.isArray(x.hrs) ? x.hrs : []; x.hrs[k] = v; if (k === 0) x.hora_ida = v; else if (k === ult) x.hora_volta = v; } }));
+    setHora: (v) => { x.hrs = Array.isArray(x.hrs) ? x.hrs : []; x.hrs[k] = v; if (k === 0) x.hora_ida = v; else if (k === ult) x.hora_volta = v; },
+    // chegada: só informativa (vem da cotação); corrigida no Fechou, vale para o voo e para os blocos por trecho
+    setChegada: (v) => { if (porTrecho && x.ct[k]) x.ct[k].chegada = v; x.chs = Array.isArray(x.chs) ? x.chs : []; x.chs[k] = v; if (k === 0) x.chegada_ida = v; else if (k === ult) x.chegada_volta = v; } }));
 }
 export function pendenciasHorarios(x) {
   const ls = voosDaEmissao(x), tipo = x.tipo_trecho || 'iv', f = [];

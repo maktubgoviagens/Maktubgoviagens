@@ -371,8 +371,16 @@ body.ac-com-barra #pagina{padding-bottom:150px}
 .fch-4{display:grid;grid-template-columns:1fr 1fr 1.3fr 1fr;gap:0 10px}
 @media (max-width:520px){.fch-3{grid-template-columns:1fr 1fr}.fch-4{grid-template-columns:1fr 1fr}}
 .fch-voo{border-top:1px solid var(--linha);margin-top:10px}.fch-voo:first-of-type{border-top:0}
-.fch-tot{margin-top:10px}
+.fch-tot{margin-top:10px}.fch-tot b{white-space:nowrap}
 .fch-msg{color:var(--alerta);font-size:16px;line-height:1.45;margin-top:8px}.fch-msg:empty{display:none}
+.fch-it{padding:10px 0 0}.fch-it+.fch-it{border-top:1px solid var(--linha);margin-top:10px}.fch-it>b{font-weight:500;font-size:16px;color:var(--verde)}
+.fch-lin{font-size:16px;line-height:1.4;margin:6px 0 0;color:var(--tinta-2)}.fch-lin small{display:block;font-size:14px;color:var(--tinta-3)}.fch-meta{font-size:14px;color:var(--tinta-3)}
+.fch-ops{display:grid;gap:8px;margin:8px 0 4px}
+.fch-op{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:12px 14px;background:var(--branco);border:1px solid var(--linha);border-radius:12px;font:inherit;font-size:16px;color:var(--tinta-2);text-align:left;cursor:pointer}
+.fch-op small{display:block;font-size:14px;color:var(--tinta-3);margin-top:2px}.fch-op b{font-weight:500;white-space:nowrap}
+.fch-op.on{border-color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde);color:var(--verde)}
+.fch-aviso{margin:10px 0 0;padding:10px 12px;border:1px solid var(--alerta);border-radius:12px;font-size:16px;line-height:1.45;color:var(--alerta)}
+.fch-link{display:block;background:none;border:0;padding:0;margin:10px 0 0;font:inherit;font-size:16px;color:var(--verde);text-decoration:underline;cursor:pointer;text-align:left}
 .fl-conf{display:inline-block;margin-left:6px;font-size:14px;color:var(--dourado);font-family:'Jost',sans-serif}
 /* pagamento previsto da Gestão (topo do card, fundo verde) */
 .glib small.alerta{color:var(--dourado-claro);font-weight:600}
@@ -1338,10 +1346,10 @@ import * as CRM from '/admin/app/crm.js?v=30';
 import * as CAL from '/admin/app/calendario.js?v=2';
 import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
-import * as COT from '/admin/app/cotador.js?v=62';
+import * as COT from '/admin/app/cotador.js?v=63';
 import { ligarBuscaAero } from '/admin/app/cot-colar.js?v=6';
-import * as VENDA from '/admin/app/venda.js?v=38';
-import * as FCH from '/admin/app/fechou.js?v=2';
+import * as VENDA from '/admin/app/venda.js?v=39';
+import * as FCH from '/admin/app/fechou.js?v=3';
 import * as CONF from '/admin/app/conferencia.js?v=3';
 import * as ATV from '/admin/app/atividades.js?v=3';
 import * as CMP from '/admin/app/compromissos.js?v=22';
@@ -1963,6 +1971,36 @@ async function cotacaoEnviada(id, o = {}) {
   const { data, error } = await sb.from('atendimentos').update(row).eq('id', id).select().single();
   if (!error && data) Object.assign(r, data);
 }
+// cotação salva ou enviada: o card recebe a viagem dela (origem, destino, tipo, trechos, datas, passageiros e bagagem),
+// só no que ainda está vazio. Nunca sobrescreve o que a equipe digitou; card fechado, perdido ou da Gestão não muda.
+async function viagemDaCotacao(id, d) {
+  const r = D.reunioes.find(x => x.id === id); if (!r || !d || r.resultado !== 'Em andamento' || ehGestao(r)) return;
+  await COT.prepararAero().catch(() => {});
+  const z = COT.itensDaCotacao(d, 0), L = z.itens.filter(x => VENDA.ehVoo(x)).flatMap(x => VENDA.voosDaEmissao(x)).filter(l => l.o && l.d)
+    .sort((a, b) => (a.data + ' ' + a.hora).localeCompare(b.data + ' ' + b.hora));
+  const hot = z.itens.find(x => x.produto === 'Hotelaria');
+  if (!L.length && !hot) return;
+  const iv = L.length === 2 && L[1].d === L[0].o, tipo = L.length === 1 ? 'ida' : iv ? 'iv' : L.length ? 'multi' : null;
+  const v0 = VG.viagemDe(r, respDiag(r)), v = { ...v0 };
+  const semRota = !v0.origem && !v0.destino && !(v0.trechos || []).some(t => t.o || t.d);
+  if (semRota && tipo) {
+    Object.assign(v, { tipo, origem: L[0].o, origem_cod: L[0].o, destino: L[0].d, destino_cod: L[0].d, trechos: tipo === 'multi' ? L.map(l => ({ o: l.o, d: l.d, data: l.data })) : [] });
+    if (tipo === 'multi') { v.destino = L[L.length - 1].d; v.destino_cod = v.destino; }
+  }
+  const pax = parseInt(d.pessoas) || Math.max(0, ...z.itens.map(x => +x.passageiros || 0));
+  if (!(+v.pax > 0) && pax > 0) v.pax = pax;
+  const bag = (z.itens.find(x => x.bagagem != null && x.bagagem !== '') || {}).bagagem;
+  if (!v.bagagem && bag != null) v.bagagem = String(bag);
+  const row = {}, nova = VG.paraGravar(v);
+  if (JSON.stringify(nova) !== JSON.stringify(r.viagem ? VG.paraGravar(v0) : null)) row.viagem = nova;
+  if (!r.trecho && VG.trechoTexto(v)) row.trecho = VG.trechoTexto(v);
+  const ida = L.length ? L[0].data : hot && hot.data_ida, volta = L.length > 1 ? L[L.length - 1].data : hot && hot.data_volta;
+  if (!r.data_viagem && ida) row.data_viagem = ida;
+  if (!r.data_volta && volta && (v.tipo !== 'ida' || !L.length) && (r.data_viagem || ida) <= volta) row.data_volta = volta;
+  if (!Object.keys(row).length) return;
+  const { data, error } = await sb.from('atendimentos').update(row).eq('id', id).select().single();
+  if (!error && data) Object.assign(r, data);
+}
 // cotações do cotador ligadas a cada card (o card guarda só o vínculo, a cotação fica no cotador)
 const cotsDe = (id) => (D.cots || []).filter(c => c.reuniao_id === id);
 // "enviada 2x · última 16/10 R$ 1.500 · antes R$ 1.700"
@@ -2274,7 +2312,7 @@ function tela() {
   if (ABA === 'acessos') return telaAcessos(P);
   if (ABA === 'arquivados') return telaArquivados(P);
   if (ABA === 'atividades') return ATV.tela(P, { sb, $, esc, aviso, ir, D, ADMIN, GER: GER(), meuId: D.meuId, nomeTime, etapaDe, abrirAtendimento, aba: () => ABA });
-  if (ABA === 'cotador') return COT.tela(P, { D, $, esc, sb, aviso, ir, zapLink, aba: () => ABA, cotacaoEnviada, cotSalva, fornecedores: podeAba('fornecedores') ? { lista: FORN.lista } : null, acervoRecarregar: ACV.recarregar, ind: { ...ctxIND(), IND, temCol: temOrigemCol } });
+  if (ABA === 'cotador') return COT.tela(P, { D, $, esc, sb, aviso, ir, zapLink, aba: () => ABA, cotacaoEnviada, cotSalva, viagemDaCotacao, fornecedores: podeAba('fornecedores') ? { lista: FORN.lista } : null, acervoRecarregar: ACV.recarregar, ind: { ...ctxIND(), IND, temCol: temOrigemCol } });
   if (ABA === 'acervo') return ACV.telaAcervo(P, { sb, $, esc, aviso, brl2, brlC, num, campo, ir, voltarCom: voltarCom(), aba: () => ABA });
   if (ABA === 'receber' || ABA === 'conferir') return telaContasReceber(P);
   if (ABA === 'dre') return DRE.tela(P, ctxDRE());
@@ -4507,43 +4545,23 @@ function blocoConferir() {
    Ao virar Fechou, a venda vai para a planilha, para as metas (pela data do Fechou) e para o app.
    Só trava o mínimo (fechou.js e venda.js, faltasMinimo); o resto vira "Vendas a conferir". */
 const ctxFechar = () => ({ ...ctxVenda(), V: VENDA, COT });
-// cotação de onde vem o fechamento: a opção que o cliente escolheu no link ou a última enviada
-async function cotacaoDoCard(r) {
-  const CD = cotsDe(r.id); if (!CD.length) return null;
-  const q = await sb.from('propostas').select('id,titulo,modelo,dados,atualizado_em').in('id', CD.map(c => c.id));
-  const L = q.error ? [] : (q.data || []).filter(c => c.dados);
-  if (!L.length) return null;
-  const quando = (c) => { const H = (c.dados && c.dados.historico) || []; return String((H[H.length - 1] || {}).em || c.atualizado_em || ''); };
-  L.sort((a, b) => quando(b).localeCompare(quando(a)));
-  const refs = L.map(c => c.dados.escolha_ref).filter(Boolean);
-  if (refs.length) {
-    const e = await sb.from('cotacao_escolhas').select('ref,opcao,criado_em').in('ref', refs).order('criado_em', { ascending: false }).limit(1);
-    const x = !e.error && e.data && e.data[0], c = x && L.find(c => c.dados.escolha_ref === x.ref);
-    if (c && COT.opcoesCotacao(c.dados)[x.opcao - 1]) return { dados: c.dados, k: x.opcao - 1 };
-  }
-  return COT.opcoesCotacao(L[0].dados).length ? { dados: L[0].dados, k: 0 } : null;
-}
-// card sem serviço preenchido: os serviços vêm da cotação (rota, datas, horários, passageiros, companhia e valor)
-async function prepararFechou(r, IT) {
-  const vazio = !IT.some(x => x.venda || x.custo || x.localizador || VENDA.enviado(x));
-  const cot = await cotacaoDoCard(r).catch(() => null);
-  if (vazio && cot) {
+// cotações do card, cada opção com nome e valor, e a que o cliente escolheu no link: a mesma rotina do card aberto (cotador.js)
+const cotacoesDoCard = (r) => COT.cotacoesDoCard(sb, cotsDe(r.id).map(c => c.id)).catch(() => ({ L: [], ops: [], esc: null }));
+// serviços ainda sem dado da emissão: vêm da cotação (rota, datas, horários, passageiros, companhia, bagagem, hotéis, valor
+// e a forma de pagamento quando a cotação define uma só). Valor de venda digitado no card fica; forma já escolhida fica.
+async function prepararFechou(r, IT, F) {
+  const R = await cotacoesDoCard(r), ini = COT.opcaoInicial(R);
+  let aplicada = false;
+  if (ini && !COT.temEmissao(IT, VENDA.enviado)) {
     await COT.prepararAero().catch(() => {});
-    const z = COT.itensDaCotacao(cot.dados, cot.k);
-    if (z.itens.length) {
-      // o custo do dia digitado na cotação vem junto, como sugestão para o custo
-      z.itens.forEach(x => { const a = IT.find(y => y.produto === x.produto && y.custo_dia != null && y.custo_dia !== ''); if (a) x.custo_dia = a.custo_dia; });
-      IT.splice(0, IT.length, ...z.itens);
-      const L = IT.filter(x => !VENDA.ehCliente(x));
-      if (z.valor && L.length > 1 && !L.some(x => +x.venda)) { let resto = z.valor; L.forEach((x, k) => { const v = k === L.length - 1 ? Math.round(resto * 100) / 100 : Math.round(z.valor / L.length * 100) / 100; resto -= v; x.venda = v; }); }
-    }
+    aplicada = !!COT.aplicarCotacao(IT, F, ini.c.dados, ini.k, { manterVenda: true });
   }
   VENDA.paxPelosTrechos(IT);
   IT.forEach(x => {
     if (x.data_ida == null && r.data_viagem) x.data_ida = r.data_viagem;
     if (x.data_volta == null && r.data_volta && x.tipo_trecho !== 'ida' && (VENDA.ehVoo(x) || VENDA.ehHotel(x))) x.data_volta = r.data_volta;
   });
-  return cot;
+  return { cots: R, sel: ini ? ini.sel : null, cot: ini ? { dados: ini.c.dados, k: ini.k } : null, aplicada };
 }
 // lança a venda: emissões com milhas do cliente na Gestão, vendas na fila da planilha e o card em Fechou (com a conferência)
 async function lancarVenda(r, IT, F, extra = {}) {
@@ -4593,10 +4611,10 @@ async function fecharVenda(id) {
     const r = D.reunioes.find(x => x.id === id); if (!r) return;
     if (VENDA.concluida(r)) { aviso('Esta venda já foi lançada.'); return; }
     const IT = JSON.parse(JSON.stringify(r.itens || [])), F = JSON.parse(JSON.stringify(r.fech || {}));
-    const cot = await prepararFechou(r, IT);
+    const P = await prepararFechou(r, IT, F);
     if (!IT.filter(x => !x.cancelado_em).length) { aviso('Marque os serviços do card antes de fechar.'); abrirAtendimento(id); return; }
     if (VENDA.faltasMinimo({ itens: IT, fech: F }).length) {
-      const ok = await FCH.folhaFechar(ctxFechar(), { card: r, IT, F, cot });
+      const ok = await FCH.folhaFechar(ctxFechar(), { card: r, IT, F, ...P });
       if (!ok) {
         // voltar sem fechar: o que foi digitado fica guardado no card, que continua na etapa em que estava
         const g = await sb.from('atendimentos').update({ itens: IT, fech: F }).eq('id', r.id).select().single();
@@ -5307,7 +5325,7 @@ function telaFormReuniao(P) {
     // início da cotação (KPI): só quando um serviço ganha valor agora; card antigo que já tinha valor não recebe a data de hoje
     f._tinhaValor = servicoComValor(IT) || base.resultado !== 'Em andamento' && !nova;
     // cotações do card: declaradas antes de tudo que as usa (o bloco de pagamento consulta a cotação ao abrir)
-    const CD = nova ? [] : cotsDe(base.id); let CDADOS = null, SEL = null, ESC = null;
+    const CD = nova ? [] : cotsDe(base.id); let CDADOS = null, SEL = null, ESC = null, RCOT = null;
     const XV = ctxVenda();
     // custo e lucro bruto do card: administração, gerente ou quem é o responsável (quem digita o custo)
     XV.verMargem = ADMIN || VER_MARGEM() || nova || base.responsavel_id === D.meuId;
@@ -5320,7 +5338,7 @@ function telaFormReuniao(P) {
       f._ultRasc = null;
       const gravar = async () => { const IT2 = f._itens ? f._itens() : null; if (!IT2 || !f._fech) return;
         // primeiro serviço com valor: o início da cotação (KPI) é gravado junto, se ainda estiver vazio
-        const ini = f.elements.cotacao_inicio && !f.elements.cotacao_inicio.value && !f._tinhaValor && servicoComValor(IT2) ? (f.elements.cotacao_inicio.value = hojeISO()) : null; const agora = snap(); if (f._ultRasc !== null && agora === f._ultRasc) return; GRAVA_FUNDO++; const { data, error } = await Promise.resolve(sb.from('atendimentos').update({ itens: IT2, fech: f._fech(), ...(ini ? { cotacao_inicio: ini } : {}) }).eq('id', base.id).select().single()).finally(() => { GRAVA_FUNDO--; }); if (error) { if ($('msgRe')) $('msgRe').textContent = 'O rascunho dos serviços não salvou (' + limparTec(error.message) + '). Toque em Salvar antes de sair.'; return; } f._ultRasc = agora; const k = D.reunioes.findIndex(x => x.id === base.id); if (k >= 0) D.reunioes[k] = data; const el = $('rascInfo'); if (el) el.textContent = 'Rascunho salvo às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+        const ini = f.elements.cotacao_inicio && !f.elements.cotacao_inicio.value && !f._tinhaValor && servicoComValor(IT2) ? (f.elements.cotacao_inicio.value = hojeISO()) : null; const agora = snap(); if (f._ultRasc !== null && agora === f._ultRasc) return; const sI = JSON.stringify(IT2), sF = JSON.stringify(f._fech()); GRAVA_FUNDO++; const { data, error } = await Promise.resolve(sb.from('atendimentos').update({ itens: IT2, fech: f._fech(), ...(ini ? { cotacao_inicio: ini } : {}) }).eq('id', base.id).select().single()).finally(() => { GRAVA_FUNDO--; }); if (error) { if ($('msgRe')) $('msgRe').textContent = 'O rascunho dos serviços não salvou (' + limparTec(error.message) + '). Toque em Salvar antes de sair.'; return; } f._ultRasc = agora; if (f._rascSalvo) f._rascSalvo(sI, sF); const k = D.reunioes.findIndex(x => x.id === base.id); if (k >= 0) D.reunioes[k] = data; const el = $('rascInfo'); if (el) el.textContent = 'Rascunho salvo às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
       XV.rascunho = (ja) => { clearTimeout(tm); tm = setTimeout(gravar, ja ? 0 : 1500); };
       ['input', 'change', 'click'].forEach(ev => f.addEventListener(ev, () => XV.rascunho()));
       // retrato do card assim que termina de desenhar (com os padrões já preenchidos): é a base para saber se mudou
@@ -5426,35 +5444,34 @@ function telaFormReuniao(P) {
       el.innerHTML = ops.length ? `<div class="config" style="margin:6px 0 8px"><b>${SEL ? 'Venda preenchida com a cotação' : ops.length > 1 ? 'Qual cotação o cliente fechou?' : 'Preencher a venda com a cotação do card'}</b>${ESC && SEL !== ESC.sel ? `<div class="sub" style="margin:6px 0 0">No link, o cliente escolheu ${esc(ESC.c.titulo || 'a cotação')}${(o => o && o.nome ? ' · ' + esc(o.nome) : ' · Opção ' + (ESC.k + 1))(COT.opcoesCotacao(ESC.c.dados)[ESC.k])}.</div>` : ''}${ops.map(({ c, k, o }) => `<button type="button" data-dacot="${c.id}|${k}" class="${SEL === c.id + '|' + k ? 'zap' : 'sec'}" style="width:100%;margin-top:6px;text-align:left">${esc(c.titulo || 'Cotação')}${o.nome ? ' · ' + esc(o.nome) : ''}${o.valor ? ' · ' + brl2(o.valor) : ''}</button>`).join('')}<div class="sub" style="margin:6px 0 0">${SEL ? `Puxado da ${ESC && SEL === ESC.sel ? 'opção que o cliente escolheu no link, em ' + new Date(ESC.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : CDADOS && SEL.startsWith(CDADOS[0].id + '|') ? 'última cotação enviada' : 'cotação escolhida'}. Se o cliente fechou outra, toque nela. Custo, localizador e print ficam para quando emitir.` : 'Toque na que o cliente fechou.'}</div></div>` : '';
       el.querySelectorAll('[data-dacot]').forEach(b => b.onclick = () => { const [id, k] = b.dataset.dacot.split('|'); aplicarCot(CDADOS.find(c => String(c.id) === id), +k); });
     };
+    // a mesma rotina do Fechou pelo funil (cotador.js, aplicarCotacao): serviços, valor e, quando a cotação define, a forma de pagamento.
+    // Automático (ao abrir no Fechou): o valor de venda digitado no card fica; tocar numa opção traz o valor dela.
     const aplicarCot = (c, k, auto) => {
       if (IT.some(VENDA.enviado)) { aviso('Esse fechamento já tem serviço na planilha.'); return; }
-      const z = COT.itensDaCotacao(c.dados, k);
-      if (!z.itens.length) { aviso('Essa cotação não tem voos nem hotéis para trazer. Preencha os serviços abaixo.'); return; }
-      IT.splice(0, IT.length, ...z.itens); marcar(); EDIT.desenha(); if (f._modoFech) f._modoFech();
+      const z = COT.aplicarCotacao(IT, F, c.dados, k, { manterVenda: !!auto });
+      if (!z) { aviso('Essa cotação não tem voos nem hotéis para trazer. Preencha os serviços abaixo.'); return; }
+      VENDA.paxPelosTrechos(IT);
+      marcar(); EDIT.desenha(); if (f._modoFech) f._modoFech();
       if (z.valor && f.elements.valor_fechado) f.elements.valor_fechado.value = z.valor;
       if (f._ratear) f._ratear();
       if (FECH) FECH.desenha();
       SEL = c.id + '|' + k; desenhaCot();
       if (!auto) aviso('Venda preenchida com a cotação. Confira e salve.');
     };
+    // a opção trocada na tela "Fechar venda" já foi aplicada lá: aqui só acompanha
+    f._cotTrocada = (sel) => { SEL = sel; marcar(); desenhaCot(); };
+    f._cotFolha = () => ({ cots: RCOT, sel: SEL, aplicada: !!SEL });
     // uma preparação por vez: o botão Fechou espera a cotação entrar antes de conferir o mínimo
     let prepP = null;
     f._prepFechou = () => prepP || (prepP = prepFechou().finally(() => { prepP = null; }));
     const prepFechou = async () => {
       if (!CD.length || f.elements.etapa.value !== 'Fechou') return;
       await COT.prepararAero();
-      if (!CDADOS) { const q = await sb.from('propostas').select('id,titulo,modelo,dados,atualizado_em').in('id', CD.map(c => c.id)).order('atualizado_em', { ascending: false }); CDADOS = q.error ? [] : (q.data || []);
-        // a primeira é a última cotação enviada ao cliente (pelo histórico de envios); sem envio, a mais recente
-        const quando = (c) => { const H = (c.dados && c.dados.historico) || []; return String((H[H.length - 1] || {}).em || c.atualizado_em || ''); };
-        CDADOS.sort((a, b) => quando(b).localeCompare(quando(a)));
-        // o cliente tocou em "quero a opção X" no link: a escolha mais recente vem primeiro
-        const refs = CDADOS.map(c => c.dados && c.dados.escolha_ref).filter(Boolean);
-        if (refs.length) { const e = await sb.from('cotacao_escolhas').select('ref,opcao,criado_em').in('ref', refs).order('criado_em', { ascending: false }).limit(1);
-          const x = !e.error && e.data && e.data[0], c = x && CDADOS.find(c => c.dados.escolha_ref === x.ref);
-          if (c && COT.opcoesCotacao(c.dados)[x.opcao - 1]) ESC = { sel: c.id + '|' + (x.opcao - 1), c, k: x.opcao - 1, em: x.criado_em }; } }
-      const ops = opsCot(), vazio = !IT.some(x => x.venda || x.custo || x.localizador || VENDA.enviado(x));
-      if (!SEL && vazio && ESC) aplicarCot(ESC.c, ESC.k, true);
-      else if (!SEL && vazio && ops.length) aplicarCot(ops[0].c, ops[0].k, true); else desenhaCot();
+      // a primeira é a última cotação enviada ao cliente (pelo histórico de envios); a escolha do cliente no link vem marcada
+      if (!RCOT) { RCOT = await COT.cotacoesDoCard(sb, CD.map(c => c.id)).catch(() => ({ L: [], ops: [], esc: null })); CDADOS = RCOT.L; ESC = RCOT.esc; }
+      // sem dado da emissão nos serviços, a cotação preenche (valor digitado no card não impede mais)
+      const ini = COT.opcaoInicial(RCOT);
+      if (!SEL && ini && !COT.temEmissao(IT, VENDA.enviado)) aplicarCot(ini.c, ini.k, true); else desenhaCot();
     };
     // Fechou em dois passos. No Fechou: a opção da cotação, o valor e a forma de pagamento.
     // Os dados da emissão (custo, localizador, passageiros, print) ficam para o passo Emitiu, quando a passagem sai.
@@ -5556,7 +5573,7 @@ function telaFormReuniao(P) {
     const lancar = !G && !!IT && IT.length > 0 && res === 'Fechou' && (base.resultado !== 'Fechou' || f._lancar || parcial) && !VENDA.concluida({ ...base, resultado: 'Fechou', itens: IT, fech: row.fech });
     f._lancar = false;
     if (lancar && VENDA.faltasMinimo({ itens: IT, fech: row.fech }).length) {
-      const ok = await FCH.folhaFechar(ctxFechar(), { card: { ...base, cliente: g('cliente') }, IT, F: row.fech, cot: f._cot ? f._cot() : null });
+      const ok = await FCH.folhaFechar(ctxFechar(), { card: { ...base, cliente: g('cliente') }, IT, F: row.fech, cot: f._cot ? f._cot() : null, ...(f._cotFolha ? f._cotFolha() : {}), aoTrocar: f._cotTrocada });
       if (EDIT) EDIT.desenha(); if (FECH) FECH.desenha();
       if (!ok) { $('msgRe').textContent = 'A venda ainda não foi fechada. Falta: ' + VENDA.pendenciasMinimo({ itens: IT, fech: row.fech }).join('; ') + '.'; return; }
       if (row.valor_fechado == null || f.elements.valor_fechado) { const v = IT.reduce((a, x) => a + VENDA.vendaDe(x), 0); if (v) row.valor_fechado = Math.round(v * 100) / 100; }
@@ -6041,7 +6058,15 @@ function ligarCardLeitura(P, f, r, base) {
     if (n) { SUJO = true; PREENCHIDO = true; FORM_PREENCHIDO = f; URL_PREENCHIDO = location.href; }
   };
   ['input', 'change', 'click'].forEach(ev => f.addEventListener(ev, () => setTimeout(desenha, 60)));
-  setTimeout(() => { ini = foto(); desenha(); }, 900);
+  // o retrato é tirado de novo no primeiro toque ou tecla de verdade da pessoa: o que o app preencheu sozinho antes disso
+  // (cotação, cliente da Gestão, aeroportos, padrões dos serviços) não conta como mudança
+  let mexeu = false;
+  const primeiroToque = (e) => { if (mexeu || !e.isTrusted) return; mexeu = true; ini = foto(); };
+  ['pointerdown', 'keydown', 'paste', 'drop'].forEach(ev => P.addEventListener(ev, primeiroToque, true));
+  setTimeout(() => { if (!mexeu) ini = foto(); desenha(); }, 900);
+  // o rascunho gravou os serviços e o pagamento no card: eles deixam de ser mudança não salva
+  // (o texto é o que foi enviado; o que a pessoa digitou depois continua contando)
+  f._rascSalvo = (sI, sF) => { if (!ini) return; ini._itens = { ...ini._itens, v: sI }; if (ini._fech) ini._fech = { ...ini._fech, v: sF }; desenha(); };
   if ($('cbRevisar')) $('cbRevisar').onclick = async () => {
     const L = difs(); if (!L.length) return;
     const curto = (t) => t && String(t).length <= 40 && !/^[0-9a-f]{8}-/.test(t);
