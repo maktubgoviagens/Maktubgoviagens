@@ -20,6 +20,7 @@ export const leadOuCliente = (D, p) => ehCliente(D, p) || ehLead(D, p);
 const rotulos = (D, p) => [ehCliente(D, p) ? 'Cliente' : !ehLead(D, p) ? '' : 'Lead' + ((p.interesse || []).length ? ' · ' + p.interesse.map(k => INTERESSES[k] || k).join(' e ') : ''), ...(p.papeis || []).filter(k => k === 'gestao' || k === 'passageiro' || k === 'parceiro' || k === 'fornecedor').map(k => PAPEIS[k])].filter(Boolean);
 const ORIGENS = ['Site', 'Indicação', 'Instagram', 'WhatsApp', 'Cliente antigo', 'Outro'];
 let VISTA = 'lista', PID = null, BUSCA = '', FILTRO = 'todos', MSG = '', TODAS = false;
+let ABRIR_ORIGEM = false; // ficha abre com o "Corrigir origem" já aberto (link do formulário de edição)
 const VISTOS_K = 'crmVistos';
 const vistos = () => { try { return JSON.parse(localStorage.getItem(VISTOS_K) || '[]'); } catch (_) { return []; } };
 const marcarVisto = (id) => { try { localStorage.setItem(VISTOS_K, JSON.stringify([id, ...vistos().filter(x => x !== id)].slice(0, 20))); } catch (_) {} };
@@ -76,6 +77,8 @@ export function novo() { VISTA = 'nova'; PID = null; MSG = ''; }
 export function emLista() { return VISTA === 'lista'; }
 export function buscar(t) { BUSCA = t || ''; FILTRO = 'todos'; }
 export function abrir(id) { PID = id; VISTA = id ? 'ficha' : 'lista'; }
+// abre a ficha já com o "Corrigir origem" aberto (atalho do card e do formulário de edição, só administrador)
+export function corrigirOrigem(id) { abrir(id); ABRIR_ORIGEM = !!id; }
 // pedaço do endereço da tela aberta (para o voltar do celular voltar para a ficha certa)
 // resumo que aparece no topo da ficha única: aniversário, cliente desde e viagens (como comprador ou passageiro)
 export function resumoPessoa(D, p) {
@@ -89,8 +92,9 @@ export function resumoPessoa(D, p) {
   const viagens = new Set(em.filter(e => /passag|pacote|corporativo/i.test(String(e.servico_app || e.servico || ''))).map(e => grp.get(String(e.id)) || String(e.id))).size;
   const desde = em.map(e => String(e.data_negociacao || '')).filter(Boolean).sort()[0];
   let aniv = '';
-  if (p.nascimento) { const d = new Date(p.nascimento + 'T12:00:00'), h = new Date(); let a = h.getFullYear() - d.getFullYear(); if (h.getMonth() < d.getMonth() || (h.getMonth() === d.getMonth() && h.getDate() < d.getDate())) a--; aniv = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} (${a} anos)`; }
-  const it = [aniv && `<div class="num"><div class="l">Aniversário</div><div class="v" style="font-size:17px">${aniv}</div></div>`,
+  // data completa (dado de emissão), com a idade ao lado
+  if (p.nascimento) aniv = `${dataBR(p.nascimento)} (${idade(p.nascimento)} anos)`;
+  const it = [aniv && `<div class="num"><div class="l">Nascimento</div><div class="v" style="font-size:17px">${aniv}</div></div>`,
     `<div class="num"><div class="l">Cliente desde</div><div class="v" style="font-size:17px">${desde ? desde.slice(5, 7) + '/' + desde.slice(0, 4) : '-'}</div></div>`,
     `<div class="num"><div class="l">Viagens com a Maktub</div><div class="v" style="font-size:17px">${viagens}</div></div>`].filter(Boolean);
   return `<div class="numeros" style="margin-top:10px">${it.join('')}</div>`;
@@ -210,7 +214,8 @@ function atendimentosHtml(D, X, p) {
 }
 
 // ficha no celular: o que se usa sempre fica aberto; o resto abre ao tocar
-const FICHA_RECOLHE = ['Kit de emissão', 'Como chegou', 'Família e acompanhantes', 'Hotéis e serviços que usou', 'O que já comprou', 'Contato'];
+// Contato e Como chegou ficam sempre abertos: tudo o que foi cadastrado aparece ao abrir a ficha
+const FICHA_RECOLHE = ['Kit de emissão', 'Família e acompanhantes', 'Hotéis e serviços que usou', 'O que já comprou'];
 function organizarFicha(P) {
   const secs = [...P.querySelectorAll(':scope > section.bloco')], titulo = (s) => (s.querySelector(':scope > h2') || {}).textContent || '';
   secs.filter(s => FICHA_RECOLHE.some(t => titulo(s).startsWith(t))).forEach(s => {
@@ -259,7 +264,7 @@ function telaFicha(P, X) {
     ${(() => { const em = (D.emissoes || []).filter(e => e.pessoa_id === p.id); const g = {}; em.forEach(e => { const k = serv(e); g[k] = g[k] || { n: 0, v: 0 }; g[k].n++; g[k].v += Number(e.valor_receber) || 0; }); const L = Object.entries(g).sort((a, b) => b[1].v - a[1].v); return L.length ? `<section class="bloco"><h2>O que já comprou</h2>${L.map(([k, x]) => `<div class="lin"><span>${esc(k)}</span><span>${verValor(X) ? brlC(x.v) + ' · ' : ''}${x.n}</span></div>`).join('')}</section>` : ''; })()}
 
     <section class="bloco"><h2>Contato</h2>
-      ${lin('Celular', esc(p.celular))}${lin('E-mail', esc(p.email))}${lin('Instagram', esc(p.instagram))}
+      ${lin('Apelido', esc(p.apelido))}${lin('Celular', esc(p.celular))}${lin('E-mail', esc(p.email))}${lin('Instagram', esc(p.instagram))}
       ${lin('Aceita comunicação', p.aceita_comunicacao ? 'Sim' : 'Não informado')}
       ${!p.celular && !p.email ? '<div class="vazio">Sem contato cadastrado.</div>' : ''}
     </section>
@@ -281,13 +286,15 @@ function telaFicha(P, X) {
       }).join('')}</div>
       <button class="zap" type="button" id="copiarKit" style="margin-top:10px;width:100%">Copiar dados para emitir</button>
     </section>` : ''}
-    <section class="bloco"><h2>Como chegou</h2>
+    <section class="bloco" id="comoChegou"><h2>Como chegou</h2>
       ${temOrigem ? (p.origem_canal ? lin('Origem', esc(X.IND.rotuloOrigem(p))) + (indN ? `<button class="lin" data-p="${indN.id}" style="width:100%"><span>Quem indicou</span><span>${esc(indN.nome)} ›</span></button>` : '') + lin('Marcada', [p.origem_definida_por && X.nomeTime ? esc(X.nomeTime(p.origem_definida_por)) : '', p.origem_definida_em ? new Date(p.origem_definida_em).toLocaleDateString('pt-BR') : ''].filter(Boolean).join(' · ')) : '<div class="lin"><span>Origem</span><span style="color:var(--alerta)">não marcada</span></div>') : ''}
       ${p.origem ? lin(temOrigem ? 'Origem antiga (texto)' : 'Origem', esc(p.origem)) : temOrigem ? '' : lin('Origem', 'Não informado')}
       ${ind && (!indN || ind.id !== indN.id) ? `<button class="lin" data-p="${ind.id}" style="width:100%"><span>${temOrigem ? 'Indicado por (antigo)' : 'Indicado por'}</span><span>${esc(ind.nome)} ›</span></button>` : ''}
       ${indicou.length ? `<div class="lin"><span>Indicou</span><span>${indicou.length} ${indicou.length === 1 ? 'pessoa' : 'pessoas'}</span></div>${indicou.map(x => `<button class="lin" data-p="${x.id}" style="width:100%"><span></span><span>${esc(x.nome)} ›</span></button>`).join('')}` : ''}
       ${parc ? lin('Parceiro', `${Number(parc.pct || 0).toLocaleString('pt-BR')}% de repasse${parc.evento ? ' · evento' : ''}${parc.ativo === false ? ' · inativo' : ''}`) + (verDocs && doc && doc.parceiro_pix ? lin('Pix', esc(doc.parceiro_pix)) : '') : ''}
-      ${temOrigem && (!p.origem_canal || X.ADMIN) ? `<button class="sec" type="button" id="marcarOrigem" style="width:100%;margin-top:8px">${p.origem_canal ? 'Corrigir origem (só administrador)' : 'Marcar origem'}</button><div id="origemForm"></div>` : ''}
+      ${temOrigem && (!p.origem_canal || X.ADMIN) ? `<button class="sec" type="button" id="marcarOrigem" style="width:100%;margin-top:8px">${p.origem_canal ? 'Corrigir origem' : 'Marcar origem'}</button><div id="origemForm"></div>` : ''}
+      ${temOrigem && p.origem_canal && !X.ADMIN ? '<div class="sub">A origem fica congelada depois de marcada. Para corrigir, peça a um administrador.</div>' : ''}
+      ${temOrigem && X.ADMIN ? '<div id="origemHist"></div>' : ''}
     </section>
     <section class="bloco"><h2>Família e acompanhantes</h2>
       ${vinc.map(({ v, o }) => `<div class="lin"><button data-p="${o.id}" style="text-align:left;color:var(--verde);font-weight:600;background:none;border:0;padding:0;font:inherit;cursor:pointer">${esc(o.nome)} ›</button><span>${v.tipo === 'familia' ? 'Família' : 'Viaja junto'} <button class="mini" data-desv="${v.pessoa_a}|${v.pessoa_b}" aria-label="Remover vínculo" style="margin-left:8px;color:var(--tinta-3);background:none;border:0;font-size:18px;line-height:1;cursor:pointer">×</button></span></div>`).join('') || '<div class="vazio">Ninguém vinculado.</div>'}
@@ -311,7 +318,10 @@ function telaFicha(P, X) {
   $('editarP').onclick = () => ir(X, 'editar', p.id);
   if ($('marcarOrigem')) $('marcarOrigem').onclick = () => {
     const box = $('origemForm'); $('marcarOrigem').hidden = true;
-    box.innerHTML = `${p.origem_canal ? '<div class="sub">A correção fica registrada no histórico, com quem corrigiu e quando.</div>' : ''}${X.IND.htmlSeletor(X, {})}<button class="zap" type="button" id="confOrigem" style="width:100%;margin-top:10px">${p.origem_canal ? 'Salvar correção' : 'Confirmar origem'}</button><div class="sub" id="msgOrigem"></div>`;
+    // na correção, o seletor já abre com a origem atual marcada
+    const ini = p.origem_canal ? { canal: p.origem_canal, detalhe: p.origem_detalhe || '', indicado_por: p.origem_indicado_por || null } : {};
+    box.innerHTML = `${p.origem_canal ? '<div class="sub">A correção fica registrada no histórico, com quem corrigiu, quando e qual era a origem anterior.</div>' : ''}${X.IND.htmlSeletor(X, ini)}<button class="zap" type="button" id="confOrigem" style="width:100%;margin-top:10px">${p.origem_canal ? 'Salvar correção' : 'Confirmar origem'}</button><button class="sec" type="button" id="cancOrigem" style="width:100%;margin-top:6px">Cancelar</button><div class="sub" id="msgOrigem"></div>`;
+    $('cancOrigem').onclick = () => { box.innerHTML = ''; $('marcarOrigem').hidden = false; };
     const S = X.IND.ligarSeletor(box.querySelector('.ind-sel'), X, { pessoa: p, C: { vendas: D.emissoes || [], parceiros: D.parceirosAdm && D.parceirosAdm.length ? D.parceirosAdm : (D.parc || []) } });
     $('confOrigem').onclick = async () => {
       if (p.origem_canal && !await pergunta(`Corrigir a origem de ${p.nome}?\n\nA origem atual é ${X.IND.rotuloOrigem(p)}.`, { sim: 'Corrigir' })) return;
@@ -323,6 +333,10 @@ function telaFicha(P, X) {
       X.IND.limparCache(); MSG = 'Origem salva: ' + esc(X.IND.rotuloOrigem(r.ok)) + '.'; telaCRM(P, X);
     };
   };
+  if ($('origemHist')) historicoOrigem(X, p);
+  // veio do "Corrigir origem" do formulário de edição: abre o corretor já na tela
+  if (ABRIR_ORIGEM && $('marcarOrigem')) { ABRIR_ORIGEM = false; $('marcarOrigem').click(); $('comoChegou').scrollIntoView({ block: 'start' }); }
+  ABRIR_ORIGEM = false;
   if ($('avaliarForn')) $('avaliarForn').onclick = () => X.fornecedores.avaliar({ pessoa_id: p.id });
   P.querySelectorAll('[data-forn]').forEach(b => b.onclick = () => X.fornecedores.abrir(b.dataset.forn));
   if ($('copiarKit')) $('copiarKit').onclick = async () => {
@@ -377,6 +391,15 @@ function telaFicha(P, X) {
   };
 }
 
+// correções de origem desta ficha (gravadas pelo banco em pessoas_origem_correcoes; só o administrador lê)
+async function historicoOrigem(X, p) {
+  const el = X.$('origemHist'); if (!el) return;
+  const { data, error } = await X.sb.from('pessoas_origem_correcoes').select('antes,depois,corrigido_por,corrigido_em,motivo').eq('pessoa_id', p.id).order('corrigido_em', { ascending: false }).limit(20);
+  if (error || !data || !data.length || !X.$('origemHist')) return;
+  const txt = (o) => { if (!o || !o.canal) return 'sem origem'; const ind = o.indicado_por ? pessoa(X.D, o.indicado_por) : null; return X.IND.rotuloOrigem({ origem_canal: o.canal, origem_detalhe: o.detalhe }) + (ind ? ', por ' + ind.nome : ''); };
+  X.$('origemHist').innerHTML = `<div class="sub" style="margin-top:10px">${data.map(c => `Corrigida em ${new Date(c.corrigido_em).toLocaleDateString('pt-BR')}${c.corrigido_por && X.nomeTime && X.nomeTime(c.corrigido_por) ? ' por ' + X.esc(X.nomeTime(c.corrigido_por)) : ''}${c.motivo === 'junção de fichas' ? ' (junção de fichas)' : ''}. Antes: ${X.esc(txt(c.antes))}. Depois: ${X.esc(txt(c.depois))}.`).join('<br>')}</div>`;
+}
+
 async function gerarLink(P, X, p) {
   const { data, error } = await X.sb.rpc('cadastro_link', { p_pessoa: p.id });
   if (error) { X.aviso('Link não gerado: ' + error.message); return; }
@@ -402,11 +425,16 @@ function telaForm(P, X) {
   // origem nova (colunas origem_*): congelada depois de marcada. Sem as colunas no banco, o formulário antigo continua igual
   const temCol = (D.pessoas || []).length ? 'origem_canal' in D.pessoas[0] : false;
   const indN = p.origem_indicado_por ? pessoa(D, p.origem_indicado_por) : null;
+  // quem não é administrador marca alguém como parceiro, mas não desmarca (o cadastro de parceiro é da administração)
+  const trancaTipo = !nova && !X.ADMIN && (p.papeis || []).includes('parceiro');
   P.innerHTML = `
     <button class="voltar" id="voltar">‹ ${nova ? 'Clientes' : esc(p.nome)}</button>
     <h1 class="titulo" style="margin-top:6px">${nova ? 'Novo <em>cadastro</em>' : 'Editar <em>ficha</em>'}</h1>
     <form id="fP" class="form" autocomplete="off">
       <div class="grupo">Quem é</div>
+      <div class="sub" style="margin:0">Tipo de cadastro</div>
+      <div class="seg" id="tipoCad" style="margin:6px 0 10px">${[['cliente', 'Cliente'], ['parceiro', 'Parceiro']].map(([k, l]) => `<button type="button" data-t="${k}" class="${((p.papeis || []).includes('parceiro') ? 'parceiro' : 'cliente') === k ? 'on' : ''}" ${trancaTipo ? 'disabled' : ''}>${l}</button>`).join('')}</div>
+      ${trancaTipo ? '<div class="sub" style="margin:-4px 0 8px">Só um administrador tira alguém de parceiro.</div>' : ''}
       ${campo('nome', 'Nome completo, como no documento', p.nome, 'text', 'required')}
       ${campo('celular', 'Celular com DDD', p.celular, 'tel', 'inputmode="tel"')}
       <div class="sub" id="dupAviso" hidden></div>
@@ -424,8 +452,8 @@ function telaForm(P, X) {
           ${campo('visto', 'Visto', doc.visto, 'text', 'placeholder="Ex.: EUA B1/B2"')}${campo('visto_validade', 'Validade do visto', doc.visto_validade, 'date')}
         </details>` : '<div class="sub">CPF e passaporte ficam visíveis só para quem tem a permissão de emissão.</div>'}
       <div class="grupo">Como chegou</div>
-      ${temCol ? (p.origem_canal ? `<div class="sub" style="margin-top:0">Origem: <b>${esc(X.IND.rotuloOrigem(p))}</b>${indN ? ' · indicado por ' + esc(indN.nome) : ''}. Fica congelada; para corrigir, use a ficha (só administrador).</div>`
-        : `${X.IND.htmlSeletor(X, {})}<div class="sub">${nova ? 'Obrigatório para lead e cliente. Passageiro, fornecedor e parceiro não precisam.' : 'Esta ficha ainda está sem origem. Se souber, marque agora.'}</div>`)
+      ${temCol ? (p.origem_canal ? `<div class="sub" style="margin-top:0">Origem: <b>${esc(X.IND.rotuloOrigem(p))}</b>${indN ? ' · indicado por ' + esc(indN.nome) : ''}. Fica congelada${X.ADMIN ? '.' : '; para corrigir, peça a um administrador.'}</div>${X.ADMIN ? '<button class="sec" type="button" id="irCorrigirOrigem" style="width:100%;margin-top:6px">Corrigir origem na ficha ›</button>' : ''}`
+        : `${X.IND.htmlSeletor(X, {})}<div class="sub" id="dicaOrigem">${(p.papeis || []).includes('parceiro') ? 'Opcional para parceiro.' : nova ? 'Obrigatório para lead e cliente. Passageiro e fornecedor não precisam.' : 'Esta ficha ainda está sem origem. Se souber, marque agora.'}</div>`)
         + (p.origem ? `<div class="sub">Origem antiga (texto): ${esc(p.origem)}${ind ? ' · indicado por ' + esc(ind.nome) : ''}</div>` : '')
         + campo('apelido', 'Apelido (opcional)', p.apelido || '', 'text', 'placeholder="Como a pessoa é chamada"') : `
       <label class="fl"><span>Origem</span><select name="origem"><option value="">-</option>${[...new Set([...ORIGENS, p.origem].filter(Boolean))].map(o => `<option ${norm(o) === norm(p.origem) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
@@ -434,8 +462,8 @@ function telaForm(P, X) {
       <div class="grupo">Interesse</div>
       <div class="chips" id="interP" style="flex-wrap:wrap">${Object.entries(INTERESSES).map(([k, l]) => `<button type="button" data-k="${k}" class="${(p.interesse || []).includes(k) ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="grupo">Situação</div>
-      <div class="chips" id="papeis" style="flex-wrap:wrap">${[['cliente', 'Já comprou antes do app'], ['passageiro', 'Passageiro'], ...(X.ADMIN ? [['parceiro', 'Parceiro de indicação'], ['fornecedor', 'Fornecedor (compramos dele)']] : [])].map(([k, l]) => `<button type="button" data-k="${k}" class="${(p.papeis || []).includes(k) ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <div id="parcCampos" ${(p.papeis || []).includes('parceiro') ? '' : 'hidden'}><div class="duas-col">${campo('parc_pct', 'Remuneração do parceiro (%)', '', 'number', 'placeholder="10"')}${verDocs ? campo('parceiro_pix', 'Chave Pix do parceiro', doc.parceiro_pix) : ''}</div><label class="fc"><input type="checkbox" name="parc_evento"><span>Este parceiro é um evento (quem vier por ele conta como Indicação de parceiro, mesmo com 0%)</span></label><div class="sub" style="margin-top:0">O percentual vale para as próximas vendas que ele indicar. O WhatsApp é o celular da ficha. Para evento, use o nome do evento no cadastro (ex.: Congresso X 2026).</div></div>
+      <div class="chips" id="papeis" style="flex-wrap:wrap">${[['cliente', 'Já comprou antes do app'], ['passageiro', 'Passageiro'], ...(X.ADMIN ? [['fornecedor', 'Fornecedor (compramos dele)']] : [])].map(([k, l]) => `<button type="button" data-k="${k}" class="${(p.papeis || []).includes(k) ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div id="parcCampos" ${(p.papeis || []).includes('parceiro') ? '' : 'hidden'}><div class="duas-col">${X.ADMIN ? campo('parc_pct', 'Remuneração do parceiro (%)', '', 'number', 'placeholder="10"') : ''}${verDocs ? campo('parceiro_pix', 'Chave Pix do parceiro', doc.parceiro_pix) : ''}</div>${X.ADMIN ? '<label class="fc"><input type="checkbox" name="parc_evento"><span>Este parceiro é um evento (quem vier por ele conta como Indicação de parceiro, mesmo com 0%)</span></label><div class="sub" style="margin-top:0">O percentual vale para as próximas vendas que ele indicar. O WhatsApp é o celular da ficha. Para evento, use o nome do evento no cadastro (ex.: Congresso X 2026).</div>' : '<div class="sub" style="margin-top:0">O percentual de repasse do parceiro é definido por um administrador.</div>'}</div>
       <div class="sub">Lead vira cliente sozinho na primeira compra (emissão ou atendimento fechado). Gestão é marcada quando a pessoa entra na Gestão de Milhas.</div>
       <label class="fl"><span>Anotações</span><textarea name="observacoes" rows="3">${esc(p.observacoes || '')}</textarea></label>
       <button class="zap grande" type="submit" id="salvarP" style="margin-top:14px;width:100%">${nova ? 'Cadastrar' : 'Salvar'}</button>
@@ -446,9 +474,19 @@ function telaForm(P, X) {
   const papeis = new Set(p.papeis || []);
   const inter = new Set(p.interesse || []);
   $('interP').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; inter.has(k) ? inter.delete(k) : inter.add(k); b.classList.toggle('on', inter.has(k)); };
+  // tipo de cadastro: parceiro não precisa de origem e ganha os campos de parceiro
+  const dicaOri = () => { const d = f.querySelector('#dicaOrigem'); if (d) d.textContent = papeis.has('parceiro') ? 'Opcional para parceiro.' : nova ? 'Obrigatório para lead e cliente. Passageiro e fornecedor não precisam.' : 'Esta ficha ainda está sem origem. Se souber, marque agora.'; };
+  $('tipoCad').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.t === 'parceiro') papeis.add('parceiro'); else papeis.delete('parceiro');
+    $('tipoCad').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    $('parcCampos').hidden = !papeis.has('parceiro'); dicaOri();
+  };
   $('papeis').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; papeis.has(k) ? papeis.delete(k) : papeis.add(k); b.classList.toggle('on', papeis.has(k)); if (k === 'parceiro') $('parcCampos').hidden = !papeis.has(k); };
   if (X.ADMIN && p.parceiro_ref) X.sb.from('parceiros').select('*').eq('id', p.parceiro_ref).maybeSingle().then(({ data }) => { if (data && f.elements.parc_pct && !f.elements.parc_pct.value) f.elements.parc_pct.value = data.pct ?? ''; if (data && f.elements.parc_evento) { f.elements.parc_evento.checked = !!data.evento; f.elements.parc_evento.dataset.tem = 'evento' in data ? '1' : ''; } });
   $('voltar').onclick = () => nova ? ir(X, 'lista') : ir(X, 'ficha', p.id);
+  // o aviso de "sair sem salvar" já vem do ir (X.sairOk)
+  if ($('irCorrigirOrigem')) $('irCorrigirOrigem').onclick = () => { ABRIR_ORIGEM = true; ir(X, 'ficha', p.id); if (VISTA !== 'ficha') ABRIR_ORIGEM = false; };
   // avisa na hora se a pessoa já tem ficha
   const checar = () => {
     const t = tel(f.elements.celular.value), em = norm(f.elements.email.value), cp = f.elements.cpf ? so(f.elements.cpf.value) : '';
