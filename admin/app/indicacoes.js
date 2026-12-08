@@ -8,7 +8,7 @@
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
 export const ROTULO = {
   internet: 'Internet', indicacao_cliente: 'Indicação de cliente', indicacao_parceiro: 'Indicação de parceiro',
-  rede_socios: 'Rede dos sócios', prospeccao_ativa: 'Prospecção ativa', registro_teste: 'Registro de teste'
+  rede_socios: 'Rede dos sócios', prospeccao_ativa: 'Prospecção ativa', outros: 'Outros', registro_teste: 'Registro de teste'
 };
 const DETALHES = {
   rede_socios: [['isadora', 'Isadora'], ['matheus', 'Matheus']],
@@ -17,13 +17,17 @@ const DETALHES = {
 };
 const ROT_DET = Object.fromEntries(Object.values(DETALHES).flat());
 // ordem do gráfico e da conferência
-const LINHAS = ['internet', 'indicacao_cliente', 'indicacao_parceiro', 'rede_socios', 'prospeccao_ativa', 'registro_teste', 'sem_origem', 'sem_ficha'];
+const LINHAS = ['internet', 'indicacao_cliente', 'indicacao_parceiro', 'rede_socios', 'prospeccao_ativa', 'outros', 'registro_teste', 'sem_origem', 'sem_ficha'];
+// linhas com barra no gráfico por origem
+const BARRAS = ['internet', 'indicacao_cliente', 'indicacao_parceiro', 'rede_socios', 'prospeccao_ativa', 'outros'];
 const ROT_LINHA = { ...ROTULO, sem_origem: 'Sem origem marcada', sem_ficha: 'Sem ficha do comprador' };
 
 const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const r2 = (x) => Math.round(x * 100) / 100;
 const verValor = (X) => X.ADMIN || (X.pode && X.pode('financeiro'));
-export const rotuloOrigem = (p) => p && p.origem_canal ? ROTULO[p.origem_canal] + (p.origem_detalhe && ROT_DET[p.origem_detalhe] ? ' · ' + ROT_DET[p.origem_detalhe] : '') : '';
+// "Outros": o texto livre que a equipe digitou fica em origem_detalhe
+export const rotuloOrigem = (p) => !p || !p.origem_canal ? '' : p.origem_canal === 'outros' ? 'Outros' + (p.origem_detalhe ? ' · ' + p.origem_detalhe : '')
+  : (ROTULO[p.origem_canal] || p.origem_canal) + (p.origem_detalhe && ROT_DET[p.origem_detalhe] ? ' · ' + ROT_DET[p.origem_detalhe] : '');
 
 // pistas no nome da ficha: "amigo de", "esposa de", parênteses, Mentoria, Camões, Natural do mundo
 const PISTA = /\b(amig[oa]s?|espos[oa]|marido|mulher|namorad[oa]|filh[oa]|m[ãa]e|pai|irm[ãa]o?|prim[oa]|sobrinh[oa]|cunhad[oa]|sogr[oa])\b[^,()/]*|\([^)]*\)|\bmentoria\b[^,()/]*|\bcam[õo]es\b|\bnatural do mundo\b/gi;
@@ -105,8 +109,9 @@ export function htmlSeletor(X, ini = {}) {
   const ind = ini.indicado_por ? (X.D.pessoas || []).find(x => x.id === ini.indicado_por) : null;
   const bt = (k, l, cls = '') => `<button type="button" data-canal="${k}" class="${cls}${canal === k ? ' on' : ''}">${l}</button>`;
   return `<div class="ind-sel" id="${id}" data-detalhe="${esc(ini.detalhe || '')}">
-    <div class="ind-canais">${bt('rede_socios', 'Rede dos sócios', 'ind-rede full')}${bt('indicacao', 'Indicação')}${bt('internet', 'Internet')}${bt('prospeccao_ativa', 'Prospecção ativa')}${X.ADMIN ? bt('registro_teste', 'Registro de teste (só administrador)', 'full') : ''}</div>
+    <div class="ind-canais">${bt('rede_socios', 'Rede dos sócios', 'ind-rede full')}${bt('indicacao', 'Indicação')}${bt('internet', 'Internet')}${bt('prospeccao_ativa', 'Prospecção ativa')}${bt('outros', 'Outros')}${X.ADMIN ? bt('registro_teste', 'Registro de teste (só administrador)', 'full') : ''}</div>
     <div class="ind-det"></div>
+    <div class="ind-outros" ${canal === 'outros' ? '' : 'hidden'}><label class="fl"><span>De onde veio</span><input type="text" class="ind-outros-in" maxlength="80" value="${esc(canal === 'outros' ? ini.detalhe || '' : '')}" placeholder="Ex.: feira de turismo, palestra" autocomplete="off"></label></div>
     <div class="ind-quem" ${canal === 'indicacao' ? '' : 'hidden'}><label class="fl"><span>Quem indicou</span><input type="text" class="ind-quem-in" list="${id}dl" value="${esc(ind ? ind.nome : '')}" placeholder="Digite o nome e escolha a ficha" autocomplete="off"></label>
       <datalist id="${id}dl">${(X.D.pessoas || []).slice(0, 3000).map(o => `<option value="${esc(o.nome)}">`).join('')}</datalist><div class="ind-canal-res"></div></div>
   </div>`;
@@ -116,13 +121,14 @@ export function ligarSeletor(el, X, ctx = {}) {
   const box = typeof el === 'string' ? document.getElementById(el) : el;
   if (!box) return null;
   let canal = (box.querySelector('[data-canal].on') || {}).dataset ? (box.querySelector('[data-canal].on') || {}).dataset.canal || '' : '';
-  let detalhe = box.dataset.detalhe || '';
-  const det = box.querySelector('.ind-det'), quem = box.querySelector('.ind-quem'), qin = box.querySelector('.ind-quem-in'), res = box.querySelector('.ind-canal-res');
+  let detalhe = canal === 'outros' ? '' : box.dataset.detalhe || '';
+  const det = box.querySelector('.ind-det'), out = box.querySelector('.ind-outros'), oin = box.querySelector('.ind-outros-in'), quem = box.querySelector('.ind-quem'), qin = box.querySelector('.ind-quem-in'), res = box.querySelector('.ind-canal-res');
   const achar = () => { const k = norm(qin.value); if (!k) return []; return (X.D.pessoas || []).filter(o => norm(o.nome) === k && (!ctx.pessoa || o.id !== ctx.pessoa.id)); };
   const desenharDet = () => {
     const L = DETALHES[canal] || [];
     det.innerHTML = L.length ? `<div class="ind-detchips">${L.map(([k, l]) => `<button type="button" data-det="${k}" class="${detalhe === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : '';
     quem.hidden = canal !== 'indicacao';
+    if (out) out.hidden = canal !== 'outros';
     mostrarRes();
   };
   const mostrarRes = () => {
@@ -147,6 +153,11 @@ export function ligarSeletor(el, X, ctx = {}) {
     // valida e devolve a origem pronta para gravar; cria a ficha de quem indicou se ela não existir
     async valor() {
       if (!canal) return { erro: 'Escolha de onde a pessoa veio.' };
+      if (canal === 'outros') {
+        const t = (oin ? oin.value : '').replace(/\s+/g, ' ').trim();
+        if (!t) return { erro: 'Em Outros, escreva de onde a pessoa veio.' };
+        return { origem_canal: 'outros', origem_detalhe: t, origem_indicado_por: null };
+      }
       if (canal !== 'indicacao') return { origem_canal: canal, origem_detalhe: detalhe || null, origem_indicado_por: null };
       const nome = qin.value.replace(/\s+/g, ' ').trim();
       if (!nome) return { erro: 'Escolha a ficha de quem indicou.' };
@@ -192,7 +203,7 @@ function estilos() {
   .ind-detchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
   .ind-detchips button{border:1px solid var(--linha);background:var(--branco);padding:8px 12px;font:13px Jost,sans-serif;cursor:pointer}
   .ind-detchips button.on{border-color:var(--verde);color:var(--verde);font-weight:600}
-  .ind-quem{margin-top:8px}.ind-canal-res{font-size:14px;color:var(--tinta-2);margin-top:2px}
+  .ind-quem,.ind-outros{margin-top:8px}.ind-canal-res{font-size:14px;color:var(--tinta-2);margin-top:2px}
   .ind-alerta{color:var(--alerta)}
   mark.ind-pista{background:#f3e3b5;color:var(--dourado);padding:0 3px;font-weight:600}
   .ind-cont{background:var(--branco);border:1px solid var(--linha);padding:14px;margin-top:12px}
@@ -435,9 +446,9 @@ export async function telaIndicacoes(P, X, opt = {}) {
   const bate = Math.abs(R.somaOrigens - R.total) < 0.01;
   const empresa = MODO === 'mes' ? r2((X.D.emissoes || []).filter(e => !e.outra && String(e.data_negociacao).slice(0, 7) === per.ini.slice(0, 7)).reduce((t, e) => t + (+e.lucro_liquido || 0), 0)) : null;
   const bateEmp = empresa === null || Math.abs(empresa - R.total) < 0.01;
-  const maxL = Math.max(1, ...['internet', 'indicacao_cliente', 'indicacao_parceiro', 'rede_socios', 'prospeccao_ativa'].map(k => Math.abs(V ? R.por[k].l : R.por[k].n)));
+  const maxL = Math.max(1, ...BARRAS.map(k => Math.abs(V ? R.por[k].l : R.por[k].n)));
   const base = V ? R.total : R.vendas.length;
-  const linha = (k) => { const x = R.por[k], v = V ? x.l : x.n; const barra = ['internet', 'indicacao_cliente', 'indicacao_parceiro', 'rede_socios', 'prospeccao_ativa'].includes(k);
+  const linha = (k) => { const x = R.por[k], v = V ? x.l : x.n; const barra = BARRAS.includes(k);
     if (!barra && !v) return '';
     return `<div class="ind-or"><div class="t"><span>${ROT_LINHA[k]}</span><span>${V ? brl2(x.l) : x.n + (x.n === 1 ? ' venda' : ' vendas')}${barra && base ? ' · ' + Math.round(v / base * 100) + '%' : ''}</span></div>${barra ? `<div class="b"><i style="width:${Math.max(0, v) / maxL * 100}%"></i></div>` : ''}</div>`; };
   const tot = R.ranking.reduce((a, x) => ({ indicou: a.indicou + x.indicou, fecharam: a.fecharam + x.fecharam, vendas: a.vendas + x.vendas, fat: a.fat + x.fat, luc: a.luc + x.luc, com: a.com + x.com, gestao: a.gestao + x.gestao }), { indicou: 0, fecharam: 0, vendas: 0, fat: 0, luc: 0, com: 0, gestao: 0 });
@@ -446,7 +457,7 @@ export async function telaIndicacoes(P, X, opt = {}) {
   const noArv = (p, nivel, vistos) => {
     if (vistos.has(p.id) || nivel > 6) return ''; vistos.add(p.id);
     const vd = R.vendasDe(p.id), fs = R.filhos.get(p.id) || [];
-    return `<div class="ind-no"><div class="n">${esc(p.nome)} <span class="ind-tag">${nivel === 1 ? 'Direto' : 'Rede'}</span>${p.origem_canal ? `<span class="ind-tag">${esc(ROTULO[p.origem_canal])}</span>` : ''}</div>
+    return `<div class="ind-no"><div class="n">${esc(p.nome)} <span class="ind-tag">${nivel === 1 ? 'Direto' : 'Rede'}</span>${p.origem_canal ? `<span class="ind-tag">${esc(ROTULO[p.origem_canal] || p.origem_canal)}</span>` : ''}</div>
       <div class="s">${vd.length} ${vd.length === 1 ? 'venda' : 'vendas'} no período${V && vd.length ? ' · lucro da Maktub ' + brl2(vd.reduce((t, e) => t + (+e.lucro_liquido || 0), 0)) + ' · repasse ' + brl2(vd.reduce((t, e) => t + (+e.repasse || 0), 0)) : ''}${nivel > 1 ? ' · comissão indireta R$ 0,00' : ''}</div>
       ${fs.map(f => noArv(f, nivel + 1, vistos)).join('')}</div>`;
   };
@@ -462,7 +473,7 @@ export async function telaIndicacoes(P, X, opt = {}) {
       <div class="ind-nota">A Rede é a mesma venda que já está no Direto de outra pessoa. Por isso nunca entra em total.</div></section>` : ''}
     <div class="ind-duas" style="margin-top:12px">
       <section class="bloco" style="margin-top:0"><h2>${V ? 'Lucro da Maktub por origem' : 'Vendas por origem'}</h2>
-        ${['internet', 'indicacao_cliente', 'indicacao_parceiro', 'rede_socios', 'prospeccao_ativa', 'registro_teste', 'sem_origem', 'sem_ficha'].map(linha).join('')}
+        ${LINHAS.map(linha).join('')}
         <div class="ind-tot"><span>Total</span><span>${V ? brl2(R.total) : R.vendas.length + ' vendas'}</span></div>
         <div class="ind-nota">${V ? 'Lucro líquido: venda menos custo, imposto, comissão do vendedor e repasse do parceiro. ' : ''}Cada venda conta uma vez, pela origem de quem comprou, na data da venda.</div>
         ${R.por.sem_origem.n && X.podeOrigens ? `<button class="zap" type="button" data-irorigens style="width:100%;margin-top:12px">Marcar as origens que faltam ›</button>` : ''}

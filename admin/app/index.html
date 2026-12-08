@@ -1334,7 +1334,7 @@ import * as CART from '/admin/app/carteira.js?v=4';
 import * as CARTOES from '/admin/app/cartoes.js?v=32';
 import * as CALC from '/admin/app/cartoes-calculadora.js?v=5';
 import * as ACV from '/admin/app/acervo.js?v=9';
-import * as CRM from '/admin/app/crm.js?v=28';
+import * as CRM from '/admin/app/crm.js?v=30';
 import * as CAL from '/admin/app/calendario.js?v=2';
 import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
@@ -1348,7 +1348,7 @@ import * as CMP from '/admin/app/compromissos.js?v=22';
 import * as CX from '/admin/app/caixa.js?v=7';
 import * as DRE from '/admin/app/dre.js?v=9';
 import * as B2B from '/admin/app/b2b.js?v=11';
-import * as IND from '/admin/app/indicacoes.js?v=9';
+import * as IND from '/admin/app/indicacoes.js?v=10';
 import * as DG from '/admin/app/diagnostico.js?v=2';
 import * as VG from '/admin/app/viagem.js?v=1';
 import * as PER from '/admin/app/periodo.js?v=1';
@@ -5200,9 +5200,9 @@ function telaFormReuniao(P) {
     const datas = [...em.map(e => e.data_negociacao), ...fechou.map(x => String(x.data).slice(0, 10))].filter(Boolean).sort();
     const viagens = Math.max(new Set(em.map(e => String(e.data_ida || e.data_negociacao || '').slice(0, 7) + '|' + (e.destino || ''))).size, fechou.length);
     let aniv = '';
-    if (p.nascimento) { const n = new Date(p.nascimento + 'T12:00:00'), h = new Date(); h.setHours(0, 0, 0, 0); let a = new Date(h.getFullYear(), n.getMonth(), n.getDate()); if (a < h) a.setFullYear(a.getFullYear() + 1); const d = Math.round((a - h) / 864e5); aniv = `${String(n.getDate()).padStart(2, '0')}/${String(n.getMonth() + 1).padStart(2, '0')}${d === 0 ? ' · <b style="color:var(--alerta)">é hoje!</b>' : d <= 30 ? ` · faltam ${d} dias` : ''}`; }
+    if (p.nascimento) { const n = new Date(p.nascimento + 'T12:00:00'), h = new Date(); h.setHours(0, 0, 0, 0); let a = new Date(h.getFullYear(), n.getMonth(), n.getDate()); if (a < h) a.setFullYear(a.getFullYear() + 1); const d = Math.round((a - h) / 864e5); let id = h.getFullYear() - n.getFullYear(); if (new Date(h.getFullYear(), n.getMonth(), n.getDate()) > h) id--; aniv = `${n.toLocaleDateString('pt-BR')} (${id} anos)${d === 0 ? ' · <b style="color:var(--alerta)">aniversário hoje!</b>' : d <= 30 ? ` · aniversário em ${d} dias` : ''}`; }
     const lin = (l, v) => `<div class="lin"><span>${l}</span><span>${v}</span></div>`;
-    $('cliResumo').innerHTML = `<div class="bloco" style="margin:6px 0;padding:8px 12px">${lin('Aniversário', aniv || '<span style="color:var(--alerta)">falta na ficha</span>')}${lin('Cliente desde', datas.length ? new Date(datas[0] + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }) : 'primeira compra')}${lin('Viagens com a Maktub', viagens)}${em.length && (ADMIN || pode('financeiro')) ? lin('Já investiu', brl2(em.reduce((t, e) => t + (+e.valor_receber || 0), 0))) : ''}${p.indicado_por ? lin('Indicado por', esc(((D.pessoas || []).find(x => x.id === p.indicado_por) || {}).nome || '')) : ''}</div>`;
+    $('cliResumo').innerHTML = `<div class="bloco" style="margin:6px 0;padding:8px 12px">${lin('Nascimento', aniv || '<span style="color:var(--alerta)">falta na ficha</span>')}${lin('Cliente desde', datas.length ? new Date(datas[0] + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }) : 'primeira compra')}${lin('Viagens com a Maktub', viagens)}${em.length && (ADMIN || pode('financeiro')) ? lin('Já investiu', brl2(em.reduce((t, e) => t + (+e.valor_receber || 0), 0))) : ''}${p.indicado_por ? lin('Indicado por', esc(((D.pessoas || []).find(x => x.id === p.indicado_por) || {}).nome || '')) : ''}</div>`;
   };
   f.elements.cliente.addEventListener('change', () => {
     const p = pessoaPorNome(f.elements.cliente.value);
@@ -5219,7 +5219,11 @@ function telaFormReuniao(P) {
     if (!$('reOrigem')) return;
     const p = (D.pessoas || []).find(x => x.id === f.elements.pessoa_id.value) || null;
     if (p === pRe && $('reOrigem').innerHTML) return; pRe = p;
-    if (p && p.origem_canal) { SRE = null; $('reOrigem').innerHTML = `<div class="sub" style="margin:0 0 8px">Origem do cliente: <b>${esc(IND.rotuloOrigem(p))}</b> (fica congelada na ficha).</div>`; return; }
+    if (p && p.origem_canal) {
+      SRE = null; $('reOrigem').innerHTML = `<div class="sub" style="margin:0 0 8px">Origem do cliente: <b>${esc(IND.rotuloOrigem(p))}</b> (fica congelada na ficha${ADMIN ? '' : '; para corrigir, peça a um administrador'}).${ADMIN && podeAba('crm') ? ' <button type="button" id="reCorrigirOrigem" style="background:none;border:0;padding:0;font:inherit;color:var(--verde);font-weight:600;text-decoration:underline;cursor:pointer">Corrigir origem na ficha ›</button>' : ''}</div>`;
+      if ($('reCorrigirOrigem')) $('reCorrigirOrigem').onclick = () => ir('crm', () => CRM.corrigirOrigem(p.id));
+      return;
+    }
     const ini = /^site$/i.test(r.origem || '') ? { canal: 'internet', detalhe: 'site' } : /^google$/i.test(r.origem || '') ? { canal: 'internet', detalhe: 'google' } : /^instagram$/i.test(r.origem || '') ? { canal: 'internet', detalhe: 'instagram' } : /prospec/i.test(r.origem || '') ? { canal: 'prospeccao_ativa' } : /^indica|^parceiro$/i.test(r.origem || '') ? { canal: 'indicacao' } : {};
     $('reOrigem').innerHTML = (!nova && r.origem ? `<div class="sub" style="margin:0 0 6px">Registrado neste atendimento: ${esc(r.origem)}</div>` : '') + IND.htmlSeletor(ctxIND(), ini) + `<div class="sub" style="margin:6px 0 8px">${nova ? 'Obrigatório no atendimento novo.' : 'O cliente ainda não tem origem marcada. Se souber, marque agora.'}</div>`;
     SRE = IND.ligarSeletor($('reOrigem').querySelector('.ind-sel'), ctxIND(), { pessoa: p, C: { vendas: D.emissoes || [], parceiros: D.parceirosAdm && D.parceirosAdm.length ? D.parceirosAdm : (D.parc || []) } });
