@@ -425,11 +425,16 @@ function telaForm(P, X) {
   // origem nova (colunas origem_*): congelada depois de marcada. Sem as colunas no banco, o formulário antigo continua igual
   const temCol = (D.pessoas || []).length ? 'origem_canal' in D.pessoas[0] : false;
   const indN = p.origem_indicado_por ? pessoa(D, p.origem_indicado_por) : null;
+  // quem não é administrador marca alguém como parceiro, mas não desmarca (o cadastro de parceiro é da administração)
+  const trancaTipo = !nova && !X.ADMIN && (p.papeis || []).includes('parceiro');
   P.innerHTML = `
     <button class="voltar" id="voltar">‹ ${nova ? 'Clientes' : esc(p.nome)}</button>
     <h1 class="titulo" style="margin-top:6px">${nova ? 'Novo <em>cadastro</em>' : 'Editar <em>ficha</em>'}</h1>
     <form id="fP" class="form" autocomplete="off">
       <div class="grupo">Quem é</div>
+      <div class="sub" style="margin:0">Tipo de cadastro</div>
+      <div class="seg" id="tipoCad" style="margin:6px 0 10px">${[['cliente', 'Cliente'], ['parceiro', 'Parceiro']].map(([k, l]) => `<button type="button" data-t="${k}" class="${((p.papeis || []).includes('parceiro') ? 'parceiro' : 'cliente') === k ? 'on' : ''}" ${trancaTipo ? 'disabled' : ''}>${l}</button>`).join('')}</div>
+      ${trancaTipo ? '<div class="sub" style="margin:-4px 0 8px">Só um administrador tira alguém de parceiro.</div>' : ''}
       ${campo('nome', 'Nome completo, como no documento', p.nome, 'text', 'required')}
       ${campo('celular', 'Celular com DDD', p.celular, 'tel', 'inputmode="tel"')}
       <div class="sub" id="dupAviso" hidden></div>
@@ -448,7 +453,7 @@ function telaForm(P, X) {
         </details>` : '<div class="sub">CPF e passaporte ficam visíveis só para quem tem a permissão de emissão.</div>'}
       <div class="grupo">Como chegou</div>
       ${temCol ? (p.origem_canal ? `<div class="sub" style="margin-top:0">Origem: <b>${esc(X.IND.rotuloOrigem(p))}</b>${indN ? ' · indicado por ' + esc(indN.nome) : ''}. Fica congelada${X.ADMIN ? '.' : '; para corrigir, peça a um administrador.'}</div>${X.ADMIN ? '<button class="sec" type="button" id="irCorrigirOrigem" style="width:100%;margin-top:6px">Corrigir origem na ficha ›</button>' : ''}`
-        : `${X.IND.htmlSeletor(X, {})}<div class="sub">${nova ? 'Obrigatório para lead e cliente. Passageiro, fornecedor e parceiro não precisam.' : 'Esta ficha ainda está sem origem. Se souber, marque agora.'}</div>`)
+        : `${X.IND.htmlSeletor(X, {})}<div class="sub" id="dicaOrigem">${(p.papeis || []).includes('parceiro') ? 'Opcional para parceiro.' : nova ? 'Obrigatório para lead e cliente. Passageiro e fornecedor não precisam.' : 'Esta ficha ainda está sem origem. Se souber, marque agora.'}</div>`)
         + (p.origem ? `<div class="sub">Origem antiga (texto): ${esc(p.origem)}${ind ? ' · indicado por ' + esc(ind.nome) : ''}</div>` : '')
         + campo('apelido', 'Apelido (opcional)', p.apelido || '', 'text', 'placeholder="Como a pessoa é chamada"') : `
       <label class="fl"><span>Origem</span><select name="origem"><option value="">-</option>${[...new Set([...ORIGENS, p.origem].filter(Boolean))].map(o => `<option ${norm(o) === norm(p.origem) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
@@ -457,8 +462,8 @@ function telaForm(P, X) {
       <div class="grupo">Interesse</div>
       <div class="chips" id="interP" style="flex-wrap:wrap">${Object.entries(INTERESSES).map(([k, l]) => `<button type="button" data-k="${k}" class="${(p.interesse || []).includes(k) ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="grupo">Situação</div>
-      <div class="chips" id="papeis" style="flex-wrap:wrap">${[['cliente', 'Já comprou antes do app'], ['passageiro', 'Passageiro'], ...(X.ADMIN ? [['parceiro', 'Parceiro de indicação'], ['fornecedor', 'Fornecedor (compramos dele)']] : [])].map(([k, l]) => `<button type="button" data-k="${k}" class="${(p.papeis || []).includes(k) ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <div id="parcCampos" ${(p.papeis || []).includes('parceiro') ? '' : 'hidden'}><div class="duas-col">${campo('parc_pct', 'Remuneração do parceiro (%)', '', 'number', 'placeholder="10"')}${verDocs ? campo('parceiro_pix', 'Chave Pix do parceiro', doc.parceiro_pix) : ''}</div><label class="fc"><input type="checkbox" name="parc_evento"><span>Este parceiro é um evento (quem vier por ele conta como Indicação de parceiro, mesmo com 0%)</span></label><div class="sub" style="margin-top:0">O percentual vale para as próximas vendas que ele indicar. O WhatsApp é o celular da ficha. Para evento, use o nome do evento no cadastro (ex.: Congresso X 2026).</div></div>
+      <div class="chips" id="papeis" style="flex-wrap:wrap">${[['cliente', 'Já comprou antes do app'], ['passageiro', 'Passageiro'], ...(X.ADMIN ? [['fornecedor', 'Fornecedor (compramos dele)']] : [])].map(([k, l]) => `<button type="button" data-k="${k}" class="${(p.papeis || []).includes(k) ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div id="parcCampos" ${(p.papeis || []).includes('parceiro') ? '' : 'hidden'}><div class="duas-col">${X.ADMIN ? campo('parc_pct', 'Remuneração do parceiro (%)', '', 'number', 'placeholder="10"') : ''}${verDocs ? campo('parceiro_pix', 'Chave Pix do parceiro', doc.parceiro_pix) : ''}</div>${X.ADMIN ? '<label class="fc"><input type="checkbox" name="parc_evento"><span>Este parceiro é um evento (quem vier por ele conta como Indicação de parceiro, mesmo com 0%)</span></label><div class="sub" style="margin-top:0">O percentual vale para as próximas vendas que ele indicar. O WhatsApp é o celular da ficha. Para evento, use o nome do evento no cadastro (ex.: Congresso X 2026).</div>' : '<div class="sub" style="margin-top:0">O percentual de repasse do parceiro é definido por um administrador.</div>'}</div>
       <div class="sub">Lead vira cliente sozinho na primeira compra (emissão ou atendimento fechado). Gestão é marcada quando a pessoa entra na Gestão de Milhas.</div>
       <label class="fl"><span>Anotações</span><textarea name="observacoes" rows="3">${esc(p.observacoes || '')}</textarea></label>
       <button class="zap grande" type="submit" id="salvarP" style="margin-top:14px;width:100%">${nova ? 'Cadastrar' : 'Salvar'}</button>
@@ -469,6 +474,14 @@ function telaForm(P, X) {
   const papeis = new Set(p.papeis || []);
   const inter = new Set(p.interesse || []);
   $('interP').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; inter.has(k) ? inter.delete(k) : inter.add(k); b.classList.toggle('on', inter.has(k)); };
+  // tipo de cadastro: parceiro não precisa de origem e ganha os campos de parceiro
+  const dicaOri = () => { const d = f.querySelector('#dicaOrigem'); if (d) d.textContent = papeis.has('parceiro') ? 'Opcional para parceiro.' : nova ? 'Obrigatório para lead e cliente. Passageiro e fornecedor não precisam.' : 'Esta ficha ainda está sem origem. Se souber, marque agora.'; };
+  $('tipoCad').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.t === 'parceiro') papeis.add('parceiro'); else papeis.delete('parceiro');
+    $('tipoCad').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    $('parcCampos').hidden = !papeis.has('parceiro'); dicaOri();
+  };
   $('papeis').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; papeis.has(k) ? papeis.delete(k) : papeis.add(k); b.classList.toggle('on', papeis.has(k)); if (k === 'parceiro') $('parcCampos').hidden = !papeis.has(k); };
   if (X.ADMIN && p.parceiro_ref) X.sb.from('parceiros').select('*').eq('id', p.parceiro_ref).maybeSingle().then(({ data }) => { if (data && f.elements.parc_pct && !f.elements.parc_pct.value) f.elements.parc_pct.value = data.pct ?? ''; if (data && f.elements.parc_evento) { f.elements.parc_evento.checked = !!data.evento; f.elements.parc_evento.dataset.tem = 'evento' in data ? '1' : ''; } });
   $('voltar').onclick = () => nova ? ir(X, 'lista') : ir(X, 'ficha', p.id);
