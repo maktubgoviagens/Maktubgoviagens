@@ -76,6 +76,7 @@ export function folha(X, r0) {
       if (ks.has('data_emissao')) h.push(linha(i, 'data_emissao', 'Data da emissão', inp(`data-k="data_emissao" data-it="${i}" type="date"`, 'Data da emissão', x.data_emissao)));
       if (ks.has('pagante')) h.push(linha(i, 'pagante', 'Valor pagante (base da economia no painel do cliente)', `<div class="duas-col">${inp(`data-k="pagante" data-it="${i}" inputmode="decimal"`, 'Valor pagante (R$)', x.pagante)}${inp(`data-k="rex" data-it="${i}" inputmode="decimal"`, 'Tarifa REX (R$, opcional)', x.rex)}</div>`));
       if (ks.has('taxas')) h.push(linha(i, 'taxas', 'Taxas pagas pela Maktub', inp(`data-k="taxas" data-it="${i}" inputmode="decimal"`, 'Taxas (R$)', x.taxas)));
+      if (ks.has('comprovante_compra')) { const G = x.fech_compra || {}; h.push(linha(i, 'comprovante_compra', `Comprovante desta compra (${X.dataBR(String(x.compra_em || '').slice(0, 10))}) conferido com o extrato`, `<div class="vc-bts"><button type="button" class="ac-sec" data-vercc="${i}">Ver comprovante</button><label class="fc" style="margin:8px 0"><input type="checkbox" data-cc="${i}" ${G.conferido ? 'checked' : ''}><span>Conferido com o extrato</span></label></div>`)); }
       if (ks.has('taxas_pago_em')) h.push(linha(i, 'taxas_pago_em', 'Data em que a Maktub pagou as taxas', inp(`data-k="taxas_pago_em" data-it="${i}" type="date"`, 'Pago em', x.taxas_pago_em)));
       return h.join('');
     }
@@ -137,6 +138,13 @@ export function folha(X, r0) {
       caixa.querySelectorAll('[data-print]').forEach(b => b.onclick = () => { const x = IT[+b.dataset.print]; return x.print ? V.verArquivo(X, x.print) : V.anexar(X, 'print', x, () => desenha()); });
       caixa.querySelectorAll('[data-printcola]').forEach(b => b.onclick = () => V.colar(X, 'print', IT[+b.dataset.printcola], () => desenha()));
       const vc = caixa.querySelector('#vcVerComp'); if (vc) vc.onclick = () => F.comprovante ? V.verArquivo(X, F.comprovante) : X.aviso('Esta venda não tem comprovante anexado.');
+      // comprovante de compra adicionada depois: marca em todos os blocos da mesma compra
+      caixa.querySelectorAll('[data-vercc]').forEach(b => b.onclick = () => { const G = IT[+b.dataset.vercc].fech_compra || {}; return G.comprovante ? V.verArquivo(X, G.comprovante) : X.aviso('Esta compra não tem comprovante anexado.'); });
+      caixa.querySelectorAll('[data-cc]').forEach(c => c.onchange = () => {
+        const cid = IT[+c.dataset.cc].compra_id, quando = c.checked ? new Date().toISOString() : null;
+        IT.filter(y => y.compra_id === cid && y.fech_compra).forEach(y => Object.assign(y.fech_compra, { conferido: c.checked, conferido_por: c.checked ? X.meuId : null, conferido_em: quando }));
+        marca();
+      });
       const cc = caixa.querySelector('#vcComp'); if (cc) cc.onchange = () => { F.conferido = cc.checked; F.conferido_por = cc.checked ? X.meuId : null; F.conferido_em = cc.checked ? new Date().toISOString() : null; marca(); };
       caixa.querySelector('#vcVolta').onclick = () => sair(false);
       caixa.querySelector('#vcCard').onclick = () => { sair(false); X.abrirCard(r.id); };

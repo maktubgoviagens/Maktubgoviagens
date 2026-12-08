@@ -1340,9 +1340,9 @@ import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
 import * as COT from '/admin/app/cotador.js?v=62';
 import { ligarBuscaAero } from '/admin/app/cot-colar.js?v=6';
-import * as VENDA from '/admin/app/venda.js?v=38';
-import * as FCH from '/admin/app/fechou.js?v=2';
-import * as CONF from '/admin/app/conferencia.js?v=3';
+import * as VENDA from '/admin/app/venda.js?v=39';
+import * as FCH from '/admin/app/fechou.js?v=3';
+import * as CONF from '/admin/app/conferencia.js?v=4';
 import * as ATV from '/admin/app/atividades.js?v=3';
 import * as CMP from '/admin/app/compromissos.js?v=22';
 import * as CX from '/admin/app/caixa.js?v=7';
@@ -4293,6 +4293,33 @@ function ligarNotas(P, r, aoMudar) {
     };
   });
 }
+// card com venda salva ou enviada à planilha não pode ser excluído (devolve o motivo, ou '' quando pode)
+function temVendaCard(r) {
+  const IT = (r.itens || []).filter(x => !x.cancelado_em);
+  if (IT.some(x => VENDA.enviado(x))) return 'Ele tem venda enviada para a planilha.';
+  if (IT.some(x => x.gestao_em)) return 'Ele tem emissão lançada na Gestão do cliente.';
+  if ((r.fech || {}).planilha_id) return 'Ele tem venda enviada para a planilha.';
+  if (r.resultado === 'Fechou') return 'Ele está como Fechou, com venda salva.';
+  return '';
+}
+const MOTIVOS_EXCLUIR = ['Card duplicado', 'Criado por engano', 'Teste', 'Outro motivo'];
+function folhaExcluirCard(r) {
+  return new Promise((ok) => {
+    const el = document.createElement('div'); el.className = 'folha'; let mot = '';
+    el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">Excluir o card de ${esc(r.cliente || 'cliente')}?</div>
+      <p class="ac-fl">Ele sai do funil, das listas, dos números e dos avisos. Nada é apagado: fica em Mais, Arquivados, com a marca Excluído, e dá para restaurar.</p>
+      <p class="ac-fl">Qual o motivo?</p>
+      <div class="chips" id="exMot" style="flex-wrap:wrap">${MOTIVOS_EXCLUIR.map(m => `<button type="button" data-m="${esc(m)}">${esc(m)}</button>`).join('')}</div>
+      <label class="fl" style="margin-top:8px"><span>Observação (opcional)</span><input id="exObs" maxlength="300" placeholder="Ex.: o certo é o card 245"></label>
+      <button type="button" class="ac-prim perigo" data-a="ok" disabled style="margin-top:10px">Excluir card</button><button type="button" class="ac-sec" data-a="0">Voltar</button></div>`;
+    const fim = (v) => { el.remove(); ok(v); }, okb = el.querySelector('[data-a="ok"]');
+    el.querySelector('.folha-fundo').onclick = () => fim(null);
+    el.querySelector('[data-a="0"]').onclick = () => fim(null);
+    el.querySelector('#exMot').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mot = b.dataset.m; [...b.parentNode.children].forEach(x => x.classList.toggle('on', x === b)); okb.disabled = false; };
+    okb.onclick = () => mot && fim({ motivo: mot, obs: el.querySelector('#exObs').value.trim() });
+    document.body.appendChild(el);
+  });
+}
 /* ---------- ações rápidas do card no funil (botão ⋯): retorno, Fechou e Não fechou com poucos toques ---------- */
 function folhaAcoesCard(r, o = {}) {
   return new Promise((ok) => {
@@ -4301,12 +4328,13 @@ function folhaAcoesCard(r, o = {}) {
       <button type="button" class="folha-item" data-a="abrir">Abrir o card<span>›</span></button>
       ${ativo ? `<div class="folha-tit" style="margin-top:12px">${o.feito ? 'Próximo retorno' : 'Chamar de novo'}</div>
       <div class="td-dias">${[[1, 'Amanhã'], [3, 'Em 3 dias'], [7, 'Em 1 semana']].map(([n, t]) => `<button type="button" class="ac-sec" data-n="${n}">${t}</button>`).join('')}</div>
+      ${o.feito ? '<button type="button" class="ac-sec" data-a="feito_sem" style="width:100%;margin-top:8px">Feito, sem novo retorno</button>' : ''}
       <label class="fl" style="margin-top:8px"><span>${o.feito ? 'Observação (opcional, vai para as anotações do card)' : 'Anotação (opcional)'}</span><input id="acNota" maxlength="500" placeholder="Ex.: vai decidir com a família"></label>
       <div class="duas-col" style="margin-top:10px"><button type="button" class="ac-sec" data-a="fechou">Fechou</button><button type="button" class="ac-sec" data-a="perdeu">Não fechou</button></div>` : ''}
       <button type="button" class="sec" data-a="0" style="width:100%;margin-top:10px">Voltar</button></div>`;
     const fim = (v) => { el.remove(); ok(v); };
     el.querySelector('.folha-fundo').onclick = () => fim(null);
-    el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => fim(b.dataset.a === '0' ? null : { a: b.dataset.a }));
+    el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => fim(b.dataset.a === '0' ? null : { a: b.dataset.a, nota: (el.querySelector('#acNota') || {}).value ? el.querySelector('#acNota').value.trim() : '' }));
     el.querySelectorAll('[data-n]').forEach(b => b.onclick = () => fim({ a: 'retorno', data: maisDias(+b.dataset.n), nota: el.querySelector('#acNota').value.trim() }));
     document.body.appendChild(el);
   });
@@ -4340,6 +4368,15 @@ async function acoesCard(id, o = {}) {
   if (v.a === 'abrir') return abrirAtendimento(r.id);
   if (v.a === 'fechou') return ehGestao(r) ? abrirAtendimento(r.id, { etapa: 'Fechou' }) : fecharVenda(r.id);
   if (v.a === 'perdeu') { if (ehGestao(r)) return abrirAtendimento(r.id, { etapa: 'Não fechou' }); if (await encerrarNaoFechou(r)) tela(); return; }
+  // follow-up feito e nada mais a fazer agora: conclui a atividade, a etapa fica igual e o card vai para "sem retorno" (Cards incompletos)
+  if (v.a === 'feito_sem') {
+    const antes = r.proximo_passo_data ? String(r.proximo_passo_data).slice(0, 10) : null, passo = passoDe(r).txt || 'Follow-up';
+    const { data, error } = await sb.from('atendimentos').update({ proximo_passo: null, proximo_passo_tipo: null, proximo_passo_data: null }).eq('id', r.id).select().single();
+    if (error) { aviso('Não salvou: ' + limparTec(error.message)); return; }
+    Object.assign(r, data);
+    if (D.notas !== null) { const x = await gravarNota(r.id, `${passo}: feito, sem novo retorno.${v.nota ? ' ' + v.nota : ''}`, { origem: 'follow_up', followup_data: antes }); if (x.erro) aviso('O follow-up foi concluído, mas a anotação não: ' + x.erro); }
+    aviso(`Follow-up de ${r.cliente || 'cliente'} concluído. O card continua em ${r.etapa || 'andamento'}, sem retorno marcado.`); tela(); return;
+  }
   // novo retorno: o passo continua o mesmo; a anotação, se houver, entra no histórico do card
   const tipo = r.proximo_passo_tipo || passoDe(r).tipo || null, antes = r.proximo_passo_data ? String(r.proximo_passo_data).slice(0, 10) : null;
   const { data, error } = await sb.from('atendimentos').update({ proximo_passo_data: v.data, ...(tipo ? { proximo_passo_tipo: tipo } : {}) }).eq('id', r.id).select().single();
@@ -4584,6 +4621,85 @@ async function lancarVenda(r, IT, F, extra = {}) {
   if (up.data.pessoa_id) await virarCliente(up.data.pessoa_id);
   const msg = A.vendas.length ? 'Venda lançada. Vai para a planilha em até 5 minutos.' : A.cliente.length ? (A.cliente.length === 1 ? 'Emissão lançada na Gestão do cliente.' : 'Emissões lançadas na Gestão do cliente.') : 'Venda lançada.';
   return { ok: true, msg: [msg, ...avisosG].join(' '), card: up.data };
+}
+// ---------- Adicionar compra (item 12): nova compra num card que já fechou ----------
+// Regra: cada compra é uma venda nova, com data de hoje e pagamento próprio (guardado no serviço, em fech_compra).
+// Ela vai para a planilha como linha nova, então conta nas metas, na comissão, no repasse e no mês de hoje.
+// A venda que já foi lançada, o fechado_em e o resultado do card não mudam: no funil o card continua sendo um fechamento só.
+const dataCompra = (x) => x.compra_em ? String(x.compra_em).slice(0, 10) : null;
+function comprasDoCard(r) {
+  const IT = (r.itens || []).filter(x => !x.cancelado_em && !VENDA.ehCliente(x)), L = [];
+  const orig = IT.filter(x => !x.compra_em);
+  if (orig.length) L.push({ data: r.fechado_em ? String(r.fechado_em).slice(0, 10) : null, rot: 'Fechamento', prods: [...new Set(orig.map(x => rotProd(x.produto)))], v: orig.reduce((a, x) => a + VENDA.vendaDe(x), 0) });
+  const por = new Map(); IT.filter(x => x.compra_em).forEach(x => { const k = x.compra_id || x.compra_em; if (!por.has(k)) por.set(k, []); por.get(k).push(x); });
+  por.forEach(Lx => L.push({ data: dataCompra(Lx[0]), rot: 'Compra adicionada', prods: [...new Set(Lx.map(x => rotProd(x.produto)))], v: Lx.reduce((a, x) => a + VENDA.vendaDe(x), 0) }));
+  return L;
+}
+const podeAdicionarCompra = (r) => r && r.resultado === 'Fechou' && !ehGestao(r) && VENDA.concluida(r);
+function folhaNovaCompra(r) {
+  return new Promise((ok) => {
+    const el = document.createElement('div'); el.className = 'folha'; const x = { produto: '', tipo_trecho: 'iv' };
+    const voo = () => VENDA.ehVoo(x);
+    const desenha = (msg) => {
+      el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">Adicionar compra · ${esc(r.cliente || 'cliente')}</div>
+        <p class="ac-fl">É uma venda nova, com a data de hoje (${dataBR(hojeISO())}) e pagamento próprio. A venda que já foi lançada não muda, e o card não conta como um segundo fechamento no funil.</p>
+        <div class="fl" style="margin-bottom:4px"><span>O que o cliente comprou</span></div>
+        <div class="chips" id="ncProd" style="flex-wrap:wrap">${RE_PRODUTOS.filter(p => p !== 'Taxa de Planejamento').map(p => `<button type="button" data-p="${esc(p)}" class="${x.produto === p ? 'on' : ''}">${esc(rotProd(p))}</button>`).join('')}</div>
+        ${!x.produto ? '' : voo() ? `<div class="seg" style="margin:10px 0 8px"><button type="button" data-tt="iv" class="${x.tipo_trecho === 'iv' ? 'on' : ''}">Ida e volta</button><button type="button" data-tt="ida" class="${x.tipo_trecho === 'ida' ? 'on' : ''}">Só ida</button></div>
+          <div class="duas-col"><label class="fl"><span>Origem</span><input id="ncO" maxlength="3" style="text-transform:uppercase" value="${esc(x.origem || '')}" placeholder="GRU"></label><label class="fl"><span>Destino</span><input id="ncD" maxlength="3" style="text-transform:uppercase" value="${esc(x.destino || '')}" placeholder="LIS"></label></div>`
+          : `<label class="fl" style="margin-top:10px"><span>Descrição (opcional)</span><input id="ncN" maxlength="120" value="${esc(x.nome || '')}" placeholder="Ex.: seguro para a família"></label>`}
+        <div class="fch-msg" role="alert">${msg ? esc(msg) : ''}</div>
+        <button type="button" class="ac-prim" data-a="ok" ${x.produto ? '' : 'disabled'} style="margin-top:10px">Continuar</button><button type="button" class="ac-sec" data-a="0">Voltar</button></div>`;
+      el.querySelector('.folha-fundo').onclick = () => fim(null);
+      el.querySelector('[data-a="0"]').onclick = () => fim(null);
+      el.querySelectorAll('#ncProd [data-p]').forEach(b => b.onclick = () => { ler(); x.produto = b.dataset.p; desenha(); });
+      el.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { ler(); x.tipo_trecho = b.dataset.tt; desenha(); });
+      el.querySelector('[data-a="ok"]').onclick = () => {
+        ler();
+        if (voo() && (!/^[A-Z]{3}$/.test(x.origem || '') || !/^[A-Z]{3}$/.test(x.destino || ''))) { desenha('Informe a origem e o destino com o código do aeroporto (3 letras).'); return; }
+        fim(x);
+      };
+    };
+    const ler = () => { const o = el.querySelector('#ncO'), d = el.querySelector('#ncD'), n = el.querySelector('#ncN'); if (o) x.origem = o.value.trim().toUpperCase(); if (d) x.destino = d.value.trim().toUpperCase(); if (n) x.nome = n.value.trim(); };
+    const fim = (v) => { el.remove(); ok(v); };
+    desenha(); document.body.appendChild(el);
+  });
+}
+let COMPRANDO = false;
+async function adicionarCompra(id) {
+  if (COMPRANDO) return; COMPRANDO = true;
+  try {
+    const r = D.reunioes.find(x => x.id === id); if (!r) return;
+    if (!podeAdicionarCompra(r)) { aviso('Só dá para adicionar compra em card fechado com a venda já lançada.'); return; }
+    const base = await folhaNovaCompra(r); if (!base) return;
+    const compraId = crypto.randomUUID(), agora = new Date().toISOString();
+    const x = { produto: base.produto, custo: null, venda: null, compra_id: compraId, compra_em: agora, compra_por: D.meuId,
+      ...(VENDA.ehVoo(base) ? { tipo_trecho: base.tipo_trecho, origem: base.origem, destino: base.destino } : { nome: base.nome || null }) };
+    const IT = JSON.parse(JSON.stringify(r.itens || [])); IT.push(x);
+    const F2 = {};
+    const ok = await FCH.folhaFechar(ctxFechar(), { card: r, IT, F: F2, cot: null, titulo: 'Lançar compra', botao: 'Lançar compra', voltar: 'Voltar sem lançar',
+      intro: 'Preencha o valor, o custo e o pagamento desta compra. O resto (passageiros, CPF, bagagem, print) dá para completar depois, na conferência.' });
+    if (!ok) return;
+    // o pagamento fica no próprio serviço novo (e em cada bloco, se a passagem foi dividida por fornecedor)
+    const F = JSON.parse(JSON.stringify(F2)); delete F._proxAnexo;
+    IT.filter(y => y.compra_id === compraId || (x.grupo && y.grupo === x.grupo)).forEach(y => { y.fech_compra = F; y.compra_id = compraId; y.compra_em = agora; y.compra_por = D.meuId; y.emitido = true; });
+    const antes = IT.map(y => y.planilha_id);
+    const env = await VENDA.enviarParaPlanilha(ctxVenda(), r, IT, F, { dataNeg: hojeISO() });
+    if (!env.ok) { aviso('Não enviou para a planilha: ' + limparTec(env.erro)); return; }
+    const tot = IT.filter(y => !y.cancelado_em).reduce((a, y) => a + VENDA.vendaDe(y), 0);
+    const est = VENDA.estadoConferencia({ itens: IT, fech: r.fech || {} }, D.meuId);
+    // só os serviços, o valor total e a conferência mudam: resultado, etapa e fechado_em ficam como estavam
+    const up = await sb.from('atendimentos').update({ itens: IT, valor_fechado: Math.round(tot * 100) / 100 || r.valor_fechado || null, ...est }).eq('id', r.id).select().single();
+    if (up.error) {
+      const novos = IT.filter((y, k) => y.planilha_id && y.planilha_id !== antes[k]).map(y => y.planilha_id);
+      if (novos.length) await sb.from('fila_planilha').delete().in('id', novos);
+      aviso('Não salvou a compra: ' + limparTec(up.error.message)); return;
+    }
+    const k = D.reunioes.findIndex(y => y.id === r.id); if (k >= 0) D.reunioes[k] = up.data;
+    SUJO = false; PREENCHIDO = false;
+    aviso('Compra lançada com a data de hoje. Vai para a planilha em até 5 minutos.');
+    abrirAtendimento(r.id);
+  } finally { COMPRANDO = false; }
 }
 // Fechou fora do card aberto (funil, menu do card): com o mínimo completo lança na hora; se faltar, abre a tela curta
 let FECHANDO = null;
@@ -5122,7 +5238,7 @@ function telaFormReuniao(P) {
       ${CB && ADMIN ? cbAbre('linha', 'Linha do tempo', 'Cada passo com data, hora e quem fez', 'Abrir') + htmlLinhaTempo(base) + cbFecha : ''}
       <button class="zap grande${CB || GB ? ' cb-oculto' : ''}" type="submit" id="salvarRe" style="margin-top:14px;width:100%">${nova ? 'Registrar' : 'Salvar'}</button>
       ${nova ? '' : '<div class="sub" id="rascInfo" style="margin-top:4px;text-align:center"></div>'}
-      ${ADMIN && !nova ? '<button class="sec grande" type="button" id="arquivarRe" style="margin-top:8px;width:100%">Arquivar card</button>' : ''}
+      ${ADMIN && !nova ? '<button class="sec grande" type="button" id="arquivarRe" style="margin-top:8px;width:100%">Arquivar card</button><button class="sec grande" type="button" id="excluirRe" style="margin-top:8px;width:100%;color:var(--alerta)">Excluir card</button>' : ''}
       <div class="sub" id="msgRe"></div>
     </form>
     ${CB || GB ? '<div class="ac-barra" id="cbBarra" hidden><small id="cbConta"></small><button type="button" class="ac-prim" id="cbRevisar">Revisar e salvar</button></div>' : ''}`;
@@ -5692,6 +5808,16 @@ function telaFormReuniao(P) {
     aviso(lancada ? lancada : corrigidas ? 'Correção salva. A planilha atualiza em até 5 minutos.' : res === 'Fechou' && G ? 'Fechou! Defina a data de entrada na ficha do cliente para contar os 12 meses.' : res === 'Fechou' ? 'Venda registrada na conversão.' : nova ? (G ? 'Atendimento da Gestão registrado.' : 'Atendimento registrado.') : 'Atualizado.');
     RE_ED = null; ANTERIOR = null; history.replaceState(null, '', reHash()); telaReunioes(P); scrollTo(0, 0);
   };
+  // excluir card (item 7): só a administração; o card é arquivado com a marca "excluído" e o motivo, nada é apagado do banco
+  if ($('excluirRe')) $('excluirRe').onclick = async () => {
+    const tv = temVendaCard(base); if (tv) { await confirmarFolha('Este card não pode ser excluído', [tv, 'Ele fica como está, para não mudar as vendas, a comissão, as metas e a planilha.'], 'Entendi', false, null); return; }
+    const v = await folhaExcluirCard(base); if (!v) return;
+    const marcos = { ...(base.marcos || {}), _excluido: { em: new Date().toISOString(), por: D.meuId, motivo: v.motivo, obs: v.obs || null } };
+    const { error } = await sb.from('atendimentos').update({ arquivado_em: new Date().toISOString(), arquivado_por: D.meuId, marcos }).eq('id', base.id);
+    if (error) { aviso('Não excluiu: ' + limparTec(error.message)); return; }
+    D.reunioes = D.reunioes.filter(x => x.id !== base.id); SUJO = false; PREENCHIDO = false;
+    aviso('Card excluído. Ele fica guardado em Mais, Arquivados.'); RE_ED = null; ANTERIOR = null; history.replaceState(null, '', reHash()); telaReunioes(P);
+  };
   // arquivar no lugar de excluir: o card sai do funil, das listas e dos avisos (92-arquivar-avisos-ignoram-arquivados.sql), nada é apagado
   if ($('arquivarRe')) $('arquivarRe').onclick = async () => {
     const ok = await confirmarFolha('Arquivar o card de ' + (base.cliente || 'cliente') + '?', ['Ele sai do funil, das listas, dos números e dos avisos.', 'Nada é apagado. Dá para restaurar em Mais, Arquivados.'], 'Arquivar');
@@ -5881,7 +6007,7 @@ function confirmarFolha(titulo, linhas, rotulo, perigo, rotuloNao, escolha) {
   return new Promise((ok) => {
     const el = document.createElement('div'); el.className = 'folha';
     el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">${esc(titulo)}</div>${linhas.map(l => `<p class="ac-fl">${l}</p>`).join('')}
-      <button type="button" class="ac-prim${perigo ? ' perigo' : ''}" data-r="1">${esc(rotulo)}</button><button type="button" class="ac-sec" data-r="0">${esc(rotuloNao || 'Voltar e revisar')}</button></div>`;
+      <button type="button" class="ac-prim${perigo ? ' perigo' : ''}" data-r="1">${esc(rotulo)}</button>${rotuloNao === null ? '' : `<button type="button" class="ac-sec" data-r="0">${esc(rotuloNao || 'Voltar e revisar')}</button>`}</div>`;
     const fim = (r) => { el.remove(); ok(r); };
     // escolha entre dois caminhos: tocar fora não decide por ninguém
     el.querySelector('.folha-fundo').onclick = () => { if (!escolha) fim(false); };
@@ -5991,11 +6117,13 @@ function htmlCardLeitura(r, base) {
       ${lin('Viagem', esc([r.trecho || 'Sem trecho', datas].filter(Boolean).join(' · ')))}
       ${lin('Serviços', esc(prods || 'Nenhum marcado'))}
       ${ativo ? lin('Próximo passo', esc([r.proximo_passo, r.proximo_passo_data ? 'retorno ' + dataCurta(dia(r.proximo_passo_data)) : ''].filter(Boolean).join(' · ') || 'Sem próximo passo'), atras || (!r.proximo_passo && !r.proximo_passo_data) ? 'alerta' : '') : ''}
-      ${venda ? lin(r.resultado === 'Fechou' ? 'Venda' : 'Valor cotado', `<span class="cb-valor">${brl2(venda)}</span>`) : (+r.valor_estimado ? lin('Valor cotado', `<span class="cb-valor">${brl2(+r.valor_estimado)}</span>`) : '')}
+      ${venda ? lin(r.resultado === 'Fechou' ? (!ehGestao(r) && comprasDoCard(r).length > 1 ? 'Total das compras' : 'Venda') : 'Valor cotado', `<span class="cb-valor">${brl2(venda)}</span>`) : (+r.valor_estimado ? lin('Valor cotado', `<span class="cb-valor">${brl2(+r.valor_estimado)}</span>`) : '')}
       ${nota ? lin('Última anotação', esc(nota.length > 110 ? nota.slice(0, 110) + '…' : nota)) : ''}
+      ${(C => C.length > 1 ? C.map(c => lin(esc(c.rot + (c.data ? ' · ' + dataCurta(dia(c.data)) : '')), esc(c.prods.join(', ')) + ' · <span class="cb-valor">' + brl2(c.v) + '</span>')).join('') : '')(r.resultado === 'Fechou' && !ehGestao(r) ? comprasDoCard(r) : [])}
       ${venda || +r.valor_estimado ? `<button type="button" class="cb-olho" id="cbOlho">${cbOlho() ? 'Mostrar valores' : 'Esconder valores'}</button>` : ''}
     </div>
     ${acao ? `<button type="button" class="ac-prim" id="cbPrim" data-acao="${acao[0]}">${acao[1]}</button>` : ''}
+    ${podeAdicionarCompra(r) ? '<button type="button" class="ac-sec" id="cbCompra" style="width:100%;margin-top:8px">Adicionar compra</button>' : ''}
     <div class="cb-txts">${ativo && et !== 'Não fechou' ? '<button type="button" data-cbt="perdeu">Não fechou</button>' : ''}<button type="button" data-cbt="etapa">Mudar etapa</button></div>`;
 }
 function htmlAcompLeitura(r, base) {
@@ -6017,6 +6145,10 @@ function ligarCardLeitura(P, f, r, base) {
   const ver = (el) => el && setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
   const etapa = (v) => { const c = abrir('etapa'); const b = v && $('reRes') && $('reRes').querySelector(`[data-v="${v}"]`); if (b) b.click(); ver(v === 'Fechou' && $('blFechou') ? $('blFechou') : c); };
   if ($('cbOlho')) $('cbOlho').onclick = () => { const on = !cbOlho(); try { localStorage.setItem('olhoValores', on ? '1' : '0'); } catch (_) {} document.body.classList.toggle('sem-valores', on); $('cbOlho').textContent = on ? 'Mostrar valores' : 'Esconder valores'; };
+  if ($('cbCompra')) $('cbCompra').onclick = async () => {
+    if (SUJO && !await pergunta('Há mudanças no card que ainda não foram salvas.\n\nSalve o card antes de adicionar a compra, ou continue sem elas.', { sim: 'Continuar sem salvar' })) return;
+    adicionarCompra(base.id);
+  };
   if ($('cbPrim')) $('cbPrim').onclick = () => {
     const a = $('cbPrim').dataset.acao;
     if (a === 'assumir' && $('assumirAt')) return $('assumirAt').click();
@@ -6353,7 +6485,8 @@ async function registrarReceb(e, v) {
 /* Contas · A receber: vendas com valor a receber do cliente (com recebimento parcial), reembolsos das taxas da Gestão
    e comprovantes que os clientes enviaram, para conferir. As ações ficam na folha que abre ao tocar na linha.
    Os endereços #receber e #conferir abrem aqui. */
-const valCard = (r) => +r.valor_fechado || (r.itens || []).reduce((t, x) => t + (+x.venda || 0), 0);
+// valor do comprovante do fechamento: as compras adicionadas depois têm comprovante próprio e ficam de fora
+const valCard = (r) => (+r.valor_fechado || (r.itens || []).reduce((t, x) => t + (+x.venda || 0), 0)) - (r.itens || []).filter(x => x.compra_id && !x.cancelado_em).reduce((t, x) => t + VENDA.vendaDe(x), 0);
 const formaCard = (F) => F.forma === 'cartao' ? `Cartão${F.parcelas ? ' em ' + F.parcelas + 'x' : ''}` : F.forma === 'pix_cartao' ? `Pix + Cartão${F.parcelas ? ' em ' + F.parcelas + 'x' : ''}` : F.forma === 'pix' ? 'Pix' : '';
 let RB_LISTA = null; // reembolsos de taxas ainda não recebidos (null = não carregou)
 async function carregarReembolsos() {
@@ -6510,8 +6643,18 @@ let ARQ_TIPO = 'cards';
 const arqConta = async (tab, f) => { const q = await f(sb.from(tab).select('*', { count: 'exact', head: true })); return q.error ? 0 : q.count || 0; };
 const arqQtd = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 const ARQ = {
-  cards: { t: 'Cards', tab: 'atendimentos', sel: 'id,cliente,produto,etapa,resultado,data,arquivado_em,arquivado_por', nome: (x) => x.cliente || 'Cliente',
-    det: (x) => [x.produto, x.resultado === 'Em andamento' ? x.etapa : x.resultado].filter(Boolean).join(' · '),
+  cards: { t: 'Cards', tab: 'atendimentos', sel: 'id,cliente,produto,etapa,resultado,data,arquivado_em,arquivado_por,excluido:marcos->_excluido', nome: (x) => x.cliente || 'Cliente', semApagar: true,
+    // restaurar card excluído: a marca vira histórico (nada se apaga), para não voltar como "Excluído" num arquivamento futuro
+    restaurar: async (x) => {
+      const upd = { arquivado_em: null, arquivado_por: null };
+      if (x.excluido) {
+        const g = await sb.from('atendimentos').select('marcos').eq('id', x.id).single(); if (g.error) return g.error;
+        const m = g.data.marcos || {}, hist = Array.isArray(m._excluido_hist) ? m._excluido_hist : [];
+        upd.marcos = { ...m, _excluido: null, _excluido_hist: [...hist, { ...m._excluido, restaurado_em: new Date().toISOString(), restaurado_por: D.meuId }] };
+      }
+      return (await sb.from('atendimentos').update(upd).eq('id', x.id)).error;
+    },
+    det: (x) => [x.excluido ? 'Excluído' + (x.excluido.motivo ? ' (' + x.excluido.motivo + ')' : '') : '', x.produto, x.resultado === 'Em andamento' ? x.etapa : x.resultado].filter(Boolean).join(' · '),
     volta: (x) => ['Ele volta para o funil em "' + esc(x.resultado === 'Em andamento' ? x.etapa || 'Novo lead' : x.resultado || '') + '", do jeito que estava.', 'Os avisos de retorno voltam a valer para ele.'],
     vai: async (x) => { const [r, c, l] = await Promise.all([arqConta('agenda_reunioes', q => q.eq('atendimento_id', x.id)), arqConta('propostas', q => q.eq('dados->>reuniao_id', String(x.id))), arqConta('extrato_milhas', q => q.eq('atendimento_id', x.id))]);
       const L = [r && arqQtd(r, 'reunião', 'reuniões'), c && arqQtd(c, 'cotação', 'cotações'), l && arqQtd(l, 'lançamento de milhas', 'lançamentos de milhas')].filter(Boolean);
@@ -6562,10 +6705,10 @@ async function telaArquivados(P) {
   P.innerHTML = `
     <button class="voltar" type="button" id="arqVoltar">‹ Mais</button>
     <h1 class="titulo"><em>Arquivados</em></h1>
-    <div class="sub">Saíram das telas, dos números e dos avisos. Restaure ou, se foi um erro, exclua de vez.</div>
+    <div class="sub">Saíram das telas, dos números e dos avisos. ${a.semApagar ? 'Os cards ficam guardados aqui; restaure se precisar.' : 'Restaure ou, se foi um erro, exclua de vez.'}</div>
     <div class="chips" id="arqTipo" style="margin-top:12px">${Object.entries(ARQ).map(([k, x]) => `<button type="button" data-t="${k}" class="${k === ARQ_TIPO ? 'on' : ''}">${x.t}${R[k] && R[k].length ? ' ' + R[k].length : ''}</button>`).join('')}</div>
     ${L === null ? '<div class="vazio" style="margin-top:12px">Não deu para carregar agora. Tente de novo em instantes.</div>'
-      : L.length ? `<div class="ac-lista" style="margin-top:12px">${L.map(x => `<div class="ac-pes arq-l"><span><b>${esc(a.nome(x))}</b><small>${esc([a.det(x), 'arquivado em ' + quando(x.arquivado_em) + (nomeTime(x.arquivado_por) ? ' por ' + nomeTime(x.arquivado_por) : '')].filter(Boolean).join(' · '))}</small></span><span class="arq-b"><button type="button" class="ac-sec arq-r" data-r="${esc(x.id)}">Restaurar</button><button type="button" class="arq-x" data-x="${esc(x.id)}">Excluir de vez</button></span></div>`).join('')}</div>`
+      : L.length ? `<div class="ac-lista" style="margin-top:12px">${L.map(x => `<div class="ac-pes arq-l"><span><b>${esc(a.nome(x))}</b><small>${esc([a.det(x), 'arquivado em ' + quando(x.arquivado_em) + (nomeTime(x.arquivado_por) ? ' por ' + nomeTime(x.arquivado_por) : '')].filter(Boolean).join(' · '))}</small></span><span class="arq-b"><button type="button" class="ac-sec arq-r" data-r="${esc(x.id)}">Restaurar</button>${a.semApagar ? '' : `<button type="button" class="arq-x" data-x="${esc(x.id)}">Excluir de vez</button>`}</span></div>`).join('')}</div>`
       : `<div class="vazio" style="margin-top:12px">Nenhum item arquivado em ${a.t.toLowerCase()}.</div>`}`;
   $('arqVoltar').onclick = () => ir('mais');
   P.querySelectorAll('#arqTipo [data-t]').forEach(b => b.onclick = () => { ARQ_TIPO = b.dataset.t; telaArquivados(P); });
