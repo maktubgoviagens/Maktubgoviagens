@@ -2401,7 +2401,7 @@ function htmlCoisasDoDia(L) {
   const cor = (it) => ((CAL_TIPOS.find(t => t[0] === it.tipo) || [])[2]) || 'var(--tinta-3)';
   return `<div class="secao">Coisas do dia <button data-ir-cal="1">Ver calendário ›</button></div>${L.length ? L.map((it, i) => `<div class="cal-it ${it.cont ? 'cont' : ''}" style="--c:${cor(it)}"><button type="button" data-cdd="${i}">
       <span class="t">${esc(it.t)}</span><span class="s">${it.atr ? `<span class="atr">${esc(it.atrTxt || 'Atrasado')}</span>` : ''}${it.hora ? `<span class="q">${esc(it.hora)}</span>` : ''}${esc(it.s || '')}</span></button>
-      ${(it.tipo === 'rv' || it.tipo === 'rg') && it.rid ? `<span class="ac"><button type="button" class="cal-ok" data-calok="${it.rid}">Feito</button></span>` : it.tipo === 'aniv' ? `<span class="ac">${it.p.celular ? `<a class="cal-ok" href="${esc(zapLink(it.p.celular, it.p.nome, textoParabens(it.p)))}" target="_blank" rel="noopener">Parabéns</a>` : ''}<button type="button" class="cal-ok" data-anivok="${it.p.id}|${it.ano}">Enviado</button></span>` : ''}</div>`).join('') : '<div class="vazio">Nada no calendário para hoje.</div>'}`;
+      ${(it.tipo === 'rv' || it.tipo === 'rg') && it.rid ? `<span class="ac"><button type="button" class="cal-ok" data-calok="${it.rid}">${it.retomar ? 'Retomar' : 'Feito'}</button></span>` : it.tipo === 'aniv' ? `<span class="ac">${it.p.celular ? `<a class="cal-ok" href="${esc(zapLink(it.p.celular, it.p.nome, textoParabens(it.p)))}" target="_blank" rel="noopener">Parabéns</a>` : ''}<button type="button" class="cal-ok" data-anivok="${it.p.id}|${it.ano}">Enviado</button></span>` : ''}</div>`).join('') : '<div class="vazio">Nada no calendário para hoje.</div>'}`;
 }
 // pendências por tipo: as quatro do Comercial primeiro; as demais (de quem já via) só quando houver
 function pendenciasInicio() {
@@ -4377,31 +4377,99 @@ function folhaAcoesCard(r, o = {}) {
     document.body.appendChild(el);
   });
 }
-// Não fechou: o motivo da lista basta; a observação é opcional
+// Não fechou: o motivo da lista basta; a observação e o retorno (item 6) são opcionais
+const RETOMAR_PRAZOS = [['15 dias', 15], ['1 mês', 30], ['3 meses', 90], ['6 meses', 180]];
+const RETOMAR_TXT = 'Retomar contato';
+// chips de prazo e campo de data do retorno, usados na folha Não fechou, no Retomar e no editor do card
+const htmlPrazosRetorno = (id, nome, valor, rot) => `<div class="chips" id="${id}" style="flex-wrap:wrap">${RETOMAR_PRAZOS.map(([t, n]) => `<button type="button" data-rp="${n}" class="${valor && valor === dataAtalho(n) ? 'on' : ''}">${t}</button>`).join('')}</div>
+  <label class="fl" style="margin-top:8px"><span>${rot || 'Ou escolha a data'}</span><input type="date" ${nome ? `name="${nome}"` : `id="${id}Data"`} min="${hojeISO()}" value="${esc(valor || '')}"></label>`;
+function ligarPrazosRetorno(box, inp) {
+  if (!box || !inp) return;
+  const marca = () => [...box.children].forEach(b => b.classList.toggle('on', !!inp.value && inp.value === dataAtalho(+b.dataset.rp)));
+  box.onclick = (e) => { const b = e.target.closest('[data-rp]'); if (!b) return; const d = dataAtalho(+b.dataset.rp); inp.value = inp.value === d ? '' : d; marca(); inp.dispatchEvent(new Event('input', { bubbles: true })); };
+  inp.addEventListener('input', marca); inp.addEventListener('change', marca);
+}
 function folhaNaoFechou(r) {
   return new Promise((ok) => {
     const el = document.createElement('div'); el.className = 'folha'; let mot = '';
     el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">Não fechou</div><p class="ac-fl">${esc(r.cliente || 'Cliente')} · qual foi o motivo principal?</p>
       <div class="chips" id="nfMot" style="flex-wrap:wrap">${RE_MOTIVOS.map(m => `<button type="button" data-m="${esc(m)}">${esc(m)}</button>`).join('')}</div>
       <label class="fl" style="margin-top:8px"><span>Observação (opcional)</span><input id="nfObs" maxlength="500" placeholder="Algo a mais que o cliente disse"></label>
-      <div class="duas-col" style="margin-top:10px"><button type="button" class="ac-sec" data-a="0">Voltar</button><button type="button" class="ac-prim" data-a="ok" disabled>Encerrar o card</button></div></div>`;
-    const fim = (v) => { el.remove(); ok(v); }, okb = el.querySelector('[data-a="ok"]');
+      <div class="folha-tit" style="margin-top:14px">Retomar o contato? (opcional)</div>
+      ${htmlPrazosRetorno('nfRet', '', '')}
+      <p class="sub" style="margin:0 0 4px">O card fica como Não fechou. No dia, o retorno aparece em Coisas do dia com o botão Retomar.</p>
+      <div class="duas-col" style="margin-top:10px"><button type="button" class="ac-sec" data-a="0">Voltar</button><button type="button" class="ac-prim" data-a="ok" disabled>Encerrar o card</button></div><p class="sub" id="nfMsg" style="color:var(--alerta)" hidden></p></div>`;
+    const fim = (v) => { el.remove(); ok(v); }, okb = el.querySelector('[data-a="ok"]'), dt = el.querySelector('#nfRetData');
+    ligarPrazosRetorno(el.querySelector('#nfRet'), dt);
     el.querySelector('.folha-fundo').onclick = () => fim(null);
     el.querySelector('[data-a="0"]').onclick = () => fim(null);
     el.querySelector('#nfMot').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mot = b.dataset.m; [...b.parentNode.children].forEach(x => x.classList.toggle('on', x === b)); okb.disabled = false; };
-    okb.onclick = () => mot && fim({ motivo: mot, obs: el.querySelector('#nfObs').value.trim() });
+    okb.onclick = () => {
+      if (!mot) return;
+      if (dt.value && dt.value < hojeISO()) { const m = el.querySelector('#nfMsg'); m.hidden = false; m.textContent = 'A data do retorno não pode ficar no passado.'; dt.focus(); return; }
+      fim({ motivo: mot, obs: el.querySelector('#nfObs').value.trim(), data: dt.value || null });
+    };
     document.body.appendChild(el);
   });
 }
 async function encerrarNaoFechou(r) {
   const v = await folhaNaoFechou(r); if (!v) return false;
-  const upd = { etapa: 'Não fechou', resultado: 'Não fechou', motivo_perda: v.motivo, motivo_detalhe: v.obs || null, proximo_passo: null, proximo_passo_tipo: null, proximo_passo_data: null };
+  // com retorno marcado, o próximo passo fica no card (a etapa e o resultado continuam Não fechou, então a conversão não muda)
+  const upd = { etapa: 'Não fechou', resultado: 'Não fechou', motivo_perda: v.motivo, motivo_detalhe: v.obs || null,
+    ...(v.data ? { proximo_passo: RETOMAR_TXT, proximo_passo_tipo: 'follow_up', proximo_passo_data: v.data } : { proximo_passo: null, proximo_passo_tipo: null, proximo_passo_data: null }) };
   const { data, error } = await sb.from('atendimentos').update(upd).eq('id', r.id).select().single();
   if (error) { aviso('Não salvou: ' + limparTec(error.message)); return false; }
-  Object.assign(r, data); aviso(`${r.cliente}: Não fechou.`); return true;
+  Object.assign(r, data); aviso(`${r.cliente}: Não fechou.${v.data ? ' Retomar o contato em ' + dataBR(v.data) + '.' : ''}`); return true;
+}
+/* ---------- item 6: retorno de um card Não fechou. Aparece no dia marcado (Coisas do dia, calendário, Minhas tarefas) com o botão Retomar,
+   que abre um card novo ligado ao antigo (card_anterior_id). O card antigo continua Não fechou. ---------- */
+const cardsQueRetomaram = (r) => r && r.id ? D.reunioes.filter(x => x.card_anterior_id && String(x.card_anterior_id) === String(r.id)) : [];
+const retornoPendente = (r) => r.resultado === 'Não fechou' && !!r.proximo_passo_data && !cardsQueRetomaram(r).length;
+const diaNaoFechou = (r) => { const t = quandoNaoFechou(r); return t ? ddmmTs(t) : ''; };
+function folhaRetomar(r) {
+  return new Promise((ok) => {
+    const el = document.createElement('div'), dRet = String(r.proximo_passo_data || '').slice(0, 10); el.className = 'folha';
+    el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">${esc(r.cliente || 'Cliente')}</div>
+      <p class="ac-fl">Não fechou em ${diaNaoFechou(r)}${r.motivo_perda ? ' (' + esc(r.motivo_perda) + ')' : ''}. Retorno marcado para ${ddmm(dRet)}.</p>
+      <button type="button" class="ac-prim" data-a="retomar" style="width:100%">Retomar: abrir card novo</button>
+      <p class="sub" style="margin:6px 0 0">O card novo já vem com o cliente e fica ligado a este. Este continua como Não fechou.</p>
+      <div class="folha-tit" style="margin-top:16px">Remarcar retorno</div>
+      ${htmlPrazosRetorno('rtRet', '', '')}
+      <button type="button" class="ac-sec" data-a="remarcar" style="width:100%;margin-top:8px" disabled>Remarcar</button>
+      <label class="fl" style="margin-top:12px"><span>Observação (opcional, vai para as anotações do card)</span><input id="rtNota" maxlength="500" placeholder="Ex.: pediu para chamar depois das férias"></label>
+      <button type="button" class="ac-sec" data-a="encerrar" style="width:100%;margin-top:8px">Encerrar sem retorno</button>
+      <button type="button" class="folha-item" data-a="abrir" style="margin-top:10px">Abrir o card antigo<span>›</span></button>
+      <button type="button" class="sec" data-a="0" style="width:100%">Voltar</button><p class="sub" id="rtMsg" style="color:var(--alerta)" hidden></p></div>`;
+    const fim = (v) => { el.remove(); ok(v); }, dt = el.querySelector('#rtRetData'), rem = el.querySelector('[data-a="remarcar"]'), nota = () => el.querySelector('#rtNota').value.trim();
+    ligarPrazosRetorno(el.querySelector('#rtRet'), dt);
+    dt.addEventListener('input', () => { rem.disabled = !dt.value; }); dt.addEventListener('change', () => { rem.disabled = !dt.value; });
+    el.querySelector('.folha-fundo').onclick = () => fim(null);
+    el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+      const a = b.dataset.a; if (a === '0') return fim(null);
+      if (a === 'remarcar') { if (!dt.value) return; if (dt.value < hojeISO()) { const m = el.querySelector('#rtMsg'); m.hidden = false; m.textContent = 'A data do retorno não pode ficar no passado.'; dt.focus(); return; } return fim({ a, data: dt.value, nota: nota() }); }
+      fim({ a, nota: nota() });
+    });
+    document.body.appendChild(el);
+  });
+}
+async function retomarCard(r) {
+  const v = await folhaRetomar(r); if (!v) return;
+  if (v.a === 'abrir') return abrirAtendimento(r.id);
+  // card novo pelo mesmo caminho do "Novo atendimento", já com o cliente e a ligação ao antigo; nada muda se a pessoa sair sem salvar
+  if (v.a === 'retomar') return abrirAtendimento('nova', { cliente: r.cliente || '', contato: r.contato || '', pessoa_id: r.pessoa_id || null, produto: r.produto || (ehGestao(r) ? 'Gestão de Milhas' : 'Passagens'), ...(r.tipo ? { tipo: r.tipo } : {}), card_anterior_id: r.id });
+  const antes = String(r.proximo_passo_data || '').slice(0, 10) || null;
+  const upd = v.a === 'remarcar' ? { proximo_passo_data: v.data, proximo_passo_tipo: r.proximo_passo_tipo || 'follow_up', proximo_passo: r.proximo_passo || RETOMAR_TXT } : { proximo_passo: null, proximo_passo_tipo: null, proximo_passo_data: null };
+  const { data, error } = await sb.from('atendimentos').update(upd).eq('id', r.id).select().single();
+  if (error) { aviso('Não salvou: ' + limparTec(error.message)); return; }
+  Object.assign(r, data);
+  const txt = v.a === 'remarcar' ? (v.nota || '') : `${RETOMAR_TXT}: encerrado sem retorno.${v.nota ? ' ' + v.nota : ''}`;
+  if (txt && D.notas !== null) { const x = await gravarNota(r.id, txt, { origem: 'follow_up', followup_data: antes }); if (x.erro) aviso('O retorno foi salvo, mas a anotação não: ' + x.erro); }
+  aviso(v.a === 'remarcar' ? `Retomar o contato com ${r.cliente || 'cliente'} em ${dataBR(v.data)}.` : `Retorno de ${r.cliente || 'cliente'} encerrado. O card continua como Não fechou.`); tela();
 }
 async function acoesCard(id, o = {}) {
   const r = D.reunioes.find(x => String(x.id) === String(id)); if (!r) return;
+  // retorno de um card Não fechou (item 6): Retomar, remarcar ou encerrar
+  if (r.resultado === 'Não fechou' && r.proximo_passo_data) return retomarCard(r);
   const v = await folhaAcoesCard(r, o); if (!v) return;
   if (v.a === 'abrir') return abrirAtendimento(r.id);
   if (v.a === 'fechou') return ehGestao(r) ? abrirAtendimento(r.id, { etapa: 'Fechou' }) : fecharVenda(r.id);
@@ -5034,6 +5102,13 @@ function calItens(G, de, ate) {
     const quem = [...new Set(donos)].map(primeiroN).filter(Boolean).join(' e ');
     E.push({ d, d0, hora: '', tipo: ehGestao(r) ? 'rg' : 'rv', rid: r.id, r, criador: r.created_by || null, passo: pe.txt || pe.rot || '', t: r.cliente || 'Card sem nome', s: [pe.txt || 'Sem passo definido', etapaDe(r), quem ? 'com ' + quem : 'sem responsável'].join(' · '), atr, atrTxt: 'Atrasado desde ' + ddmm(d0), donos, abrir: () => abrirAtendimento(r.id) });
   });
+  // retorno de card Não fechou (item 6): aparece no dia marcado com o botão Retomar, até virar um card novo ligado a ele
+  D.reunioes.filter(r => retornoPendente(r) && (!G || ehGestao(r))).forEach(r => {
+    const d0 = String(r.proximo_passo_data).slice(0, 10), atr = d0 < hj, d = atr ? hj : d0;
+    if (!noPer(d)) return;
+    const donos = [...new Set([r.responsavel_id, r.assumido_por, r.sdr_id, r.closer_id].filter(Boolean))];
+    E.push({ d, d0, hora: '', tipo: ehGestao(r) ? 'rg' : 'rv', retomar: true, rid: r.id, r, criador: r.created_by || null, passo: RETOMAR_TXT, t: r.cliente || 'Card sem nome', s: [RETOMAR_TXT, 'Não fechou em ' + diaNaoFechou(r), r.motivo_perda || ''].filter(Boolean).join(' · '), atr, atrTxt: 'Atrasado desde ' + ddmm(d0), donos, abrir: () => abrirAtendimento(r.id) });
+  });
   // reuniões da agenda (inclui as que chegam pelo Cal.com e o diagnóstico e a proposta marcados no card)
   (D.agenda || []).filter(x => (x.status === 'Agendada' || x.status === 'Realizada') && (G ? reuDaGestao(x) : reuDoComercial(x))).forEach(x => {
     // reunião de mais de um dia (ou de dia inteiro) aparece em cada dia; a hora só no primeiro
@@ -5100,7 +5175,7 @@ function htmlCalendario(G) {
   CAL_DESENHO = ULT_CARGA;
   return `${filtros}
     ${CAL.html(st, { itens: E, tipos: CAL_TIPOS.filter(([k]) => tiposF.some(t => t[0] === calGrupo(k))), esc, rodape,
-      extra: (it) => (it.tipo === 'rv' || it.tipo === 'rg') && it.rid ? `<button type="button" class="cal-ok" data-calok="${it.rid}">Feito</button>` : '',
+      extra: (it) => (it.tipo === 'rv' || it.tipo === 'rg') && it.rid ? `<button type="button" class="cal-ok" data-calok="${it.rid}">${it.retomar ? 'Retomar' : 'Feito'}</button>` : '',
       dica: 'Toque no dia para ver tudo dele. Toque no item para abrir o card ou a ficha.' })}
     <div class="cal-vazio" id="calAtual" style="margin-top:14px"><button type="button" class="mini" id="calAtualizar">Atualizar</button></div>`;
 }
@@ -5216,6 +5291,7 @@ function telaFormReuniao(P) {
     <button class="voltar" id="voltar">‹ ${ABA === 'gestao' ? 'Funil da Gestão' : 'Comercial'}</button>
     <div class="tit-zap"><h1 class="titulo" style="margin-top:6px">${nova ? (G ? 'Lead da <em>Gestão</em>' : 'Novo <em>atendimento</em>') : `${VENDA.numCard(r) ? `<small style="font-size:.55em;color:var(--dourado)">${VENDA.numCard(r)}</small> ` : ''}${esc(r.cliente)}`}</h1>${!nova && zapNum(r.contato) && !/@/.test(r.contato || '') ? `<a class="zapico" id="cbZap" href="${esc(zapLink(r.contato, r.cliente, `Olá, ${String(r.cliente || '').split(' ')[0]}! Aqui é da Maktub Go.`))}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(r.cliente)}">${ZAP}</a>` : ''}</div>
     ${!nova && !G ? (r.assumido_por ? `<div class="sub" style="margin-top:4px">Com ${esc(nomeTime(r.assumido_por) || '')}${r.assumido_por !== D.meuId ? ' · <button type="button" id="assumirAt" style="text-decoration:underline;color:var(--verde)">assumir</button>' : ''}</div>` : '<button class="zap grande" type="button" id="assumirAt" style="width:100%;margin-top:10px">Assumir este atendimento</button>') : ''}
+    ${htmlLigacaoCard(r, nova)}
     ${CB ? htmlCardLeitura(r, base) : ''}
     ${CB ? '<div class="secao">O card</div>' : ''}
     ${CB && podeAba('cotador') ? cbAbre('cots', 'Cotações', cbRes.cots, 'Abrir') : ''}
@@ -5228,7 +5304,7 @@ function telaFormReuniao(P) {
       <input type="hidden" name="etapa" value="${esc(etapaDe(r))}">
       ${G ? `<div id="blEtapaG">${ETG(etapaDe(r))}</div>` : ''}
       <div id="blFechou">${G ? (vf => campo('valor_fechado', 'Valor fechado (R$)', r.valor_fechado ?? (vf ? vf.v : ''), 'number') + (r.valor_fechado == null && vf ? `<div class="sub" style="margin:-4px 0 8px">Preenchido com o valor ${vf.de}. Dá para mudar.</div>` : ''))(valorFechouGestao(r)) : `<div class="grupo">Como o cliente fechou</div><div id="reDaCot"></div><div id="reResumoFech"></div><div id="reFech"></div>${campo('valor_fechado', 'Valor fechado (R$)', r.valor_fechado, 'number')}<div class="sub" id="reFechPend">${r.resultado === 'Fechou' && VENDA.concluida(r) ? 'Venda lançada na planilha.' + (r.conferencia_status === 'a_conferir' ? ' Está em Vendas a conferir.' : r.conferencia_status === 'conferida' ? ` Conferida${r.conferida_por && nomeTime(r.conferida_por) ? ' por ' + esc(nomeTime(r.conferida_por)) : ''}${r.conferida_em ? ' em ' + dataBR(String(r.conferida_em).slice(0, 10)) : ''}.` : '') : 'Ao salvar como Fechou, a venda vai sozinha para a planilha. Se faltar algo do mínimo (valor, custo, pagamento, comprovante, localizador ou horário dos voos), o app mostra só o que falta.'}</div>${!nova && r.resultado === 'Fechou' && !VENDA.concluida(r) ? '<button class="sec grande" type="button" id="reLancar" style="width:100%;margin-top:8px">Fechar venda</button>' : ''}`}</div>
-      <div id="blPerdeu"><div class="fl" style="margin-bottom:4px"><span>Motivo principal</span></div><div class="chips" id="motivoChips" style="flex-wrap:wrap">${RE_MOTIVOS.map(o => `<button type="button" data-motivo="${esc(o)}" class="${o === r.motivo_perda ? 'on' : ''}">${esc(o)}</button>`).join('')}</div><label class="fl" hidden><span>Motivo principal</span><input type="hidden" name="motivo_perda" value="${esc(r.motivo_perda || '')}"></label><div class="chips" id="frasesPerda" style="margin:2px 0 8px"></div><input type="hidden" name="motivo_frase" value=""><label class="fl"><span id="rotObsPerda">Observação (opcional)</span><textarea name="motivo_detalhe" rows="2" placeholder="Algo a mais que o cliente disse ou que podemos melhorar.">${esc(r.motivo_detalhe || '')}</textarea></label></div>
+      <div id="blPerdeu"><div class="fl" style="margin-bottom:4px"><span>Motivo principal</span></div><div class="chips" id="motivoChips" style="flex-wrap:wrap">${RE_MOTIVOS.map(o => `<button type="button" data-motivo="${esc(o)}" class="${o === r.motivo_perda ? 'on' : ''}">${esc(o)}</button>`).join('')}</div><label class="fl" hidden><span>Motivo principal</span><input type="hidden" name="motivo_perda" value="${esc(r.motivo_perda || '')}"></label><div class="chips" id="frasesPerda" style="margin:2px 0 8px"></div><input type="hidden" name="motivo_frase" value=""><label class="fl"><span id="rotObsPerda">Observação (opcional)</span><textarea name="motivo_detalhe" rows="2" placeholder="Algo a mais que o cliente disse ou que podemos melhorar.">${esc(r.motivo_detalhe || '')}</textarea></label><div class="fl" style="margin:6px 0 4px"><span>Agendar retorno em (opcional)</span></div>${htmlPrazosRetorno('perdRet', 'ret_data', r.resultado === 'Não fechou' && r.proximo_passo_data ? String(r.proximo_passo_data).slice(0, 10) : '', 'Data do retorno')}<div class="sub" style="margin:0 0 8px">O card fica como Não fechou. No dia, o retorno aparece em Coisas do dia com o botão Retomar.</div></div>
       ${G ? blAnd : ''}
       ${G ? (GB ? cbFecha : '') + '</div>' : ''}
       ${G ? '' : (CB ? cbFecha + cbAbre('atend', 'Serviços', cbRes.atend) : '<div class="grupo">Serviços</div>') + `<div id="reServicos"><label class="fl" style="margin-bottom:4px"><span>Produtos (marque todos que entram)</span></label><div class="chips" id="reProd" style="flex-wrap:wrap">${RE_PRODUTOS.map(o => `<button type="button" data-p="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="reItens"></div></div>`
@@ -5375,6 +5451,9 @@ function telaFormReuniao(P) {
     return { ok: true, v };
   };
   if ($('assumirAt')) $('assumirAt').onclick = () => assumirAtendimento(base.id);
+  if ($('perdRet')) ligarPrazosRetorno($('perdRet'), f.elements.ret_data);
+  P.querySelectorAll('[data-cblig]').forEach(b => b.onclick = () => abrirAtendimento(b.dataset.cblig));
+  if ($('cbRetomar')) $('cbRetomar').onclick = () => retomarCard(base);
   const atualizarIndic = () => { const el = $('indicDestino'); if (el && f.elements.trecho) el.innerHTML = htmlIndicacoes(f._vgAtual ? (VG.trechoTexto(f._vgAtual()) || f.elements.trecho.value) : f.elements.trecho.value); el && el.querySelectorAll('[data-fornid]').forEach(b => b.onclick = () => ir('fornecedores', () => FORN.abrir(b.dataset.fornid))); };
   // ---- viagem do card (viagem.js): origem, destino, tipo, trechos, datas, passageiros e bagagem, digitados só aqui ----
   // serviços, diagnóstico e cotação leem daqui; o "trecho" do card é montado sozinho, só quando a origem, o destino ou os trechos mudam
@@ -5650,6 +5729,8 @@ function telaFormReuniao(P) {
     const et = g('etapa'), res = FINAIS.includes(et) ? et : 'Em andamento';
     if (res === 'Não fechou') {
       if (!g('motivo_perda')) { $('msgRe').textContent = 'Escolha o motivo principal.'; const c = $('motivoChips'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      const rd = g('ret_data'), antesRd = base.resultado === 'Não fechou' && base.proximo_passo_data ? String(base.proximo_passo_data).slice(0, 10) : '';
+      if (rd && rd !== antesRd && rd < hojeISO()) { $('msgRe').textContent = 'A data do retorno não pode ficar no passado.'; f.elements.ret_data.focus(); return; }
     }
     if ((g('nr_abordado') || g('nr_data')) && !g('nr_assunto')) { $('msgRe').textContent = 'Informe o assunto da reunião.'; f.elements.nr_assunto.focus(); return; }
     const oriRe = f._origem ? await f._origem() : { ok: true };
@@ -5674,6 +5755,8 @@ function telaFormReuniao(P) {
       proximo_passo_tipo: res === 'Em andamento' ? (g('proximo_passo_tipo') || null) : null,
       proximo_passo_data: res === 'Em andamento' ? (g('proximo_passo_data') || null) : null, ...(D.notas === null ? { observacoes: g('observacoes') || null } : {}),
       trecho: g('trecho') || null, data_viagem: g('data_viagem') || null };
+    // Não fechou com retorno marcado (item 6): o próximo passo fica no card; o resultado continua Não fechou
+    if (res === 'Não fechou' && g('ret_data')) Object.assign(row, { proximo_passo: base.resultado === 'Não fechou' && base.proximo_passo ? base.proximo_passo : RETOMAR_TXT, proximo_passo_tipo: base.resultado === 'Não fechou' && base.proximo_passo_tipo ? base.proximo_passo_tipo : 'follow_up', proximo_passo_data: g('ret_data') });
     if (IT) { row.itens = IT; if (res === 'Fechou' && row.valor_fechado == null) { const v = IT.reduce((a, x) => a + (+x.venda || 0), 0); if (v) row.valor_fechado = v; } }
     if (!G) { row.fech = f._fech(); if (f.elements.cotacao_inicio) row.cotacao_inicio = g('cotacao_inicio') || null;
       // serviço com valor de venda é cotação em andamento: o início da cotação (KPI) fica gravado, mesmo indo direto para Fechou
@@ -5702,6 +5785,7 @@ function telaFormReuniao(P) {
     if (f.elements.responsavel_id) row.responsavel_id = g('responsavel_id') || null; else if (nova && !(ADMIN || GER())) row.responsavel_id = D.meuId;
     if (nova && r.lead_id) row.lead_id = r.lead_id;
     if (nova && r.solicitacao_id) row.solicitacao_id = r.solicitacao_id;
+    if (nova && r.card_anterior_id) row.card_anterior_id = r.card_anterior_id;
     if (g('pessoa_id')) row.pessoa_id = g('pessoa_id');
     if (G) {
       const q = { ...(base.qualificacao || {}), ...(f._diag ? DG.paraQualificacao(f._diag.L, f._diag.resp()) : {}), granola: g('q_granola'), prioridade: g('q_prioridade') };
@@ -6120,6 +6204,20 @@ function cbAcao(r, base) {
 }
 // topo do card: só a etapa, a ação principal e os atalhos. Valores, responsável e próximo passo ficam no Acompanhamento, no fim do card.
 // topo do card: a etapa, o resumo do que importa (viagem, serviços, próximo passo, valor e última anotação), a ação principal e os atalhos
+// item 6: ligação entre o card Não fechou e o card novo que o retomou (card_anterior_id); cada um abre o outro
+function htmlLigacaoCard(r, nova) {
+  const L = [], bt = (x, t) => `<button type="button" data-cblig="${x.id}" style="color:var(--verde);font-weight:600;text-decoration:underline">${esc(t)}</button>`;
+  if (r.card_anterior_id) {
+    const a = D.reunioes.find(x => String(x.id) === String(r.card_anterior_id)), q = a ? `${VENDA.numCard(a) ? 'card ' + VENDA.numCard(a) : 'card de ' + (a.cliente || 'cliente')} (Não fechou em ${diaNaoFechou(a)})` : 'um card anterior';
+    L.push(nova ? 'Retomando o ' + esc(q) + '. Ao salvar, este card fica ligado a ele.' : 'Veio do ' + (a ? bt(a, q) : esc(q)));
+  }
+  if (!nova) {
+    const R = cardsQueRetomaram(r);
+    if (R.length) L.push('Retomado no ' + R.map(x => bt(x, VENDA.numCard(x) ? 'card ' + VENDA.numCard(x) : 'card de ' + (x.cliente || 'cliente'))).join(' e no '));
+    else if (retornoPendente(r)) L.push(`Retorno marcado para ${ddmm(String(r.proximo_passo_data).slice(0, 10))} · <button type="button" id="cbRetomar" style="color:var(--verde);font-weight:600;text-decoration:underline">Retomar ou remarcar</button>`);
+  }
+  return L.length ? `<div class="sub" style="margin-top:6px">${L.join('<br>')}</div>` : '';
+}
 function htmlCardLeitura(r, base) {
   const et = etapaDe(r), ativo = r.resultado === 'Em andamento', hoje = hojeISO();
   const acao = cbAcao(r, base);
