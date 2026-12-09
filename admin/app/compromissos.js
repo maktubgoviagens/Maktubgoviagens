@@ -9,7 +9,7 @@
 
 // Primeiro fechamento do time controlado aqui: setembro/2026 (pago em 05/10/2026).
 // Despesas fixas e avulsas: a partir de outubro/2026.
-import * as CX from './caixa.js?v=7';
+import * as CX from './caixa.js?v=8';
 import { ehB2B } from '/admin/app/b2b.js?v=11';
 
 export const INICIO = '2026-09';
@@ -108,6 +108,15 @@ function montar(ctx) {
   });
   L.push(...CX.compromissos()); // parcelas dos empréstimos para o caixa
   return { pessoas: Object.values(pessoas), L: L.sort((a, b) => a.venc - b.venc) };
+}
+
+/* Para a tela Comissões (index.html): os fechamentos de cada pessoa, os mesmos de Contas. Só lê. */
+export async function fechamentosTime(ctx) {
+  // usa o que o app já carregou (abertura, recarregar e Contas atualizam); só busca se ainda não tem
+  if (!C || C.erro) await carregar(ctx);
+  if (C.erro) return { erro: C.erro };
+  const { pessoas, L } = montar(ctx);
+  return { pessoas, L: L.filter(x => x.tipo === 'time') };
 }
 
 /* Fechamentos do time pagos (ou a pagar) dentro do mês k: o fechamento do mês anterior. Para o DRE. */
