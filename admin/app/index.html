@@ -162,7 +162,14 @@ button.num:focus-visible{outline:2px solid var(--dourado);outline-offset:2px}
 .kpis4{grid-template-columns:1fr 1fr}@media (min-width:900px){.kpis.kpis4{grid-template-columns:repeat(4,1fr)}}
 .kpis4 .kpi .d{margin-top:4px}
 .kpi{background:var(--branco);border:1px solid var(--linha);padding:12px 14px;text-align:left;display:flex;flex-direction:column;gap:2px;font:inherit;color:inherit;min-width:0}
-button.kpi{cursor:pointer;border-left:3px solid var(--dourado)}
+button.kpi{cursor:pointer;border-left:3px solid var(--dourado);position:relative;-webkit-tap-highlight-color:transparent}
+button.kpi .l{padding-right:22px}
+button.kpi::after{content:'›';position:absolute;right:12px;top:8px;font-size:28px;line-height:1;color:var(--dourado-claro)}
+button.kpi:hover{border-color:rgba(113,94,50,.45);border-left-color:var(--dourado)}
+button.kpi:active{background:var(--creme-2)}
+button.kpi:focus-visible{outline:2px solid var(--dourado);outline-offset:2px}
+/* destinos dos números clicáveis: param abaixo do cabeçalho fixo, não atrás dele */
+#lsub,#ciLista,#agLista,#fiEco,#fiProg,#fiComprou{scroll-margin-top:calc(var(--topo-h,58px) + env(safe-area-inset-top) + 16px)}
 .kpi .l{font-size:14px;color:var(--tinta-2);font-weight:500;line-height:1.3}
 .kpi .v{font-family:'Cormorant Garamond',serif;font-size:28px;color:var(--verde);line-height:1.1;font-variant-numeric:lining-nums;white-space:nowrap}
 .kpi .d{font-size:14px;color:var(--tinta-3);line-height:1.35}
@@ -1350,7 +1357,7 @@ import * as CART from '/admin/app/carteira.js?v=4';
 import * as CARTOES from '/admin/app/cartoes.js?v=32';
 import * as CALC from '/admin/app/cartoes-calculadora.js?v=5';
 import * as ACV from '/admin/app/acervo.js?v=9';
-import * as CRM from '/admin/app/crm.js?v=30';
+import * as CRM from '/admin/app/crm.js?v=31';
 import * as CAL from '/admin/app/calendario.js?v=2';
 import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
@@ -7281,6 +7288,8 @@ function blocoSemHorario() {
 function ligarSemHorario(P) { const L = voosPendentes(); P.querySelectorAll('[data-semhr]').forEach(b => b.onclick = () => { const x = L[+b.dataset.semhr]; if (x) x.abrir(); }); }
 
 /* ---------- leads ---------- */
+// rola até um bloco da mesma tela; quem pede menos movimento vai direto, sem animação
+const rolarPara = (el) => { if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
 // talentos não têm status: o "novo" é o que este aparelho ainda não abriu
 const TAL_K = 'mk_tal_visto';
 const talVisto = () => { try { return localStorage.getItem(TAL_K) || ''; } catch (_) { return ''; } };
@@ -7319,10 +7328,10 @@ function telaLeads(P) {
     <h1 class="titulo">Leads do <em>site</em></h1>
     <div class="seg" id="periodo">${[[7, '7 dias'], [30, '30 dias'], [90, '90 dias'], [0, 'Tudo']].map(([d, l]) => `<button data-d="${d}" class="${d === DIAS ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="numeros" style="margin-top:10px">
-      <div class="num destaque"><div class="l">Leads</div><div class="v">${L.length}</div><div class="d">${L.length ? `${viagem} viagem · ${L.length - viagem} corporativo` : 'nenhum ainda'}</div></div>
-      <div class="num ${leadsSemResposta().length ? 'alerta' : ''}"><div class="l">Sem resposta</div><div class="v">${leadsSemResposta().length}</div><div class="d">${leadsSemDono().length} sem dono</div></div>
+      ${(t => `<${t} class="num destaque" data-ld="todos"><div class="l">Leads</div><div class="v">${L.length}</div><div class="d">${L.length ? `${viagem} viagem · ${L.length - viagem} corporativo` : 'nenhum ainda'}</div></${t}>
+      <${t} class="num ${leadsSemResposta().length ? 'alerta' : ''}" data-ld="novo"><div class="l">Sem resposta</div><div class="v">${leadsSemResposta().length}</div><div class="d">${leadsSemDono().length} sem dono</div></${t}>`)(SUBS.includes('leads') ? 'button' : 'div')}
       ${(t => t === null ? '' : `<div class="num"><div class="l">Tempo até assumir</div><div class="v">${t < 60 ? Math.round(t) + ' min' : (t / 60).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' h'}</div><div class="d">mediana do período</div></div>`)(medianaAssumir(L))}
-      <div class="num"><div class="l">Fechados</div><div class="v">${fech}</div><div class="d">${cnt('perdido')} perdido${cnt('perdido') === 1 ? '' : 's'}</div></div>
+      ${(t => `<${t} class="num" data-ld="fechado"><div class="l">Fechados</div><div class="v">${fech}</div><div class="d">${cnt('perdido')} perdido${cnt('perdido') === 1 ? '' : 's'}</div></${t}>`)(SUBS.includes('leads') ? 'button' : 'div')}
       <div class="num"><div class="l">Conversão</div><div class="v">${L.length ? Math.round(fech / L.length * 100) : 0}%</div><div class="d">fechados sobre leads</div></div>
     </div>
     <div class="duas">
@@ -7339,6 +7348,12 @@ function telaLeads(P) {
     <div class="lista" id="lista"></div>`;
   $('periodo').onclick = (e) => { const b = e.target.closest('button'); if (b) { DIAS = +b.dataset.d; telaLeads(P); } };
   $('lsub').onclick = (e) => { const b = e.target.closest('button'); if (b) { if (LSUB === 'talentos' && b.dataset.s !== 'talentos') TAL_DESTAQUE = null; LSUB = b.dataset.s; FILTRO = 'todos'; telaLeads(P); } };
+  // os números abrem a lista logo abaixo, já filtrada; "Sem resposta" conta todos os períodos, então a lista passa para Tudo quando precisa
+  P.querySelectorAll('button[data-ld]').forEach(b => b.onclick = () => {
+    const f = b.dataset.ld; if (LSUB === 'talentos') TAL_DESTAQUE = null; LSUB = 'leads'; FILTRO = f;
+    if (f === 'novo' && noPeriodo(leadsSemResposta()).length !== leadsSemResposta().length) DIAS = 0;
+    telaLeads(P); rolarPara($('lsub'));
+  });
   listaLeads();
 }
 function chips(opcoes, render) {
@@ -7552,14 +7567,15 @@ function htmlKpisGestao() {
   const conv = kpiConversaoCall(k), ob = kpiOnboarding(k), ren = kpiRenovacao(), V = kpiVencidos();
   const emDia = at.filter(c => cicloCliente(c).feitos === 3).length, eco = economiaAno();
   const pc = (x) => x === null || x === undefined ? '-' : pct(x);
-  const card = (l, v, d, extra) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div>${extra || ''}</div>`;
+  // com destino (data-g), o cartão vira botão com a seta; sem destino, fica só informativo
+  const card = (l, v, d, extra, g) => g ? `<button class="kpi" type="button" data-g="${g}"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div>${extra || ''}</button>` : `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div>${extra || ''}</div>`;
   const barra = (x) => `<div class="kb"><i style="width:${Math.min(100, Math.max(0, x))}%"></i></div>`;
   const alerta = V.pontos > 0 || V.conferir.length;
   return `<div class="kpis">
-    ${card('Clientes ativos', at.length, `de ${META_CLIENTES}, meta de ${META_ANO}${cong ? ` · ${plural(cong, 'congelado', 'congelados')}` : ''}`, barra(at.length / META_CLIENTES * 100))}
-    ${card('Conversão da call', pc(conv.taxa), `${plural(conv.fechados, 'fechado', 'fechados')} · ${plural(conv.calls, 'call de proposta', 'calls de proposta')} em ${mesNomeCurto(k)}`)}
-    ${card('Onboarding no prazo', ob ? pc(ob.taxa) : '-', ob ? `${ob.prazo} de ${ob.prazo + ob.atraso} em ${mesNomeCurto(k)}${ob.andamento ? ` · ${ob.andamento} dentro dos 7 dias` : ''}` : 'Tarefas da Gestão não carregaram')}
-    <button class="kpi" type="button" id="kpiCiclo"><div class="l">Ciclo em dia</div><div class="v">${at.length ? pct(emDia / at.length * 100) : '-'}</div><div class="d">${emDia} de ${at.length} em ${mesNomeCurto(k)} · mês a mês ›</div></button>
+    ${card('Clientes ativos', at.length, `de ${META_CLIENTES}, meta de ${META_ANO}${cong ? ` · ${plural(cong, 'congelado', 'congelados')}` : ''}`, barra(at.length / META_CLIENTES * 100), 'ativos')}
+    ${card('Conversão da call', pc(conv.taxa), `${plural(conv.fechados, 'fechado', 'fechados')} · ${plural(conv.calls, 'call de proposta', 'calls de proposta')} em ${mesNomeCurto(k)}`, '', 'funil')}
+    ${card('Onboarding no prazo', ob ? pc(ob.taxa) : '-', ob ? `${ob.prazo} de ${ob.prazo + ob.atraso} em ${mesNomeCurto(k)}${ob.andamento ? ` · ${ob.andamento} dentro dos 7 dias` : ''}` : 'Tarefas da Gestão não carregaram', '', ob ? 'implantacao' : '')}
+    <button class="kpi" type="button" id="kpiCiclo"><div class="l">Ciclo em dia</div><div class="v">${at.length ? pct(emDia / at.length * 100) : '-'}</div><div class="d">${emDia} de ${at.length} em ${mesNomeCurto(k)} · mês a mês</div></button>
     ${card('Economia por cliente', at.length ? brlC(eco / at.length) : '-', `no ano · ${brlC(eco)} no total`)}
     ${card('Renovação', ren ? pc(ren.taxa) : '-', ren ? `${ren.renovaram} de ${plural(ren.venceram, 'contrato vencido', 'contratos vencidos')} em 12 meses` : 'Ciclos da Gestão não carregaram')}
   </div>
@@ -7697,10 +7713,10 @@ function telaGestao(P) {
     <details class="gsec gh-cart"><summary class="ghcard"><span class="ini-rot">Carteira</span><b class="ini-num">${clientesAtivos().length} <span class="ini-de">de ${META_CLIENTES} clientes</span></b><small>meta de ${META_ANO} · ver os indicadores</small></summary>
       ${htmlKpisGestao()}
       <div class="numeros" style="margin-top:10px">
-      <div class="num destaque"><div class="l">Carteira sob gestão</div><div class="v">${brlC(pat)}</div><div class="d">${milC(mi)} milhas e pontos</div></div>
+      <button class="num destaque" type="button" data-g="clientes"><div class="l">Carteira sob gestão</div><div class="v">${brlC(pat)}</div><div class="d">${milC(mi)} milhas e pontos</div></button>
       <div class="num"><div class="l">Economia gerada no ano</div><div class="v">${brlC(economiaAno())}</div><div class="d">para os clientes em ${new Date().getFullYear()}</div></div>
-      <div class="num"><div class="l">Conversão no ano</div><div class="v">${c.taxa === null ? '-' : pct(c.taxa)}</div><div class="d">${c.fechou} de ${c.decididas} leads decididos</div></div>
-      <div class="num"><div class="l">Leads em aberto</div><div class="v">${leads.length}</div><div class="d">no funil da Gestão</div></div>
+      <button class="num" type="button" data-g="funil"><div class="l">Conversão no ano</div><div class="v">${c.taxa === null ? '-' : pct(c.taxa)}</div><div class="d">${c.fechou} de ${c.decididas} leads decididos</div></button>
+      <button class="num" type="button" data-g="funil"><div class="l">Leads em aberto</div><div class="v">${leads.length}</div><div class="d">no funil da Gestão</div></button>
       </div>
     </details>
     <div class="gh-lista">
@@ -7759,7 +7775,7 @@ function ligarGestao(P) {
   if ($('gaPedidos')) $('gaPedidos').onclick = () => { const d = P.querySelector('details.gsec'), g = $('gePedidos'); if (d) d.open = true; if (g) { g.open = true; g.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
   P.querySelectorAll('[data-gf]').forEach(b => b.onclick = () => { GE_FERR = b.dataset.gf; GF_ED = null; history.pushState(null, '', '#gestao/' + GE_FERR); telaGestao(P); scrollTo(0, 0); });
   ['geCiclo', 'kpiCiclo', 'gaCiclo'].forEach(id => $(id) && ($(id).onclick = () => { GE_CICLO = true; history.pushState(null, '', '#gestao/ciclo'); telaGestao(P); scrollTo(0, 0); }));
-  P.querySelectorAll('[data-g]').forEach(b => b.onclick = () => b.dataset.g === 'cartoesbase' ? ir('cartoesbase') : b.dataset.g === 'calccartoes' ? abrirCalc('avulsa') : b.dataset.g === 'funil' ? ir('gestao', () => { GE_FUNIL = true; if (RE_PARTE === 'cal') RE_PARTE = 'funil'; }) : b.dataset.g === 'calendario' ? ir('gestao', () => { GE_FUNIL = true; RE_PARTE = 'cal'; }) : b.dataset.g === 'implantacao' ? ir('clientes', () => { FILTRO = 'implantacao'; }) : ir('clientes'));
+  P.querySelectorAll('[data-g]').forEach(b => b.onclick = () => b.dataset.g === 'cartoesbase' ? ir('cartoesbase') : b.dataset.g === 'calccartoes' ? abrirCalc('avulsa') : b.dataset.g === 'funil' ? ir('gestao', () => { GE_FUNIL = true; if (RE_PARTE === 'cal') RE_PARTE = 'funil'; }) : b.dataset.g === 'calendario' ? ir('gestao', () => { GE_FUNIL = true; RE_PARTE = 'cal'; }) : b.dataset.g === 'implantacao' ? ir('clientes', () => { FILTRO = 'implantacao'; }) : b.dataset.g === 'ativos' ? ir('clientes', () => { FILTRO = 'ativos'; }) : ir('clientes'));
   P.querySelectorAll('[data-ficha]').forEach(b => b.onclick = () => abrirFicha(b.dataset.ficha, b.dataset.fa));
   P.querySelectorAll('[data-gt-ok]').forEach(b => b.onclick = async () => { if (await gtMarcar(b.dataset.gtOk, true)) { aviso('Tarefa feita.'); telaGestao(P); } });
   P.querySelectorAll('[data-conf]').forEach(b => b.onclick = () => {
@@ -7900,28 +7916,35 @@ async function telaGeFerr(P) {
     if (GE_FERR) telaGeFerr(P);
   };
 }
+let CI_FALTA = null; // número do Ciclo tocado: a lista mostra só quem falta naquela parte
+const CI_ROT = { saldos: 'sem base', reuniao: 'sem reunião', carta: 'sem carta' };
 function telaCiclo(P) {
   const k = mesKey(new Date());
   const L = D.clientes.map(c => ({ c, x: cicloCliente(c) })).sort((a, b) => a.x.feitos - b.x.feitos || String(a.c.nome_completo).localeCompare(String(b.c.nome_completo)));
   const falta = (t) => L.filter(y => !y.x[t]).length;
+  if (CI_FALTA && !falta(CI_FALTA)) CI_FALTA = null;
+  const LV = CI_FALTA ? L.filter(y => !y.x[CI_FALTA]) : L;
+  const nCi = (t, rot) => falta(t) ? `<button class="num alerta" type="button" data-cif="${t}"><div class="l">${rot}</div><div class="v">${falta(t)}</div><div class="d">${CI_FALTA === t ? 'filtrando a lista' : 'ver quem falta'}</div></button>` : `<div class="num"><div class="l">${rot}</div><div class="v">0</div><div class="d">tudo feito</div></div>`;
   P.innerHTML = `<button class="voltar" id="voltarCiclo">‹ Gestão</button>
     <h1 class="titulo" style="margin-top:6px">Ciclo de <em>${mesNomeCurto(k)}</em></h1>
     <div class="sub">Tudo aqui é marcado sozinho: salvar a Conferência do mês na carteira marca Base, registrar a reunião realizada marca Reunião e publicar a carta marca Carta.</div>
     <div class="numeros" style="margin-top:12px">
-      <div class="num ${falta('saldos') ? 'alerta' : ''}"><div class="l">Sem base de ${mesNomeCurto(mesAnterior())}</div><div class="v">${falta('saldos')}</div></div>
-      <div class="num ${falta('reuniao') ? 'alerta' : ''}"><div class="l">Sem reunião no mês</div><div class="v">${falta('reuniao')}</div></div>
-      <div class="num ${falta('carta') ? 'alerta' : ''}"><div class="l">Sem carta de ${mesNomeCurto(mesAnterior())}</div><div class="v">${falta('carta')}</div></div>
+      ${nCi('saldos', 'Sem base de ' + mesNomeCurto(mesAnterior()))}
+      ${nCi('reuniao', 'Sem reunião no mês')}
+      ${nCi('carta', 'Sem carta de ' + mesNomeCurto(mesAnterior()))}
     </div>
     <div class="secao">Ciclo em dia, mês a mês</div>
     <div class="khist">${historicoCiclo(6).map(h => `<div class="m"><span>${mesNomeCurto(h.k)}</span><div class="kb"><i style="width:${h.total ? h.emDia / h.total * 100 : 0}%"></i></div><b>${h.total ? pct(h.emDia / h.total * 100) : '-'}</b></div>`).join('')}</div>
     <div class="sub" style="margin-top:6px">Em dia = base do mês anterior alimentada (conferência do mês), reunião realizada e carta do mês anterior publicada, sobre os clientes ativos de cada mês. Antes de novembro de 2026 a conferência sem diferença de saldo não deixava registro: nesses meses, qualquer lançamento na carteira conta como base.</div>
-    <div class="secao">Cliente por cliente em ${mesNomeCurto(k)}</div>
-    <div class="lista">${L.length ? L.map(({ c, x }) => `<article class="card">
+    <div class="secao" id="ciLista">Cliente por cliente em ${mesNomeCurto(k)}${CI_FALTA ? ' · ' + CI_ROT[CI_FALTA] : ''}</div>
+    ${CI_FALTA ? `<div class="chips"><button type="button" data-cif="">Mostrar todos os ${L.length}</button><button type="button" class="on" aria-pressed="true">${LV.length} ${CI_ROT[CI_FALTA]}</button></div>` : ''}
+    <div class="lista">${LV.length ? LV.map(({ c, x }) => `<article class="card">
       <div class="cab"><div class="nome">${esc(c.nome_completo)}</div><span class="quando">${x.feitos} de 3${c.dia_saldos ? ' · saldos dia ' + c.dia_saldos : ''}</span></div>
       <div style="margin-top:6px">${htmlCiclo(c, x)}</div>
       ${x.feitos < 3 ? `<div class="acoes">${!x.saldos ? `<button class="sec" data-base="${c.id}">Alimentar a base</button>` : ''}${!x.reuniao ? `<button class="sec" data-ficha="${c.id}" data-fa="reunioes">Reunião</button>` : ''}${!x.carta ? `<button class="sec" data-ficha="${c.id}" data-fa="relatorio">Escrever carta</button>` : ''}</div>` : ''}
     </article>`).join('') : '<div class="vazio">Nenhum cliente na Gestão.</div>'}</div>`;
-  $('voltarCiclo').onclick = () => voltarSeguro('gestao');
+  $('voltarCiclo').onclick = () => { CI_FALTA = null; voltarSeguro('gestao'); };
+  P.querySelectorAll('[data-cif]').forEach(b => b.onclick = () => { const t = b.dataset.cif || null; CI_FALTA = CI_FALTA === t ? null : t; telaCiclo(P); if (CI_FALTA) rolarPara($('ciLista')); });
   P.querySelectorAll('[data-base]').forEach(b => b.onclick = () => alimentarBase(b.dataset.base));
   P.querySelectorAll('[data-ficha]').forEach(b => b.onclick = () => abrirFicha(b.dataset.ficha, b.dataset.fa));
 }
@@ -7934,7 +7957,7 @@ function abrirFicha(id, aba) {
 /* ---------- clientes ---------- */
 function telaClientes(P) {
   setTimeout(() => { if ($('voltarCli')) $('voltarCli').onclick = () => voltarA('gestao'); });
-  const ordem = FILTRO === 'implantacao' ? implantacoesAbertas().map(x => x.c) : FILTRO === 'atrasados' ? semAtualizacao() : FILTRO === 'renovar' ? renovacoes(90) : FILTRO === 'semcontrato' ? semContrato() : D.clientes;
+  const ordem = FILTRO === 'ativos' ? clientesAtivos() : FILTRO === 'implantacao' ? implantacoesAbertas().map(x => x.c) : FILTRO === 'atrasados' ? semAtualizacao() : FILTRO === 'renovar' ? renovacoes(90) : FILTRO === 'semcontrato' ? semContrato() : D.clientes;
   const lista = ordem.filter(c => !BUSCA || String(c.nome_completo || '').toLowerCase().includes(BUSCA.toLowerCase()))
     .map(c => ({ c, pat: patrimonio(c.id), mi: milhas(c.id), v: progsDe(c.id).filter(p => p.vencimento_data && Number(p.vencimento_quantidade) > 0).map(p => dia(p.vencimento_data)).filter(d => difDias(d) >= 0).sort((a, b) => a - b)[0] }))
     .sort((a, b) => FILTRO === 'renovar' ? String(a.c.gestao_vencimento).localeCompare(String(b.c.gestao_vencimento)) : b.pat - a.pat);
@@ -7944,7 +7967,7 @@ function telaClientes(P) {
     <h1 class="titulo" style="margin-top:6px">Carteira da <em>Gestão</em></h1>
     <div class="sub">${D.clientes.length} clientes · ${brlC(totPat)} sob gestão · ${brlC(economiaAno())} de economia em ${new Date().getFullYear()}</div>
     <input class="busca" id="busca" type="search" placeholder="Buscar cliente" value="${esc(BUSCA)}">
-    <div class="chips" style="margin-top:10px"><button data-f="todos" class="${!['atrasados', 'renovar', 'semcontrato', 'implantacao'].includes(FILTRO) ? 'on' : ''}">Todos</button><button data-f="implantacao" class="${FILTRO === 'implantacao' ? 'on' : ''}">Em onboarding (${implantacoesAbertas().length})</button><button data-f="atrasados" class="${FILTRO === 'atrasados' ? 'on' : ''}">Sem atualização há 30+ dias (${semAtualizacao().length})</button><button data-f="renovar" class="${FILTRO === 'renovar' ? 'on' : ''}">Renovação em 90 dias (${renovacoes(90).length})</button><button data-f="semcontrato" class="${FILTRO === 'semcontrato' ? 'on' : ''}">Sem data de entrada (${semContrato().length})</button></div>
+    <div class="chips" style="margin-top:10px"><button data-f="todos" class="${!['atrasados', 'renovar', 'semcontrato', 'implantacao', 'ativos'].includes(FILTRO) ? 'on' : ''}">Todos</button><button data-f="ativos" class="${FILTRO === 'ativos' ? 'on' : ''}">Ativos (${clientesAtivos().length})</button><button data-f="implantacao" class="${FILTRO === 'implantacao' ? 'on' : ''}">Em onboarding (${implantacoesAbertas().length})</button><button data-f="atrasados" class="${FILTRO === 'atrasados' ? 'on' : ''}">Sem atualização há 30+ dias (${semAtualizacao().length})</button><button data-f="renovar" class="${FILTRO === 'renovar' ? 'on' : ''}">Renovação em 90 dias (${renovacoes(90).length})</button><button data-f="semcontrato" class="${FILTRO === 'semcontrato' ? 'on' : ''}">Sem data de entrada (${semContrato().length})</button></div>
     <div class="lista">${lista.length ? lista.map(({ c, pat, mi, v }) => {
       const g = D.gestores.find(x => x.id === c.gestor_id);
       const dias = c.ultima_atualizacao ? Math.floor((Date.now() - new Date(c.ultima_atualizacao)) / 864e5) : null;
@@ -7992,8 +8015,8 @@ function fiResumo(el, c) {
   const eco = D.eco.filter(r => r.cliente_id === id).sort((a, b) => String(b.data).localeCompare(String(a.data)));
   el.innerHTML = `
     <div class="numeros" style="margin-top:12px">
-      <div class="num destaque"><div class="l">Carteira</div><div class="v">${brlC(patrimonio(id))}</div><div class="d">${milC(milhas(id))} milhas e pontos</div></div>
-      <div class="num"><div class="l">Economia no ano</div><div class="v">${brlC(economiaAno(id))}</div><div class="d">${eco.length} registro${eco.length === 1 ? '' : 's'}</div></div>
+      <button class="num destaque" type="button" data-fa="carteira"><div class="l">Carteira</div><div class="v">${brlC(patrimonio(id))}</div><div class="d">${milC(milhas(id))} milhas e pontos</div></button>
+      ${eco.length ? `<button class="num" type="button" data-rol="fiEco">` : '<div class="num">'}<div class="l">Economia no ano</div><div class="v">${brlC(economiaAno(id))}</div><div class="d">${eco.length} registro${eco.length === 1 ? '' : 's'}</div>${eco.length ? '</button>' : '</div>'}
     </div>
     <div class="secao">Contrato da Gestão</div>
     <section class="bloco" style="margin-top:0" id="blContrato">${htmlContrato(c)}</section>
@@ -8002,7 +8025,7 @@ function fiResumo(el, c) {
     <div class="bloco" style="margin-top:0">${progs.length ? progs.map(p => { const v = p.vencimento_data ? dia(p.vencimento_data) : null; return `<div class="prog"><div><div class="p">${esc(p.programa)}</div><div class="s">${num(p.saldo)} ${esc(p.unidade || 'milhas')}</div></div><div class="v">${p.patrimonio_brl ? brlC(p.patrimonio_brl) : ''}</div>${v && Number(p.vencimento_quantidade) > 0 && difDias(v) >= 0 ? `<div class="s" style="grid-column:1/-1;${difDias(v) <= 30 ? 'color:var(--alerta)' : ''}">${num(p.vencimento_quantidade)} vencem em ${dataBR(p.vencimento_data)}</div>` : ''}</div>`; }).join('') : '<div class="vazio">Nenhum saldo lançado ainda.</div>'}</div>
     <div class="secao">Próximos na agenda</div>
     ${ev.length ? agrupar(ev) : '<div class="vazio">Nada marcado.</div>'}
-    <div class="secao">Economias recentes</div>
+    <div class="secao" id="fiEco">Economias recentes</div>
     <div class="bloco" style="margin-top:0">${eco.length ? eco.slice(0, 5).map(r => `<div class="lin"><span>${esc(r.descricao || r.categoria || '')}</span><span>${brl(ecoValor(r))}</span></div>`).join('') : '<div class="vazio">Nenhuma economia lançada neste ano.</div>'}</div>
     <div class="acoes" style="display:flex;gap:8px;margin-top:14px">
       <a class="sec" style="flex:1" href="/painel/relatorio.html?cliente=${encodeURIComponent(id)}" target="_blank" rel="noopener">Ver relatório</a>
@@ -8013,6 +8036,7 @@ function fiResumo(el, c) {
   ligarContrato(c);
   if ($('blAssin')) CTR.bloco($('blAssin'), c, ctxCTR());
   el.querySelectorAll('[data-fa]').forEach(b => b.onclick = () => { FI_ABA = b.dataset.fa; telaFicha($('pagina'), c.id); });
+  el.querySelectorAll('[data-rol]').forEach(b => b.onclick = () => rolarPara($(b.dataset.rol)));
   el.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => abrirReuniao(b.dataset.ag));
 }
 
@@ -8144,8 +8168,8 @@ async function fiCarteira(el, c) {
   const patr = W.programas.reduce((t, p) => t + (refs[p.key] !== undefined ? p.saldo * refs[p.key] / 1000 : 0), 0);
   el.innerHTML = `
     <div class="numeros" style="margin-top:12px">
-      <div class="num destaque"><div class="l">Saldo total</div><div class="v">${milC(W.total)}</div><div class="d">${W.programas.filter(p => p.saldo).length} programas</div></div>
-      <div class="num"><div class="l">Carteira em R$</div><div class="v">${brlC(patr)}</div><div class="d">pelo valor do milheiro</div></div>
+      <button class="num destaque" type="button" data-rol="fiProg"><div class="l">Saldo total</div><div class="v">${milC(W.total)}</div><div class="d">${W.programas.filter(p => p.saldo).length} programas</div></button>
+      <button class="num" type="button" data-rol="fiProg"><div class="l">Carteira em R$</div><div class="v">${brlC(patr)}</div><div class="d">pelo valor do milheiro</div></button>
     </div>
     ${(() => { const k = mesKey(new Date()), ref = mesNomeCurto(mesAnterior()); if (!precisaBase(c, k)) return ''; const f = confDoMes(c, k);
       return `<div class="kbase ${f ? 'ok' : diaHoje() > PRAZO_BASE ? 'al' : ''}" style="margin-top:10px"><div class="kbt"><b>${f ? `Base de ${ref} alimentada` : `Base de ${ref} ainda não alimentada`}</b><span>${f ? `em ${dataCurta(new Date(f.feita_em))}${quemFez(f)}` : `${diaHoje() > PRAZO_BASE ? 'O prazo era' : 'Prazo:'} dia ${PRAZO_BASE}. Salve a Conferência do mês abaixo.`}</span></div></div>`; })()}
@@ -8158,12 +8182,13 @@ async function fiCarteira(el, c) {
       <button class="sec" data-form="economia" style="grid-column:1/-1">+ Cashback ou outro ganho</button>
     </div>
     <div id="ctForm"></div>
-    <div class="secao">Por programa</div>
+    <div class="secao" id="fiProg">Por programa</div>
     <div class="bloco" style="margin-top:0">${W.programas.filter(p => p.saldo).length ? W.programas.filter(p => p.saldo).map(p => `<div class="prog"><div><div class="p">${esc(p.programa)}</div><div class="s">${num(p.saldo)} · ${[p.herdado ? 'herdado ' + milC(p.herdado) : '', p.organico ? 'orgânico ' + milC(p.organico) : '', p.pago ? 'pago ' + milC(p.pago) : ''].filter(Boolean).join(' · ')}</div></div><div class="v">${p.custo_medio !== null ? brl2(p.custo_medio) + '<small style="display:block;font-size:11px;color:var(--tinta-3)">milheiro médio</small>' : ''}</div>${p.venc_data ? `<div class="s" style="grid-column:1/-1">${num(p.venc_qtd)} vencem em ${dataBR(p.venc_data)}</div>` : ''}</div>`).join('') : '<div class="vazio">Nenhum lançamento ainda. Comece pelo saldo herdado de cada programa.</div>'}</div>
     <div class="secao">Últimos lançamentos</div>
     <div class="bloco" style="margin-top:0">${L.length ? L.map(x => `<div class="lanc"><div><b>${esc(x.programa)}</b> · ${esc(x.tipo === 'emissao' && Number(x.quantidade) > 0 ? 'Estorno de resgate' : TIPO_CART[x.tipo] || x.tipo)}<small>${dataBR(x.data)}${x.descricao ? ' · ' + esc(x.descricao) : ''}${x.emissao_ref ? ` · <a href="#reunioes/${esc(x.atendimento_id || '')}">pelo card</a>` : ''}${x.cancelado_em ? ' · <span style="color:var(--alerta)">cancelada, não conta no saldo</span>' : ''}</small></div><div class="q ${Number(x.quantidade) < 0 ? 'neg' : ''}" style="${x.cancelado_em ? 'text-decoration:line-through;opacity:.6' : ''}">${Number(x.quantidade) > 0 ? '+' : ''}${num(x.quantidade)}${x.emissao_ref || !ADMIN || x.cancelado_em ? '' : `<button class="mini" data-edl="${x.id}">editar</button><button class="mini" data-del="${x.id}">arquivar</button>`}</div></div>`).join('') : '<div class="vazio">Sem lançamentos.</div>'}</div>
     ${ADMIN ? '<div id="blMov"></div><div id="blEco"></div><button type="button" class="ac-sec" id="recalcCli" style="margin-top:14px">Recalcular o painel do cliente</button>' : ''}`;
   if (ADMIN) { gxBloco($('blMov'), c, GX_MOV); gxBloco($('blEco'), c, GX_ECO); }
+  el.querySelectorAll('[data-rol]').forEach(b => b.onclick = () => rolarPara($(b.dataset.rol)));
   if ($('recalcCli')) $('recalcCli').onclick = async () => { const b = $('recalcCli'); b.disabled = true; b.textContent = 'Recalculando...'; await depoisDaCarteira(c, 'Painel do cliente recalculado.'); };
   // editar um lançamento antigo (veio do /admin/): só a administração, um lançamento por vez; transferência se arquiva e lança de novo
   el.querySelectorAll('[data-edl]').forEach(b => b.onclick = () => {
@@ -9520,6 +9545,8 @@ function ligarTickTick(P) {
   };
   if ($('ttOff')) $('ttOff').onclick = async () => { await sb.rpc('ticktick_desconectar'); const tt = await sb.rpc('ticktick_situacao'); D.tt = tt.data; aviso('TickTick desconectado.'); telaAgenda(P); };
 }
+let AG_FIL = null; // número tocado nas Reuniões do mês: 'feitas' ou 'canc'
+const AG_FILTROS = { feitas: (x) => x.status === 'Realizada', canc: (x) => x.status === 'Cancelada' || x.status === 'Não compareceu' };
 function telaReunioesAgenda(P) {
   if (D.agenda === null) { P.innerHTML = `<h1 class="titulo">Reuniões</h1><div class="config" style="margin-top:12px">A agenda de reuniões é ativada pelo 11-agenda-reunioes.sql.</div>`; return; }
   const doMesAg = (D.agenda || []).filter(x => mesLocal(x.data) === AG_MES);
@@ -9539,19 +9566,20 @@ function telaReunioesAgenda(P) {
     <div class="secao">Reuniões do mês</div>
     <div class="mesnav" id="agMes"><button data-n="-1">‹</button><span>${mesNome(AG_MES)}</span><button data-n="1">›</button></div>
     <div class="numeros" style="margin-top:10px">
-      <div class="num destaque"><div class="l">Realizadas</div><div class="v">${feitas.length}</div><div class="d">${feitas.filter(x => String(x.resumo || '').trim()).length} com resumo</div></div>
-      <div class="num"><div class="l">Canceladas ou faltas</div><div class="v">${doMesAg.filter(x => x.status === 'Cancelada' || x.status === 'Não compareceu').length}</div><div class="d">${doMesAg.filter(x => x.status === 'Agendada').length} ainda agendadas</div></div>
+      ${(t => `<${t} class="num destaque"${feitas.length ? ' type="button" data-agf="feitas"' : ''}><div class="l">Realizadas</div><div class="v">${feitas.length}</div><div class="d">${feitas.filter(x => String(x.resumo || '').trim()).length} com resumo</div></${t}>`)(feitas.length ? 'button' : 'div')}
+      ${(n => (t => `<${t} class="num"${n ? ' type="button" data-agf="canc"' : ''}><div class="l">Canceladas ou faltas</div><div class="v">${n}</div><div class="d">${doMesAg.filter(x => x.status === 'Agendada').length} ainda agendadas</div></${t}>`)(n ? 'button' : 'div'))(doMesAg.filter(AG_FILTROS.canc).length)}
     </div>
     ${Object.keys(porTipo).length ? `<section class="bloco"><h2>Realizadas por tipo</h2>${Object.entries(porTipo).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="lin"><span>${esc(k)}</span><span>${n}</span></div>`).join('')}</section>` : ''}
     ${ADMIN && Object.keys(porPessoa).length ? `<section class="bloco"><h2>Realizadas por pessoa</h2>${Object.entries(porPessoa).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="lin"><span>${esc(nomeTime(k) || 'Sem nome')}</span><span>${n}</span></div>`).join('')}</section>` : ''}
-    <div style="margin-top:8px">${doMesAg.filter(x => x.status !== 'Agendada').map(htmlReuniaoAgenda).join('') || '<div class="vazio">Nenhuma reunião registrada neste mês.</div>'}</div>
+    <div id="agLista" style="margin-top:8px">${AG_FIL ? `<div class="chips" style="margin-bottom:8px"><button type="button" data-agf="">Mostrar todas do mês</button><button type="button" class="on" aria-pressed="true">${AG_FIL === 'feitas' ? 'Só realizadas' : 'Só canceladas ou faltas'}</button></div>` : ''}${doMesAg.filter(x => x.status !== 'Agendada' && (!AG_FIL || AG_FILTROS[AG_FIL](x))).map(htmlReuniaoAgenda).join('') || '<div class="vazio">Nenhuma reunião registrada neste mês.</div>'}</div>
     ${blocoCal()}
     ${blocoTickTick()}`;
   if ($('calAg')) $('calAg').onclick = () => abrirCal({});
   ligarCal(P);
   $('agVista').onclick = (e) => { const b = e.target.closest('button'); if (b && b.dataset.v === 'tudo') { AG_VISTA = 'tudo'; telaAgenda(P); } };
   $('novaAg').onclick = () => abrirReuniao('nova');
-  $('agMes').onclick = (e) => { const b = e.target.closest('button'); if (b) { AG_MES = mesMais(AG_MES, +b.dataset.n); telaAgenda(P); } };
+  $('agMes').onclick = (e) => { const b = e.target.closest('button'); if (b) { AG_MES = mesMais(AG_MES, +b.dataset.n); AG_FIL = null; telaAgenda(P); } };
+  P.querySelectorAll('[data-agf]').forEach(b => b.onclick = () => { const f = b.dataset.agf || null; AG_FIL = AG_FIL === f ? null : f; telaAgenda(P); if (AG_FIL) rolarPara($('agLista')); });
   P.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => abrirReuniao(b.dataset.ag));
   P.querySelectorAll('[data-conf]').forEach(b => b.onclick = () => {
     const a = D.ags.find(x => String(x.id) === b.dataset.conf);

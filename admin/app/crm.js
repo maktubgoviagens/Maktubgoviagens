@@ -256,12 +256,12 @@ function telaFicha(P, X) {
     ${MSG ? `<div class="config" style="margin-top:10px">${MSG}</div>` : ''}
     ${faltam.length ? `<div class="sub" style="color:var(--alerta)">Falta ${faltam.join(' e ')} para emitir. Mande o link de cadastro para o cliente preencher.</div>` : ''}
     ${soNegocio ? '' : `<div class="numeros" style="margin-top:12px">
-      ${verValor(X) ? `<div class="num destaque"><div class="l">Investimento</div><div class="v">${brlC(r.total)}</div><div class="d">${r.n} ${r.n === 1 ? 'emissão' : 'emissões'}</div></div>` : `<div class="num destaque"><div class="l">Compras</div><div class="v">${r.n}</div><div class="d">${r.ultima ? 'última viagem ' + new Date(r.ultima + 'T12:00:00').toLocaleDateString('pt-BR') : 'nenhuma ainda'}</div></div>`}
-      ${verValor(X) ? `<div class="num"><div class="l">Ticket médio</div><div class="v">${r.n ? brlC(r.ticket) : '-'}</div><div class="d">por emissão</div></div>` : ''}
+      ${(t => `${verValor(X) ? `<${t} class="num destaque"${r.n ? ' type="button" data-comprou' : ''}><div class="l">Investimento</div><div class="v">${brlC(r.total)}</div><div class="d">${r.n} ${r.n === 1 ? 'emissão' : 'emissões'}</div></${t}>` : `<${t} class="num destaque"${r.n ? ' type="button" data-comprou' : ''}><div class="l">Compras</div><div class="v">${r.n}</div><div class="d">${r.ultima ? 'última viagem ' + new Date(r.ultima + 'T12:00:00').toLocaleDateString('pt-BR') : 'nenhuma ainda'}</div></${t}>`}
+      ${verValor(X) ? `<${t} class="num"${r.n ? ' type="button" data-comprou' : ''}><div class="l">Ticket médio</div><div class="v">${r.n ? brlC(r.ticket) : '-'}</div><div class="d">por emissão</div></${t}>` : ''}`)(r.n ? 'button' : 'div')}
     </div>`}
     ${(p.papeis || []).includes('fornecedor') && verValor(X) ? (() => { const k = norm(p.nome), em = (D.emissoes || []).filter(e => norm(e.fornecedor) === k && (+e.custo || 0) > 0), ap = em.filter(e => !e.pago_fornecedor), sm = (L) => L.reduce((t, e) => t + (+e.custo || 0), 0);
       return `<section class="bloco"><h2>Como fornecedor</h2><div class="lin"><span>Compras da Maktub</span><span>${em.length} · ${brlC(sm(em))}</span></div><div class="lin"><span>A pagar</span><span style="color:${ap.length ? 'var(--alerta)' : 'inherit'}">${ap.length ? ap.length + ' · ' + brlC(sm(ap)) : 'nada'}</span></div>${ap.length && X.irPagar ? '<button class="sec" type="button" id="irPagarF" style="width:100%;margin-top:8px">Ver e pagar ›</button>' : ''}</section>`; })() : ''}
-    ${(() => { const em = (D.emissoes || []).filter(e => e.pessoa_id === p.id); const g = {}; em.forEach(e => { const k = serv(e); g[k] = g[k] || { n: 0, v: 0 }; g[k].n++; g[k].v += Number(e.valor_receber) || 0; }); const L = Object.entries(g).sort((a, b) => b[1].v - a[1].v); return L.length ? `<section class="bloco"><h2>O que já comprou</h2>${L.map(([k, x]) => `<div class="lin"><span>${esc(k)}</span><span>${verValor(X) ? brlC(x.v) + ' · ' : ''}${x.n}</span></div>`).join('')}</section>` : ''; })()}
+    ${(() => { const em = (D.emissoes || []).filter(e => e.pessoa_id === p.id); const g = {}; em.forEach(e => { const k = serv(e); g[k] = g[k] || { n: 0, v: 0 }; g[k].n++; g[k].v += Number(e.valor_receber) || 0; }); const L = Object.entries(g).sort((a, b) => b[1].v - a[1].v); return L.length ? `<section class="bloco" id="fiComprou"><h2>O que já comprou</h2>${L.map(([k, x]) => `<div class="lin"><span>${esc(k)}</span><span>${verValor(X) ? brlC(x.v) + ' · ' : ''}${x.n}</span></div>`).join('')}</section>` : ''; })()}
 
     <section class="bloco"><h2>Contato</h2>
       ${lin('Apelido', esc(p.apelido))}${lin('Celular', esc(p.celular))}${lin('E-mail', esc(p.email))}${lin('Instagram', esc(p.instagram))}
@@ -313,6 +313,8 @@ function telaFicha(P, X) {
     ${p.observacoes ? `<section class="bloco"><h2>Anotações</h2><div style="white-space:pre-wrap;color:var(--tinta-2)">${esc(p.observacoes)}</div></section>` : ''}
     ${ADMIN ? '<button class="sec grande" id="arquivarP" style="margin-top:14px;width:100%">Arquivar ficha</button>' : ''}`;
   organizarFicha(P);
+  // os números de compras abrem o "O que já comprou", que fica recolhido no celular
+  P.querySelectorAll('[data-comprou]').forEach(b => b.onclick = () => { const d = $('fiComprou'); if (!d) return; d.open = true; d.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
   if ($('irPagarF')) $('irPagarF').onclick = () => X.irPagar();
   $('voltar').onclick = () => ir(X, 'lista');
   $('editarP').onclick = () => ir(X, 'editar', p.id);
