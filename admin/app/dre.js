@@ -4,10 +4,13 @@ const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${Strin
 // Regime de competência: venda, custo, imposto e comissão contam no mês da venda.
 // Quando cada valor sai do caixa fica em Compromissos a pagar.
 
-import * as CX from './caixa.js?v=1';
+import * as CX from './caixa.js?v=8';
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
 
-let MODO = 'mes', CONF = null, ABERTOS = new Set();
+let MODO = 'mes', CONF = null, ABERTOS = new Set(), ROLAR = null;
+// aberto por um número de outra tela (Financeiro das vendas): já no modo certo, com a linha aberta
+export function abrir(modo, linha) { MODO = modo === 'ano' ? 'ano' : 'mes'; if (linha) { ABERTOS.add(linha); ROLAR = linha; } }
+const rolarAte = (el) => { if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
 
 const brlS = (brl2, v) => v < 0 ? '− ' + brl2(-v) : brl2(v);
 const nomeEm = (e) => [e.comprador, e.sobrenome].filter(Boolean).join(' ') || e.produto || e.servico || 'Venda';
@@ -121,10 +124,10 @@ export async function tela(P, ctx) {
 
   P.innerHTML = cab + `
     <div class="numeros" style="margin-top:10px">
-      <div class="num destaque"><div class="l">Resultado da empresa</div><div class="v" style="color:${res < 0 ? 'var(--alerta)' : 'inherit'}">${brlS(brl2, res)}</div><div class="d">${rec ? 'margem final de ' + pct(res / rec * 100) : 'sem vendas no período'}</div></div>
-      <div class="num"><div class="l">Vendas</div><div class="v">${brl2(rec)}</div><div class="d">${E.length} ${E.length === 1 ? 'emissão' : 'emissões'}</div></div>
+      <button class="num destaque" id="dreRes" aria-label="Ver o DRE linha a linha"><div class="l">Resultado da empresa</div><div class="v" style="color:${res < 0 ? 'var(--alerta)' : 'inherit'}">${brlS(brl2, res)}</div><div class="d">${rec ? 'margem final de ' + pct(res / rec * 100) : 'sem vendas no período'}</div></button>
+      <button class="num" id="dreVendas"><div class="l">Vendas</div><div class="v">${brl2(rec)}</div><div class="d">${E.length} ${E.length === 1 ? 'emissão' : 'emissões'}${mesModo ? ', ver a lista' : ', ver por mês'}</div></button>
     </div>
-    <section class="bloco dre"><h2>DRE ${mesModo ? 'de ' + mesNome(mes).toLowerCase() : 'de ' + ano}</h2>
+    <section class="bloco dre" id="dreTab"><h2>DRE ${mesModo ? 'de ' + mesNome(mes).toLowerCase() : 'de ' + ano}</h2>
       <div class="sub" style="margin:-4px 0 6px">Toque em cada linha para ver o detalhe.</div>
       ${linha('rec', 'Receita das vendas', rec)}${linha('cus', '(−) Custo das emissões', -cus)}${tot('= Lucro bruto', lb)}
       ${linha('imp', '(−) Imposto', -imp)}${linha('rep', '(−) Parceiros', -rep)}${tot('= Margem de contribuição', margem)}
@@ -134,6 +137,10 @@ export async function tela(P, ctx) {
     </section>
     ${porMes}${avulsas}`;
   ligarTopo();
+  $('dreRes').onclick = () => rolarAte($('dreTab'));
+  // vendas do mês: a lista de emissões; no ano, a receita aberta mês a mês
+  $('dreVendas').onclick = () => { if (mesModo && ctx.irVendas) { ctx.irVendas(); return; } const d = P.querySelector('details.dreDet[data-k="rec"]'); if (d) { d.open = true; ABERTOS.add('rec'); rolarAte(d); } };
+  if (ROLAR) { const d = P.querySelector(`details.dreDet[data-k="${ROLAR}"]`); ROLAR = null; if (d) setTimeout(() => rolarAte(d), 60); }
   P.querySelectorAll('details.dreDet').forEach(d => d.ontoggle = () => { if (d.open) ABERTOS.add(d.dataset.k); else ABERTOS.delete(d.dataset.k); });
   P.querySelectorAll('[data-mesdre]').forEach(b => b.onclick = () => { MODO = 'mes'; ctx.setMes(b.dataset.mesdre); tela(P, ctx); scrollTo(0, 0); });
   if ($('irCustos')) $('irCustos').onclick = (e) => { e.preventDefault(); ir('custos'); };
