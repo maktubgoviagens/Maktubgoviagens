@@ -347,7 +347,7 @@ export function periodoMeta(per, ref = new Date()) {
   const nome = per === 'ano' ? String(y) : per === 'trimestre' ? `${Math.floor(m / 3) + 1}º trimestre de ${y}` : ini.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
   return { ini: iso(ini), fim: iso(fim), nome };
 }
-// progresso: indicações marcadas no período e contratos de Gestão assinados no período por quem ele indicou
+// progresso: indicações marcadas no período e contratos de Gestão assinados no período por quem essa pessoa indicou
 export function progressoMeta(A, R, id, meta) {
   const per = periodoMeta(meta.periodo, new Date(meta.inicio + 'T12:00:00'));
   const noPer = (d) => { const s = String(d || '').slice(0, 10); return s >= per.ini && s <= per.fim; };
@@ -400,7 +400,7 @@ async function telaFicha(P, X, A, R, id) {
     </section>
     <section class="bloco afi-bl"><h2>Quem indicou · ${x.dir.length}</h2>
       ${x.dir.length ? x.dir.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(q => `<button class="lin" type="button" data-p="${esc(q.id)}"><span>${esc(q.nome)}</span><span>${etapaTag(q)}<b class="seta">›</b></span></button>`).join('') : '<div class="vazio">Ainda não indicou ninguém.</div>'}
-      ${x.redeL.length ? `<details class="afi-acao"><summary>Rede · ${x.redeL.length} ${x.redeL.length === 1 ? 'pessoa' : 'pessoas'} indicadas por quem ele indicou</summary>${x.redeL.map(q => `<button class="lin" type="button" data-p="${esc(q.id)}"><span>${esc(q.nome)}<small>via ${esc(via(q))}</small></span><span>${etapaTag(q)}<b class="seta">›</b></span></button>`).join('')}</details>` : ''}
+      ${x.redeL.length ? `<details class="afi-acao"><summary>Rede · ${x.redeL.length} ${x.redeL.length === 1 ? 'pessoa indicada' : 'pessoas indicadas'} por quem esta pessoa indicou</summary>${x.redeL.map(q => `<button class="lin" type="button" data-p="${esc(q.id)}"><span>${esc(q.nome)}<small>via ${esc(via(q))}</small></span><span>${etapaTag(q)}<b class="seta">›</b></span></button>`).join('')}</details>` : ''}
     </section>
     <section class="bloco afi-bl"><h2>Extrato</h2>
       ${CO.length ? `<div class="afi-colista">${CO.map(c => htmlComissao(X, A, c, { semAfiliado: true })).join('')}</div>` : '<div class="vazio">Nenhuma comissão ainda.</div>'}
