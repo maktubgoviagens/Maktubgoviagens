@@ -1350,7 +1350,7 @@ import * as CART from '/admin/app/carteira.js?v=4';
 import * as CARTOES from '/admin/app/cartoes.js?v=32';
 import * as CALC from '/admin/app/cartoes-calculadora.js?v=5';
 import * as ACV from '/admin/app/acervo.js?v=9';
-import * as CRM from '/admin/app/crm.js?v=30';
+import * as CRM from '/admin/app/crm.js?v=31';
 import * as CAL from '/admin/app/calendario.js?v=2';
 import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
@@ -1364,7 +1364,8 @@ import * as CMP from '/admin/app/compromissos.js?v=23';
 import * as CX from '/admin/app/caixa.js?v=8';
 import * as DRE from '/admin/app/dre.js?v=10';
 import * as B2B from '/admin/app/b2b.js?v=11';
-import * as IND from '/admin/app/indicacoes.js?v=10';
+import * as IND from '/admin/app/indicacoes.js?v=11';
+import * as AFI from '/admin/app/afiliados.js?v=1';
 import * as DG from '/admin/app/diagnostico.js?v=2';
 import * as VG from '/admin/app/viagem.js?v=1';
 import * as PER from '/admin/app/periodo.js?v=1';
@@ -1818,7 +1819,7 @@ function perguntarBilhete(tr, ref, voo) {
     document.body.appendChild(el);
   });
 }
-const ABAS_ADMIN = ['comissoes', 'marketing', 'empresa', 'cartoesbase', 'calccartoes', 'dre', 'compromissos', 'caixa', 'receber', 'pagar', 'conferir', 'opmilhas', 'inicio', 'emissoes', 'reunioes', 'gestao', 'agenda', 'financeiro', 'mais', 'leads', 'clientes', 'site', 'equipe', 'avisos', 'metas', 'custos', 'acervo', 'acessos', 'crm', 'fornecedores', 'cotador', 'atividades', 'indicacoes', 'origens', 'arquivados'];
+const ABAS_ADMIN = ['comissoes', 'afiliados', 'marketing', 'empresa', 'cartoesbase', 'calccartoes', 'dre', 'compromissos', 'caixa', 'receber', 'pagar', 'conferir', 'opmilhas', 'inicio', 'emissoes', 'reunioes', 'gestao', 'agenda', 'financeiro', 'mais', 'leads', 'clientes', 'site', 'equipe', 'avisos', 'metas', 'custos', 'acervo', 'acessos', 'crm', 'fornecedores', 'cotador', 'atividades', 'indicacoes', 'origens', 'arquivados'];
 /* O que cada colaborador pode ver e fazer. O último número é o padrão para quem ainda não teve a caixa marcada (1 = liberado). */
 const PERMS = [
   ['Operação', [['emissoes', 'Voos e emissões', 'Vê os voos de toda a Maktub e as próprias vendas', 1], ['vendas_todas', 'Ver todas as vendas', 'Vê as vendas de toda a Maktub (cliente, rota, datas, vendedor), sem valores, lucro ou comissão dos outros', 0], ['checkin', 'Marcar check-in', 'Pode marcar check-in feito', 1], ['agenda', 'Agenda e reuniões internas', 'Vê e edita a agenda da equipe', 1]]],
@@ -1857,6 +1858,7 @@ function lerHash() {
   if (ABA === 'fornecedores') FORN.rota(h);
   if (ABA === 'cotador') COT.rota(h);
   if (ABA === 'calccartoes') CALC.rota(h);
+  if (ABA === 'afiliados') AFI.rota(h);
   EM_ED = ABA === 'emissoes' && h[1] ? h[1] : null;
   CO_VER = ABA === 'comissoes' && h[1] ? h[1] : null;
   GE_FUNIL = ABA === 'gestao' && h[1] === 'funil';
@@ -1892,7 +1894,7 @@ function navItens() {
 }
 let OP_ULT = 'emissoes';
 const OP_ABAS = ['emissoes', 'agenda'];
-const EMP_ABAS = ['comissoes', 'marketing', 'empresa', 'financeiro', 'dre', 'compromissos', 'caixa', 'receber', 'pagar', 'conferir', 'metas', 'custos', 'equipe', 'acessos', 'avisos', 'site', 'opmilhas', 'mais', 'comissao', 'atividades', 'indicacoes'];
+const EMP_ABAS = ['comissoes', 'afiliados', 'marketing', 'empresa', 'financeiro', 'dre', 'compromissos', 'caixa', 'receber', 'pagar', 'conferir', 'metas', 'custos', 'equipe', 'acessos', 'avisos', 'site', 'opmilhas', 'mais', 'comissao', 'atividades', 'indicacoes'];
 const COM_ABAS = ['cotador', 'fornecedores', 'leads', 'acervo'];
 // Operação: Emissões | Agenda | Check-ins (os check-ins são uma vista da Agenda; antes só abriam pelo Início)
 function segOp(atual) {
@@ -1942,7 +1944,7 @@ function ir(aba, extra) {
   ABA = aba; CLI = null; EM_ED = null; CO_VER = null; RE_ED = null; AG_ED = null; PEND_VER = null; AG_VISTA = 'tudo'; FILTRO = 'todos'; GE_FUNIL = false; GE_CICLO = false; GE_FERR = null; FI_ABA = 'resumo'; FI_FORM = null; FI_PRE = null; FI_MES = null;
   if (extra) extra();
   // endereço completo da tela (ficha, venda, card): o voltar do celular volta exatamente para ela
-  const sub = aba === 'gestao' && GE_FUNIL ? '/funil' + (RE_ED ? '/' + RE_ED : '') : aba === 'crm' ? CRM.hash() : aba === 'emissoes' && EM_ED ? '/' + EM_ED : aba === 'comissoes' && CO_VER ? '/' + CO_VER : aba === 'reunioes' && RE_ED ? '/' + RE_ED : aba === 'agenda' && AG_ED ? '/' + AG_ED : aba === 'clientes' && CLI ? '/' + CLI : aba === 'calccartoes' ? CALC.hash() : '';
+  const sub = aba === 'gestao' && GE_FUNIL ? '/funil' + (RE_ED ? '/' + RE_ED : '') : aba === 'crm' ? CRM.hash() : aba === 'emissoes' && EM_ED ? '/' + EM_ED : aba === 'comissoes' && CO_VER ? '/' + CO_VER : aba === 'reunioes' && RE_ED ? '/' + RE_ED : aba === 'agenda' && AG_ED ? '/' + AG_ED : aba === 'clientes' && CLI ? '/' + CLI : aba === 'calccartoes' ? CALC.hash() : aba === 'afiliados' ? AFI.hash() : '';
   ANTERIOR = antes; history.pushState(null, '', '#' + aba + sub);
   marcarNav(); tela(); scrollTo(0, 0);
 }
@@ -2048,7 +2050,7 @@ function marcarNav() {
   document.body.classList.toggle('nav-exato', exato);
   $('maisTopo').classList.toggle('on', alvo === 'mais');
   $('clientesTopo').classList.toggle('on', alvo === 'crm');
-  $('topoS').textContent = { marketing: 'Marketing', dre: 'DRE', compromissos: 'Contas', caixa: 'Investimentos e caixa', pagar: 'Contas', cotador: 'Cotações', fornecedores: 'Hotéis e serviços', empresa: 'Empresa', crm: 'Clientes', origens: 'Clientes', indicacoes: 'Indicações', opmilhas: 'Operação de milhas', receber: 'Contas', conferir: 'Contas', clientes: 'Carteira da Gestão', cartoesbase: 'Gestão de Milhas', calccartoes: 'Gestão de Milhas', inicio: ADMIN ? 'Início' : 'Meu dia', emissoes: 'Emissões', agenda: 'Agenda', financeiro: 'Financeiro das vendas', comissao: 'Comissão', comissoes: 'Comissões', reunioes: 'Comercial', gestao: 'Gestão de Milhas', acessos: 'Equipe e acessos', custos: 'Salários e despesas', acervo: 'Acervo de viagens', avisos: 'Avisos', metas: 'Metas', mais: 'Mais', leads: 'Leads do site', site: 'Números do site', equipe: 'Comissões e regras', atividades: 'Atividades', arquivados: 'Arquivados' }[ABA] || 'Operação';
+  $('topoS').textContent = { marketing: 'Marketing', dre: 'DRE', compromissos: 'Contas', caixa: 'Investimentos e caixa', pagar: 'Contas', cotador: 'Cotações', fornecedores: 'Hotéis e serviços', empresa: 'Empresa', crm: 'Clientes', origens: 'Clientes', indicacoes: 'Indicações', opmilhas: 'Operação de milhas', receber: 'Contas', conferir: 'Contas', clientes: 'Carteira da Gestão', cartoesbase: 'Gestão de Milhas', calccartoes: 'Gestão de Milhas', inicio: ADMIN ? 'Início' : 'Meu dia', emissoes: 'Emissões', agenda: 'Agenda', financeiro: 'Financeiro das vendas', comissao: 'Comissão', comissoes: 'Comissões', afiliados: 'Afiliados', reunioes: 'Comercial', gestao: 'Gestão de Milhas', acessos: 'Equipe e acessos', custos: 'Salários e despesas', acervo: 'Acervo de viagens', avisos: 'Avisos', metas: 'Metas', mais: 'Mais', leads: 'Leads do site', site: 'Números do site', equipe: 'Comissões e regras', atividades: 'Atividades', arquivados: 'Arquivados' }[ABA] || 'Operação';
 }
 
 /* ================= dados ================= */
@@ -2211,6 +2213,9 @@ const temOrigemCol = () => (D.pessoas || []).length > 0 && 'origem_canal' in D.p
 function ctxIND() {
   return { D, $, esc, sb, aviso, ir, pode, ADMIN, brlC, brl2, limparTec, nomeTime, aba: () => ABA, podeOrigens: podeAba('origens') };
 }
+function ctxAFI() {
+  return { ...ctxIND(), IND, ehCliente: CRM.ehCliente, voltarA, abrirAfiliado: (id) => ir('crm', () => CRM.abrir(id)) };
+}
 function ctxCRM() {
   return { D, $, esc, sb, aviso, sairOk, limparTec, brlC, brl2, campo, zapLink, ZAP, pode, nomeTime, ADMIN, confirmarFolha,
     diagLinha: (r) => { const dx = diagDe(r); if (!dx) return ''; const L = DG.campos(tipoDiag(r), D.cfg), pg = DG.progresso(L, dx.respostas); return pg.n ? { txt: `Diagnóstico ${pg.n}/${pg.total}`, resumo: DG.textoCopiar(tipoDiag(r), L, dx.respostas, '').replace(/\*/g, '').split('\n').filter(Boolean).slice(1).join('\n') } : ''; },
@@ -2333,6 +2338,7 @@ function tela() {
   if (ABA === 'emissoes') return telaEmissoes(P);
   if (ABA === 'comissao') return telaComissao(P);
   if (ABA === 'comissoes') return telaComissoes(P);
+  if (ABA === 'afiliados') return AFI.tela(P, ctxAFI());
   if (ABA === 'financeiro') return telaFinanceiro(P);
   if (ABA === 'mais') return telaMais(P);
   if (ABA === 'empresa') return telaEmpresa(P);
@@ -6617,7 +6623,7 @@ const MAIS_GRUPOS = () => [
   ['Números', [['empresa', 'Painel da empresa: números, metas e atalhos'], ['indicacoes', 'Indicações e origem dos clientes'], ['metas', 'Metas do mês'], ['site', 'Números do site'], ['atividades', ADMIN || GER() ? 'Atividades da equipe e tempo por etapa' : 'Minhas atividades e tempos']]],
   ['Clientes', [['crm', 'Clientes: fichas, família e cadastro', ADMIN ? (D.dups || []).length : 0], ['origens', 'Origens para marcar', IND.pendentes(ctxIND())], ['clientes', 'Carteira da Gestão'], ['cartoesbase', 'Base de cartões']]],
   ['Vendas', [['reunioes', 'Comercial: funil e atendimentos'], ['cotador', 'Cotações'], ['leads', 'Leads do site', LE_NOVOS()], ['fornecedores', 'Hotéis e serviços'], ['acervo', 'Acervo de viagens: destinos e roteiros'], ['emissoes', 'Emissões'], ['agenda', 'Agenda da operação']]],
-  ['Dinheiro', [['financeiro', 'Financeiro das vendas'], ['pagar', 'Contas: o que entra e o que sai'], ['conferir', 'Comprovantes para conferir'], ['compromissos', 'Contas a pagar: salários e contas'], ['caixa', 'Investimentos e caixa'], ['dre', 'DRE da empresa: geral e detalhado'], ['custos', 'Salários e despesas fixas'], ['comissoes', 'Comissões'], ['comissao', 'Minha comissão']]],
+  ['Dinheiro', [['financeiro', 'Financeiro das vendas'], ['pagar', 'Contas: o que entra e o que sai'], ['conferir', 'Comprovantes para conferir'], ['compromissos', 'Contas a pagar: salários e contas'], ['caixa', 'Investimentos e caixa'], ['dre', 'DRE da empresa: geral e detalhado'], ['custos', 'Salários e despesas fixas'], ['comissoes', 'Comissões'], ['afiliados', 'Afiliados: indicações, comissões e pagamentos'], ['comissao', 'Minha comissão']]],
   ['Equipe', [['acessos', 'Equipe e acessos'], ['avisos', 'Avisos no celular, Telegram e WhatsApp', ADMIN ? avisosNovos().length : 0]]],
   ['Marketing', [['marketing', 'Marketing: posts, aprovação e estratégia']]]
 ];
@@ -6628,7 +6634,7 @@ const LE_NOVOS = () => pode('leads') ? leadsSemResposta().length : 0;
 /* Mais: busca, o que pede atenção e as áreas fechadas. Cada área abre a própria lista. */
 const MAIS_CURTO = { empresa: 'empresa', indicacoes: 'indicações', metas: 'metas', site: 'site', atividades: 'atividades', crm: 'fichas', origens: 'origens', clientes: 'carteira da Gestão', cartoesbase: 'base de cartões',
   reunioes: 'comercial', cotador: 'cotações', leads: 'leads', fornecedores: 'hotéis', acervo: 'acervo', emissoes: 'emissões', agenda: 'agenda', financeiro: 'financeiro', receber: 'receber', pagar: 'contas',
-  conferir: 'comprovantes', compromissos: 'contas a pagar', caixa: 'caixa', dre: 'DRE', custos: 'salários', comissoes: 'comissões', equipe: 'percentual e regras', comissao: 'minha comissão', acessos: 'acessos', avisos: 'avisos', marketing: 'posts, aprovação e estratégia' };
+  conferir: 'comprovantes', compromissos: 'contas a pagar', caixa: 'caixa', dre: 'DRE', custos: 'salários', comissoes: 'comissões', afiliados: 'afiliados', equipe: 'percentual e regras', comissao: 'minha comissão', acessos: 'acessos', avisos: 'avisos', marketing: 'posts, aprovação e estratégia' };
 // nomes curtos no menu lateral do computador
 const NAV_CURTO = { avisos: 'Avisos', atividades: 'Atividades', indicacoes: 'Indicações', crm: 'Fichas de clientes', acessos: 'Equipe e acessos', marketing: 'Marketing' };
 const maisJuntar = (L) => { const j = L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' e ' + L[L.length - 1]; return j ? j[0].toUpperCase() + j.slice(1) : ''; };
@@ -6773,11 +6779,11 @@ function telaMais(P) {
 // O painel só lê: vendas (emissoes), metas (metas_progresso), atendimentos, contratos e origens. Nenhuma conta muda aqui.
 // Um período para a tela inteira: semana (quarta a terça, sem atravessar o mês), mês, ano e desde o início.
 let EMP_TOP = 'fat', PNL_PER = 'mes', PNL_REF = null, PNL_ABA = 'vendas', PNL_COM = 'viagens';
-const EMP_GRUPOS = [['Dinheiro', ['dre', 'compromissos', 'caixa', 'financeiro', 'receber', 'pagar', 'conferir', 'metas', 'custos', 'comissoes', 'comissao']], ['Comercial', ['indicacoes', 'leads', 'cotador', 'fornecedores', 'acervo']], ['Equipe', ['atividades', 'acessos', 'avisos']], ['Marketing', ['marketing']], ['Site', ['site']], ['Sócios', ['opmilhas']]];
+const EMP_GRUPOS = [['Dinheiro', ['dre', 'compromissos', 'caixa', 'financeiro', 'receber', 'pagar', 'conferir', 'metas', 'custos', 'comissoes', 'afiliados', 'comissao']], ['Comercial', ['indicacoes', 'leads', 'cotador', 'fornecedores', 'acervo']], ['Equipe', ['atividades', 'acessos', 'avisos']], ['Marketing', ['marketing']], ['Site', ['site']], ['Sócios', ['opmilhas']]];
 function itensEmpresa() {
   return [
     ['fornecedores', 'Hotéis e serviços'], ['dre', 'DRE da empresa: geral e detalhado'], ['compromissos', 'Contas a pagar: salários e contas'], ['caixa', 'Investimentos e caixa'], ['financeiro', 'Financeiro das vendas'], ['pagar', 'Contas: o que entra e o que sai'], ['conferir', 'Comprovantes para conferir'], ['metas', 'Metas do mês'], ['custos', 'Salários e despesas fixas'],
-    ['comissoes', 'Comissões'], ['acessos', 'Equipe e acessos'], ['leads', 'Leads do site'], ['site', 'Números do site'],
+    ['comissoes', 'Comissões'], ['afiliados', 'Afiliados: indicações, comissões e pagamentos'], ['acessos', 'Equipe e acessos'], ['leads', 'Leads do site'], ['site', 'Números do site'],
     ['marketing', 'Marketing: posts, aprovação e estratégia'], ['acervo', 'Acervo de viagens: destinos e roteiros'], ['cotador', 'Cotações'], ['opmilhas', 'Operação de milhas dos sócios'], ['avisos', 'Avisos no celular, Telegram e WhatsApp'], ['comissao', 'Minha comissão'], ['indicacoes', 'Indicações e origem dos clientes'], ['atividades', ADMIN || GER() ? 'Atividades da equipe e tempo por etapa' : 'Minhas atividades e tempos']
   ].filter(([k]) => podeAba(k) && !(k === 'compromissos' && podeAba('pagar')) && !(k === 'conferir' && podeAba('pagar')) && !(ADMIN && k === 'comissao') && !(!ADMIN && k === 'marketing'));
 }

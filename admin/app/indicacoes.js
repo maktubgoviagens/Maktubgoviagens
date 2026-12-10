@@ -7,7 +7,7 @@
 
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
 export const ROTULO = {
-  internet: 'Internet', indicacao_cliente: 'Indicação de cliente', indicacao_parceiro: 'Indicação de parceiro',
+  internet: 'Internet', indicacao_cliente: 'Indicação de cliente', indicacao_parceiro: 'Indicação de afiliado',
   rede_socios: 'Rede dos sócios', prospeccao_ativa: 'Prospecção ativa', outros: 'Outros', registro_teste: 'Registro de teste'
 };
 const DETALHES = {
