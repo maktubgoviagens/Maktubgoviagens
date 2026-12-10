@@ -2214,7 +2214,7 @@ function ctxIND() {
   return { D, $, esc, sb, aviso, ir, pode, ADMIN, brlC, brl2, limparTec, nomeTime, aba: () => ABA, podeOrigens: podeAba('origens') };
 }
 function ctxAFI() {
-  return { ...ctxIND(), IND, ehCliente: CRM.ehCliente, voltarA, abrirAfiliado: (id) => ir('crm', () => CRM.abrir(id)) };
+  return { ...ctxIND(), IND, ehCliente: CRM.ehCliente, voltarA, irAfiliados: (extra) => ir('afiliados', extra), abrirAfiliado: (id) => ir('crm', () => CRM.abrir(id)) };
 }
 function ctxCRM() {
   return { D, $, esc, sb, aviso, sairOk, limparTec, brlC, brl2, campo, zapLink, ZAP, pode, nomeTime, ADMIN, confirmarFolha,
@@ -5897,6 +5897,7 @@ function telaFinanceiro(P) {
     <section class="bloco"><h2>Pendências financeiras</h2>
       <button class="lin" data-receber><span>Pagamentos a receber (${aReceber.length})</span><span>${brl2(soma(aReceber, 'valor_receber'))}<b class="seta">›</b></span></button>
       <div class="lin"><span>Notas fiscais a emitir no ano</span><span>${semNota.length}</span></div>
+      ${ADMIN ? '<button class="lin" data-afipagar hidden><span>Comissões de afiliados a pagar (Gestão)</span><span><b class="seta">›</b></span></button>' : ''}
     </section>
     ${FIN_MODO === 'mes' && ADMIN ? `<button class="${fech ? 'sec' : 'zap'} grande" id="fechar" style="margin-top:14px;width:100%">${fech ? 'Reabrir o mês' : 'Fechar o mês e travar os valores'}</button>
     <div class="sub">Fechar o mês trava valores, vendedores e comissões de ${mesNome(EM_MES)}. Check-in, nota e pagamento continuam editáveis.</div>` : ''}`;
@@ -5904,6 +5905,9 @@ function telaFinanceiro(P) {
   P.querySelectorAll('[data-serv]').forEach(b => b.onclick = () => { EM_SERV = b.dataset.serv; EM_VEND = 'todos'; ir('emissoes'); });
   P.querySelectorAll('[data-receber]').forEach(b => b.onclick = () => ir('receber'));
   P.querySelectorAll('[data-irdre]').forEach(b => b.onclick = () => ir('dre'));
+  // comissões de afiliados da Gestão: item à parte, fora do lucro, do DRE e das comissões da equipe
+  const afiB = P.querySelector('[data-afipagar]');
+  if (afiB) { afiB.onclick = () => ir('afiliados', () => AFI.verComissoes()); AFI.aPagar(sb).then(r => { if (!r || !afiB.isConnected) return; afiB.firstElementChild.textContent = `Comissões de afiliados a pagar (Gestão) · ${r.n}`; afiB.lastElementChild.innerHTML = brl2(r.total) + '<b class="seta">›</b>'; afiB.hidden = false; }); }
   // cada número abre o que o compõe: no mês, a lista das vendas; no ano, o DRE do ano mês a mês; imposto e parceiros, venda a venda no DRE
   P.querySelectorAll('[data-fin]').forEach(b => b.onclick = () => {
     const t = b.dataset.fin;
