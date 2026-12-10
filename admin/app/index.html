@@ -1366,7 +1366,7 @@ import * as DRE from '/admin/app/dre.js?v=10';
 import * as B2B from '/admin/app/b2b.js?v=11';
 import * as IND from '/admin/app/indicacoes.js?v=11';
 import * as AFI from '/admin/app/afiliados.js?v=1';
-import * as DG from '/admin/app/diagnostico.js?v=2';
+import * as DG from '/admin/app/diagnostico.js?v=3';
 import * as VG from '/admin/app/viagem.js?v=1';
 import * as PER from '/admin/app/periodo.js?v=1';
 const EXIGIR_CODIGO = true;
@@ -7596,7 +7596,18 @@ function emissoesGestao() {
 }
 const pedidosSite = () => (D.sols || []).filter(r => r.status === 'nova');
 // pedido de diagnóstico do site: campos novos primeiro; os antigos (cidade, viagens, viagem dos sonhos) só aparecem se vierem preenchidos
-const infoSol = (r) => [['Gasto mensal nos cartões', r.gasto_mensal], ['Movimentação via Pix', r.movimentacao_pix], ['Programas', r.programas], ['Como conheceu', r.como_conheceu], ['Indicado por', r.indicado_por], ['E-mail', r.email], ['Cidade', r.cidade], ['Viagens por ano', r.viagens_ano], ['Viagem dos sonhos', r.objetivo]].filter(x => x[1]).map(([k, v]) => `<div><span>${k}:</span> ${esc(v)}</div>`).join('');
+const infoSol = (r) => [['Gasto mensal nos cartões', r.gasto_mensal], ['Movimentação via Pix', r.movimentacao_pix], ['Programas', r.programas], ['Como conheceu', r.como_conheceu], ['Indicado por', r.indicado_por], ['E-mail', r.email], ['Cidade', r.cidade], ['Viagens por ano', r.viagens_ano], ['Viagem dos sonhos', r.objetivo]].filter(x => x[1]).map(([k, v]) => `<div><span>${k}:</span> ${esc(v)}</div>`).join('')
+  + (r.ref_afiliado ? `<div><span>Indicado pelo afiliado:</span> <b data-refafi="${esc(r.ref_afiliado)}">código ${esc(r.ref_afiliado)}</b>. Veio pelo link de afiliado; confirme com a pessoa.</div>` : '');
+// link de afiliado (?ref=) no pedido de diagnóstico: troca o código pelo primeiro nome de quem indicou
+const REF_AFI = new Map();
+function preencherRefAfi(P) {
+  (P || document).querySelectorAll('[data-refafi]').forEach(async (el) => {
+    const c = el.dataset.refafi;
+    if (!REF_AFI.has(c)) REF_AFI.set(c, sb.rpc('afiliado_nome_por_codigo', { p_codigo: c }).then(({ data }) => data || null, () => null));
+    const nome = await REF_AFI.get(c);
+    if (nome && el.isConnected) el.textContent = `${nome} (código ${c})`;
+  });
+}
 const msgSol = (r) => `Olá, ${String(r.nome || '').split(' ')[0]}! Aqui é da Maktub Go. Recebemos o seu pedido de diagnóstico da Gestão de Milhas Maktub Go e quero marcar a nossa chamada.`;
 let GE_SOL_FILTRO = 'todos', GE_SOL_ABERTO = false;
 const indicacoesNovas = () => (D.indic || []).filter(r => r.status === 'enviado');
@@ -7791,6 +7802,7 @@ function ligarGestao(P) {
     abrirAtendimento('nova', { cliente: r.nome || '', contato: r.whatsapp || r.email || '', origem: r.indicado_por ? 'Indicação de cliente' : 'Site', produto: 'Gestão de Milhas', tipo: 'Diagnóstico da Gestão de Milhas', solicitacao_id: String(r.id) });
   });
   $('gePedidos') && $('gePedidos').addEventListener('toggle', () => { GE_SOL_ABERTO = $('gePedidos').open; });
+  preencherRefAfi(P);
   P.querySelectorAll('[data-gsf]').forEach(b => b.onclick = () => { GE_SOL_FILTRO = b.dataset.gsf; GE_SOL_ABERTO = true; telaGestao(P); });
   P.querySelectorAll('#gePedidos [data-abrir-card]').forEach(b => b.onclick = () => abrirAtendimento(b.dataset.abrirCard));
   P.querySelectorAll('#gePedidos select[data-t="solicitacoes_acesso"]').forEach(sel => sel.onchange = async () => {

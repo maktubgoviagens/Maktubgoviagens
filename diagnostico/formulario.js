@@ -6,12 +6,21 @@
    email, movimentacao_pix, programas, como_conheceu, indicado_por.
    As colunas antigas (cidade, viagens_ano, objetivo) continuam na
    tabela, só não são mais pedidas.
+   Link de afiliado (?ref=CODIGO): o código fica guardado neste
+   aparelho por 30 dias, preenche "Indicação" e o primeiro nome de
+   quem indicou e vai junto em ref_afiliado, para a equipe confirmar.
    ============================================================ */
 (function(){
   var SUPABASE_URL = 'https://qzrpvavhgtklacsbhlfi.supabase.co';
   var SUPABASE_ANON_KEY = 'sb_publishable_gKIXLgYTXCSZjNjc5Xcd4Q_EqVBdiSE';
   var TABELA = 'solicitacoes_acesso';
   var ZAP = 'https://wa.me/5521976275225?text=';
+  var REF_CHAVE = 'mg_ref_afiliado', REF_DIAS = 30;
+
+  var refUrl = (new URLSearchParams(location.search).get('ref') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 16).toUpperCase();
+  try{ if(refUrl) localStorage.setItem(REF_CHAVE, JSON.stringify({ c: refUrl, t: Date.now() })); }catch(_){}
+  var refCodigo = refUrl;
+  if(!refCodigo){ try{ var g = JSON.parse(localStorage.getItem(REF_CHAVE) || 'null'); if(g && g.c && Date.now() - g.t < REF_DIAS * 864e5) refCodigo = String(g.c); }catch(_){} }
 
   var form = document.getElementById('formDiagnostico');
   if(!form) return;
@@ -22,6 +31,19 @@
   como.addEventListener('change', mostraInd);
   var convite = new URLSearchParams(location.search).get('convite');
   if(convite){ como.value = 'Indicação'; $('fdInd').value = convite.slice(0,120); mostraInd(); opcionais.open = true; }
+  // Com código de afiliado válido: "Indicação" e o primeiro nome de quem indicou já vêm preenchidos
+  var refValido = null;
+  if(refCodigo) fetch(SUPABASE_URL + '/rest/v1/rpc/afiliado_nome_por_codigo', {
+    method:'POST', headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer ' + SUPABASE_ANON_KEY},
+    body:JSON.stringify({ p_codigo: refCodigo })
+  }).then(function(r){ return r.ok ? r.json() : null; }).then(function(nome){
+    if(!nome || typeof nome !== 'string') return;
+    refValido = refCodigo;
+    if(convite) return;
+    if(!como.value) como.value = 'Indicação';
+    if(como.value === 'Indicação' && !$('fdInd').value) $('fdInd').value = nome.slice(0,120);
+    mostraInd(); opcionais.open = true;
+  }).catch(function(){});
 
   /* WhatsApp: aceita qualquer jeito de digitar (com ou sem parênteses, traço, espaço,
      +55 ou zero na frente) e, ao sair do campo, mostra no formato (21) 99999-9999. */
@@ -67,6 +89,7 @@
     var row = {};
     ['nome','whatsapp','gasto_mensal','email','movimentacao_pix','programas','como_conheceu','indicado_por'].forEach(function(k){ var v = String(f.get(k) || '').trim(); row[k] = v || null; });
     if(row.como_conheceu !== 'Indicação') row.indicado_por = null;
+    if(refValido) row.ref_afiliado = refValido;
 
     if(!row.nome || row.nome.length < 2) return erro('Informe seu nome.', $('fdNome'));
     if(String(row.whatsapp || '').replace(/\D/g,'').length < 10) return erro('Informe um WhatsApp com DDD.', $('fdWhats'));
@@ -79,6 +102,7 @@
     var falha = null;
     try{
       falha = await grava(row);
+      if(falha && /ref_afiliado/.test(falha)){ delete row.ref_afiliado; falha = await grava(row); }
       if(falha && /como_conheceu/.test(falha)){ var semComo = Object.assign({}, row); delete semComo.como_conheceu; falha = await grava(semComo); }
     }catch(err){ falha = err; }
     botao.disabled = false; botao.textContent = 'Quero meu diagnóstico';
