@@ -2214,7 +2214,7 @@ function ctxIND() {
   return { D, $, esc, sb, aviso, ir, pode, ADMIN, brlC, brl2, limparTec, nomeTime, aba: () => ABA, podeOrigens: podeAba('origens') };
 }
 function ctxAFI() {
-  return { ...ctxIND(), IND, ehCliente: CRM.ehCliente, voltarA, irAfiliados: (extra) => ir('afiliados', extra), abrirAfiliado: (id) => ir('crm', () => CRM.abrir(id)) };
+  return { ...ctxIND(), IND, ehCliente: CRM.ehCliente, voltarA, irAfiliados: (extra) => ir('afiliados', extra), abrirAfiliado: (id) => ir('afiliados', () => AFI.abrir(id)), abrirFicha: (id) => ir('crm', () => CRM.abrir(id)), zapLink, time: () => D.time || [] };
 }
 function ctxCRM() {
   return { D, $, esc, sb, aviso, sairOk, limparTec, brlC, brl2, campo, zapLink, ZAP, pode, nomeTime, ADMIN, confirmarFolha,
@@ -2222,6 +2222,7 @@ function ctxCRM() {
     copiarDiag: (id) => { const r = (D.reunioes || []).find(x => String(x.id) === String(id)); if (r) copiarDiag(r); },
     novaCotacao: (pre) => abrirAtendimento('nova', pre), abrirAtendimento, abrirReuniao, irPagar: podeAba('pagar') ? () => ir('pagar') : null,
     abrirFicha: (id) => abrirFicha(id), recarregar: () => carregar(true), irOrigens: () => ir('origens'), IND,
+    abrirAfiliado: podeAba('afiliados') ? (id) => ir('afiliados', () => AFI.abrir(id)) : null,
     fornecedores: podeAba('fornecedores') ? { doCliente: FORN.doCliente, lista: FORN.lista, TIPOS: FORN.TIPOS, avaliar: (pre) => ir('fornecedores', () => FORN.avaliar(pre)), abrir: (id) => ir('fornecedores', () => FORN.abrir(id)) } : null };
 }
 const pessoaPorNome = (n) => { const k = String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); return k ? (D.pessoas || []).find(p => String(p.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim() === k) : null; };

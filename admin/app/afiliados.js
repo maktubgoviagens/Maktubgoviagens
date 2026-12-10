@@ -8,10 +8,11 @@ const r2 = (x) => Math.round(x * 100) / 100;
 const CANAIS_IND = ['indicacao_cliente', 'indicacao_parceiro'];
 
 // ---------- rota: #afiliados ----------
-// #afiliados (lista) · #afiliados/comissoes (todas as comissões)
+// #afiliados (lista) · #afiliados/comissoes (todas as comissões) · #afiliados/pagamentos (pagamentos da semana) · #afiliados/<pessoa> (ficha)
 let VISTA = 'lista', PID = null, BUSCA = '', CO_FILTRO = 'abertas';
-export function rota(h) { VISTA = 'lista'; PID = null; if (h[1] === 'comissoes') VISTA = 'comissoes'; else if (h[1]) { PID = h[1]; VISTA = 'ficha'; } }
-export function hash() { return VISTA === 'comissoes' ? '/comissoes' : VISTA === 'ficha' && PID ? '/' + PID : ''; }
+export function rota(h) { VISTA = 'lista'; PID = null; if (h[1] === 'comissoes' || h[1] === 'pagamentos') VISTA = h[1]; else if (h[1]) { PID = h[1]; VISTA = 'ficha'; } }
+export function hash() { return VISTA === 'comissoes' || VISTA === 'pagamentos' ? '/' + VISTA : VISTA === 'ficha' && PID ? '/' + PID : ''; }
+export function verPagamentos() { PID = null; VISTA = 'pagamentos'; }
 export function abrir(id) { PID = id || null; VISTA = id ? 'ficha' : 'lista'; }
 export function verComissoes() { PID = null; VISTA = 'comissoes'; }
 
@@ -21,22 +22,25 @@ export function limparCache() { CACHE = null; }
 async function carregar(X) {
   if (CACHE && Date.now() - CACHE.em < 30000) return CACHE;
   const sb = X.sb;
-  const [C, cfg, af, pg, co, li, ct] = await Promise.all([
+  const [C, cfg, af, pg, co, li, ct, nt, mt, rg] = await Promise.all([
     X.IND.carregarDados(X),
     sb.from('afiliados_config').select('socios_pessoas,faixa_12k_min,regulamento_versao').eq('id', 1).maybeSingle(),
     sb.from('afiliados').select('*').limit(5000),
-    // só para saber se está ativo; os dados aparecem na ficha
-    sb.from('afiliado_pagamento').select('pessoa_id,cpf,cnpj,pix_chave').limit(5000),
+    // dados de pagamento: só a administração lê (RLS do 005)
+    sb.from('afiliado_pagamento').select('*').limit(5000),
     sb.from('afiliado_comissoes').select('*').order('criado_em', { ascending: false }).limit(20000),
     sb.from('afiliado_liberacoes').select('*').order('parcela').limit(20000),
     // forma e parcelas do contrato: o Pix parcelado libera parcela por parcela
-    sb.from('contratos').select('id,pessoa_id,status,assinado_em,valor_total,forma_pagamento,parcelas').limit(5000)
+    sb.from('contratos').select('id,pessoa_id,cliente_id,status,assinado_em,valor_total,forma_pagamento,parcelas,cortesia:dados->cortesia').limit(5000),
+    sb.from('afiliado_notas').select('*').order('enviada_em', { ascending: false }).limit(5000),
+    sb.from('afiliado_metas').select('*').is('arquivado_em', null).order('inicio', { ascending: false }).limit(5000),
+    sb.from('afiliado_regras').select('*').order('vigente_desde', { ascending: false }).limit(500)
   ]);
   const erro = [cfg, af, pg, co, li].find(q => q.error);
   CACHE = {
     C, erro: erro ? erro.error.message : null,
     cfg: cfg.data || { socios_pessoas: [] },
-    afiliados: af.data || [], pagamento: pg.data || [], comissoes: co.data || [], liberacoes: li.data || [], contratos: ct.data || [],
+    afiliados: af.data || [], pagamento: pg.data || [], comissoes: co.data || [], liberacoes: li.data || [], contratos: ct.data || [], notas: nt.data || [], metas: mt.data || [], regras: rg.data || [],
     em: Date.now()
   };
   return CACHE;
@@ -117,7 +121,13 @@ function estilos() {
   .afi-form input{border:1px solid var(--linha);border-radius:12px;padding:10px 12px;font:16px Jost,sans-serif;width:100%;background:var(--branco)}
   .afi-form .ac-sec{margin-top:0}.afi-nao{color:var(--alerta)!important}
   .afi-colista{display:grid;gap:10px}@media(min-width:900px){.afi-colista{grid-template-columns:1fr 1fr}}
-  .seg#afiSeg button{text-transform:none;letter-spacing:0;font-size:16px}
+  .seg#afiSeg button,.seg#afiPer button{text-transform:none;letter-spacing:0;font-size:16px}
+  .afi-bl{border-radius:12px}.afi-bl h2{margin-bottom:6px}
+  .afi-bl .lin small,.afi-co .lin small{display:block;font-size:14px;color:var(--tinta-3);margin-top:2px}
+  .afi-bl .lin .tag{margin-top:0}
+  .afi-barra{height:8px;background:var(--creme-2);border-radius:999px;overflow:hidden;margin:2px 0 8px}.afi-barra i{display:block;height:100%;background:var(--verde)}
+  .afi-mini{border:1px solid var(--linha);background:var(--branco);border-radius:999px;padding:4px 12px;font:14px Jost,sans-serif;color:var(--verde);cursor:pointer;margin-left:6px}
+  .afi-form select{border:1px solid var(--linha);border-radius:12px;padding:10px 12px;font:16px Jost,sans-serif;width:100%;background:var(--branco)}
   `;
   document.head.appendChild(s);
 }
@@ -206,11 +216,13 @@ async function telaComissoes(P, X, A, R) {
       <button type="button" class="ac-sec afi-nao" data-pg="0">A parcela ${x.n} não foi paga</button></div></div>`).join('')}` : ''}
     <div class="chips" id="afiFiltro" style="margin-top:14px;flex-wrap:wrap">${FILTROS.map(([k, l, t]) => `<button type="button" data-f="${k}" class="${f[0] === k ? 'on' : ''}">${l} · ${CO.filter(t).length}</button>`).join('')}</div>
     <div class="lista afi-colista">${L.length ? L.map(c => htmlComissao(X, A, c)).join('') : `<div class="vazio">${CO.length ? 'Nenhuma comissão neste filtro.' : 'Nenhuma comissão ainda. Ela nasce quando um contrato de Gestão de quem foi indicado é assinado.'}</div>`}</div>
+    ${X.ADMIN ? htmlRetro(X, A, R) : ''}
     <div class="sub">Comissão de afiliado existe só na Gestão de Milhas: nasce no contrato assinado, libera quando o cliente paga e é paga na primeira sexta-feira depois de 30 dias do pagamento, se a nota fiscal já tiver chegado. Nada é apagado: o que sai muda de status, com o motivo.</div>`;
   $('voltar').onclick = () => X.voltarA('mais');
   ligarSeg(P, X);
   $('afiFiltro').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { CO_FILTRO = b.dataset.f; telaComissoes(P, X, A, R); } };
   ligarComissoes(P, X, () => tela(P, X));
+  ligarRetro(P, X);
   P.querySelectorAll('[data-parc]').forEach(card => card.querySelectorAll('[data-pg]').forEach(b => b.onclick = async () => {
     const k = card.dataset.parc, n = +card.dataset.n, pagou = b.dataset.pg === '1', dt = card.querySelector('.afi-dt').value;
     if (pagou && !dt) { X.aviso('Escolha o dia em que o cliente pagou.'); return; }
@@ -237,6 +249,8 @@ export async function tela(P, X) {
   }
   const R = montar(X, A);
   if (VISTA === 'comissoes') return telaComissoes(P, X, A, R);
+  if (VISTA === 'pagamentos') return telaPagamentos(P, X, A, R);
+  if (VISTA === 'ficha' && PID) return telaFicha(P, X, A, R, PID);
   const k = norm(BUSCA);
   const L = k ? R.lista.filter(x => norm(x.p.nome).includes(k)) : R.lista;
   const linhaInfo = (x) => `indicou <b>${x.indicou}</b>, ${x.clientes === 1 ? '1 virou cliente' : x.clientes + ' viraram clientes'}, fecharam <b>${x.fecharam}</b> (${pct(x.fecharam, x.indicou)})`
@@ -251,9 +265,11 @@ export async function tela(P, X) {
     ${seg('lista', A)}
     <label class="afi-busca"><input type="search" id="afiBusca" placeholder="Buscar afiliado pelo nome" value="${esc(BUSCA)}" autocomplete="off" aria-label="Buscar afiliado pelo nome"></label>
     <div class="sub">Ordenados por quantas indicações fecharam. Comissão de afiliado existe só na Gestão de Milhas.</div>
-    <div id="afiLista">${corpo(X, L)}</div>`;
+    <div id="afiLista">${corpo(X, L)}</div>
+    <button type="button" class="ac-sec" id="afiPag" style="margin-top:14px">Pagamentos da semana</button>`;
   $('voltar').onclick = () => X.voltarA('mais');
   ligarSeg(P, X);
+  $('afiPag').onclick = () => X.irAfiliados(verPagamentos);
   const ligar = () => P.querySelectorAll('[data-afi]').forEach(b => b.onclick = () => X.abrirAfiliado(b.dataset.afi));
   $('afiBusca').oninput = (e) => {
     BUSCA = e.target.value; const q = norm(BUSCA);
@@ -279,4 +295,263 @@ export async function aPagar(sb) {
   if (error) return null;
   const L = data || [];
   return { n: L.length, total: r2(L.reduce((t, l) => t + (+l.valor || 0), 0)), comNota: r2(L.filter(l => l.status === 'liberada').reduce((t, l) => t + (+l.valor || 0), 0)) };
+}
+
+// ---------- contratos de antes: sem comissão automática, a administração aprova um por um ----------
+const regraDe = (A, faixa, tipo) => (A.regras || []).filter(r => r.nivel === 'ouro' && r.faixa === faixa && r.tipo === tipo && String(r.vigente_desde) <= hojeIso())[0] || null;
+function retroativos(X, A, R) {
+  const socios = new Set((A.cfg && A.cfg.socios_pessoas) || []), com = new Set((A.comissoes || []).map(c => c.contrato_id));
+  const lim = +((A.cfg && A.cfg.faixa_12k_min) || 12000);
+  const ctr = (A.contratos || []);
+  return ctr.filter(k => k.status === 'assinado' && !com.has(k.id) && !(k.cortesia === true || k.cortesia === 'true')).map(k => {
+    const cli = R.porId.get(k.pessoa_id); if (!cli || !CANAIS_IND.includes(cli.origem_canal) || !cli.origem_indicado_por) return null;
+    const a1 = R.porId.get(cli.origem_indicado_por); if (!a1 || a1.id === cli.id || socios.has(a1.id)) return null;
+    const antes = ctr.some(o => o.id !== k.id && o.status === 'assinado' && o.pessoa_id === k.pessoa_id && String(o.assinado_em) < String(k.assinado_em));
+    const tipo = antes ? 'renovacao' : 'novo', faixa = +k.valor_total >= lim ? '12k' : '7k', r = regraDe(A, faixa, tipo);
+    const a2 = tipo === 'novo' && CANAIS_IND.includes(a1.origem_canal) && a1.origem_indicado_por && !socios.has(a1.origem_indicado_por) ? R.porId.get(a1.origem_indicado_por) : null;
+    const x = R.lista.find(l => l.id === a1.id);
+    return { k, cli, a1, a2, tipo, faixa, direta: r ? +r.direta : null, indireta: r && a2 ? +r.indireta : 0, ativo: !!(x && x.ativo), ativo2: !!(a2 && (R.lista.find(l => l.id === a2.id) || {}).ativo) };
+  }).filter(Boolean);
+}
+function htmlRetro(X, A, R) {
+  const { esc, brl2 } = X, L = retroativos(X, A, R);
+  if (!L.length) return '';
+  return `<div class="secao">Contratos de antes · aprovar um por um</div>
+    <div class="sub" style="margin-top:0">Contratos de Gestão assinados sem comissão de afiliado. Nada é gerado sozinho: a comissão só nasce se você aprovar, e só para afiliado ativo (regulamento aceito, CPF ou CNPJ e Pix).</div>
+    <div class="lista afi-colista">${L.map(x => `<div class="card afi-co" data-retro="${esc(x.k.id)}">
+      <div class="cab"><div class="nome">${esc(x.cli.nome)}</div><span class="afi-pagar">${brl2(x.k.valor_total)}</span></div>
+      <div class="afi-info">Contrato assinado em ${dBR(x.k.assinado_em)} · ${x.tipo === 'renovacao' ? 'renovação' : 'contrato novo'} na faixa ${x.faixa}<br>
+        Indicado por <b>${esc(x.a1.nome)}</b>: comissão direta de ${x.direta != null ? brl2(x.direta) : 'valor da tabela'}${x.ativo ? '' : ' <span class="tag">Não ativo</span>'}
+        ${x.a2 && x.indireta ? `<br>Indireta de ${brl2(x.indireta)} para <b>${esc(x.a2.nome)}</b>${x.ativo2 ? '' : ' <span class="tag">Não ativo</span>'}` : ''}</div>
+      <button type="button" class="ac-sec" data-aprovar="${esc(x.k.id)}">Aprovar a comissão deste contrato</button></div>`).join('')}</div>`;
+}
+function ligarRetro(P, X) {
+  P.querySelectorAll('[data-aprovar]').forEach(b => b.onclick = async () => {
+    const nome = b.closest('[data-retro]').querySelector('.nome').textContent;
+    if (!await window.pergunta(`Aprovar a comissão de afiliado do contrato de ${nome}? Ela segue a tabela de hoje e a regra de sempre (afiliado ativo, sem comissão em dobro).`, { sim: 'Aprovar' })) return;
+    b.disabled = true;
+    const { data, error } = await X.sb.rpc('afiliado_gerar_retroativa', { p_contrato: b.dataset.aprovar });
+    b.disabled = false;
+    if (error) { X.aviso(X.limparTec('Não aprovou: ' + error.message)); return; }
+    if (!+data) { X.aviso('Nada foi gerado: o afiliado precisa estar ativo (regulamento, CPF ou CNPJ e Pix) e o contrato precisa seguir as regras.'); return; }
+    X.aviso(+data === 1 ? 'Comissão aprovada.' : 'Comissões aprovadas.'); limparCache(); tela(P, X);
+  });
+}
+
+// ---------- metas ----------
+const PERIODOS = { mes: 'Mês', trimestre: 'Trimestre', ano: 'Ano' };
+export function periodoMeta(per, ref = new Date()) {
+  const y = ref.getFullYear(), m = ref.getMonth(), iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const ini = per === 'ano' ? new Date(y, 0, 1) : per === 'trimestre' ? new Date(y, m - m % 3, 1) : new Date(y, m, 1);
+  const fim = per === 'ano' ? new Date(y, 11, 31) : per === 'trimestre' ? new Date(y, m - m % 3 + 3, 0) : new Date(y, m + 1, 0);
+  const nome = per === 'ano' ? String(y) : per === 'trimestre' ? `${Math.floor(m / 3) + 1}º trimestre de ${y}` : ini.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return { ini: iso(ini), fim: iso(fim), nome };
+}
+// progresso: indicações marcadas no período e contratos de Gestão assinados no período por quem ele indicou
+export function progressoMeta(A, R, id, meta) {
+  const per = periodoMeta(meta.periodo, new Date(meta.inicio + 'T12:00:00'));
+  const noPer = (d) => { const s = String(d || '').slice(0, 10); return s >= per.ini && s <= per.fim; };
+  const dir = R.filhos.get(id) || [];
+  const ind = dir.filter(p => noPer(p.origem_definida_em || p.created_at)).length;
+  const ids = new Set(dir.map(p => p.id));
+  const ges = (A.contratos || []).filter(k => k.status === 'assinado' && ids.has(k.pessoa_id) && noPer(k.assinado_em)).length;
+  return { per, ind, ges };
+}
+const barra = (v, m) => `<div class="afi-barra"><i style="width:${m ? Math.min(100, v / m * 100) : 0}%"></i></div>`;
+
+// ---------- ficha do afiliado ----------
+const mascara = (d, tipo) => { d = String(d || '').replace(/\D/g, ''); if (!d) return ''; return tipo === 'cnpj' ? `**.***.${d.slice(5, 8)}/${d.slice(8, 12)}-**` : `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**`; };
+const PIX = { cpf: 'CPF', cnpj: 'CNPJ', email: 'E-mail', telefone: 'Telefone', aleatoria: 'Chave aleatória' };
+let META_FORM = false;
+async function telaFicha(P, X, A, R, id) {
+  const { $, esc, brl2 } = X;
+  const p = R.porId.get(id);
+  const topo = `<button class="voltar" id="voltar">‹ Afiliados</button>`;
+  if (!p) { P.innerHTML = topo + '<div class="vazio">Ficha não encontrada.</div>'; $('voltar').onclick = () => X.irAfiliados(() => abrir(null)); return; }
+  const x = R.lista.find(l => l.id === id) || { id, p, af: null, socio: ((A.cfg || {}).socios_pessoas || []).includes(id), equipe: false, ativo: false, indicou: 0, clientes: 0, fecharam: 0, gestao: 0, dir: [], redeL: [], aPagar: 0 };
+  const af = x.af, pg = (A.pagamento || []).find(g => g.pessoa_id === id), notas = (A.notas || []).filter(n => n.pessoa_id === id);
+  const CO = (A.comissoes || []).filter(c => c.afiliado_pessoa_id === id);
+  const metaAtual = (A.metas || []).filter(m => m.pessoa_id === id).find(m => { const pe = periodoMeta(m.periodo, new Date(m.inicio + 'T12:00:00')); return hojeIso() >= pe.ini && hojeIso() <= pe.fim; });
+  const prog = metaAtual ? progressoMeta(A, R, id, metaAtual) : null;
+  const via = (q) => (R.porId.get(q.origem_indicado_por) || {}).nome || '';
+  const etapaTag = (q) => { const e = R.etapa(q); return `<span class="tag ${e === 'Gestão' ? 'ouro' : e === 'Cliente' ? 'ok' : ''}">${e}</span>`; };
+  const eq = af && af.equipe_user_id ? (X.time().find(t => t.user_id === af.equipe_user_id) || {}).nome || 'pessoa da equipe' : '';
+  P.innerHTML = topo + `<h1 class="titulo" style="margin-top:6px">${esc(p.nome.split(' ')[0])} <em>${esc(p.nome.split(' ').slice(1).join(' ') || 'afiliado')}</em></h1>
+    <div class="afi-tags" style="margin-top:8px">${tagsDe(x)}${af ? `<span class="tag">Código ${esc(af.codigo)}</span>` : ''}</div>
+    <div class="sub">${af && af.regulamento_aceito_em ? 'Aceitou o regulamento em ' + dBR(af.regulamento_aceito_em) + '. ' : ''}${x.socio ? 'Indicação dos sócios fica na Rede dos sócios, sem comissão.' : x.ativo ? 'Ativo: as comissões da Gestão nascem sozinhas.' : 'Ainda não ativo: falta aceitar o regulamento e cadastrar CPF ou CNPJ e Pix pelo portal. Sem isso, nenhuma comissão nasce.'}</div>
+    ${x.socio ? '' : `<button class="zap" type="button" id="afiConvite" style="width:100%;margin-top:12px">Gerar convite</button><div class="sub" id="afiConvMsg">O link vale 30 dias. A pessoa cria o acesso ao Portal do Afiliado, cadastra os dados e aceita o regulamento.</div>`}
+    <div class="numeros afi-num4">
+      <div class="num"><div class="l">Indicou</div><div class="v">${x.indicou}</div><div class="d">${x.clientes} ${x.clientes === 1 ? 'virou cliente' : 'viraram clientes'}</div></div>
+      <div class="num"><div class="l">Fecharam</div><div class="v">${x.fecharam}</div><div class="d">${pct(x.fecharam, x.indicou)} das indicações</div></div>
+      <div class="num"><div class="l">Gestão</div><div class="v">${x.gestao}</div><div class="d">contratos de quem indicou</div></div>
+      <div class="num"><div class="l">A pagar</div><div class="v">${brl2(x.aPagar)}</div><div class="d">liberado ou esperando a nota</div></div>
+    </div>
+    <section class="bloco afi-bl"><h2>Meta</h2>
+      ${metaAtual ? `<div class="sub" style="margin-top:0">${esc(PERIODOS[metaAtual.periodo])}: ${esc(prog.per.nome)}${metaAtual.nivel_alvo ? ' · nível alvo ' + esc(metaAtual.nivel_alvo) : ''}</div>
+        ${metaAtual.meta_indicacoes ? `<div class="lin"><span>Indicações</span><span>${prog.ind} de ${metaAtual.meta_indicacoes}</span></div>${barra(prog.ind, metaAtual.meta_indicacoes)}` : ''}
+        ${metaAtual.meta_gestao ? `<div class="lin"><span>Contratos de Gestão</span><span>${prog.ges} de ${metaAtual.meta_gestao}</span></div>${barra(prog.ges, metaAtual.meta_gestao)}` : ''}`
+      : '<div class="vazio">Sem meta para o período atual.</div>'}
+      ${X.ADMIN && !x.socio ? `<details class="afi-acao" ${META_FORM ? 'open' : ''}><summary>${metaAtual ? 'Mudar a meta' : 'Definir uma meta'}</summary><div class="afi-form" id="afiMetaF">
+        <div class="seg" id="afiPer" style="margin:0">${Object.entries(PERIODOS).map(([k, l]) => `<button type="button" data-per="${k}" class="${(metaAtual ? metaAtual.periodo : 'mes') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <label class="fl"><span>Indicações no período</span><input type="number" min="0" step="1" id="afiMI" value="${metaAtual && metaAtual.meta_indicacoes != null ? metaAtual.meta_indicacoes : ''}"></label>
+        <label class="fl"><span>Contratos de Gestão no período</span><input type="number" min="0" step="1" id="afiMG" value="${metaAtual && metaAtual.meta_gestao != null ? metaAtual.meta_gestao : ''}"></label>
+        <button type="button" class="ac-sec" id="afiMetaOk">Salvar a meta</button>
+        <div class="sub">A meta vale para o período atual e aparece no portal com o progresso. O nível (Ouro, Prata, Bronze) ainda não muda sozinho.</div></div></details>` : ''}
+    </section>
+    <section class="bloco afi-bl"><h2>Quem indicou · ${x.dir.length}</h2>
+      ${x.dir.length ? x.dir.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(q => `<button class="lin" type="button" data-p="${esc(q.id)}"><span>${esc(q.nome)}</span><span>${etapaTag(q)}<b class="seta">›</b></span></button>`).join('') : '<div class="vazio">Ainda não indicou ninguém.</div>'}
+      ${x.redeL.length ? `<details class="afi-acao"><summary>Rede · ${x.redeL.length} ${x.redeL.length === 1 ? 'pessoa' : 'pessoas'} indicadas por quem ele indicou</summary>${x.redeL.map(q => `<button class="lin" type="button" data-p="${esc(q.id)}"><span>${esc(q.nome)}<small>via ${esc(via(q))}</small></span><span>${etapaTag(q)}<b class="seta">›</b></span></button>`).join('')}</details>` : ''}
+    </section>
+    <section class="bloco afi-bl"><h2>Extrato</h2>
+      ${CO.length ? `<div class="afi-colista">${CO.map(c => htmlComissao(X, A, c, { semAfiliado: true })).join('')}</div>` : '<div class="vazio">Nenhuma comissão ainda.</div>'}
+    </section>
+    ${X.ADMIN ? `<section class="bloco afi-bl"><h2>Dados de pagamento</h2>
+      ${pg ? `${pg.cpf ? `<div class="lin"><span>CPF</span><span>${esc(mascara(pg.cpf, 'cpf'))}</span></div>` : ''}${pg.cnpj ? `<div class="lin"><span>CNPJ</span><span>${esc(mascara(pg.cnpj, 'cnpj'))}</span></div>` : ''}
+        ${pg.pix_chave ? `<div class="lin"><span>Pix · ${esc(PIX[pg.pix_tipo] || pg.pix_tipo || '')}</span><span>${esc(pg.pix_chave)} <button type="button" class="afi-mini" data-copiar="${esc(pg.pix_chave)}">Copiar</button></span></div>
+        <div class="sub">${pg.pix_tipo === 'cpf' || pg.pix_tipo === 'cnpj' ? 'Chave no próprio documento, conferida pelo portal.' : pg.pix_declarado ? 'O afiliado declarou que a chave está no CPF ou CNPJ dele.' : 'Chave sem declaração.'}${pg.pix_conferido_em ? ' Conferida pela equipe em ' + dBR(pg.pix_conferido_em) + '.' : ''}</div>
+        ${pg.pix_conferido_em ? '' : '<button type="button" class="ac-sec" id="afiPixOk">Marcar o Pix como conferido</button>'}` : '<div class="vazio">Pix ainda não cadastrado.</div>'}`
+      : '<div class="vazio">O afiliado ainda não cadastrou CPF, CNPJ e Pix. Ele faz isso no portal, depois do convite.</div>'}
+      <div class="sub">Só a administração e o próprio afiliado veem estes dados.</div>
+    </section>` : ''}
+    <section class="bloco afi-bl"><h2>Notas fiscais</h2>
+      ${notas.length ? notas.map(n => `<div class="lin"><span>${n.numero ? 'Nota ' + esc(n.numero) : 'Nota'} · enviada em ${dBR(n.enviada_em)}<small>${n.valor != null ? brl2(n.valor) + ' · ' : ''}${n.conferida_em ? 'conferida em ' + dBR(n.conferida_em) : 'ainda não conferida'}</small></span><span><button type="button" class="afi-mini" data-nota="${esc(n.arquivo_path)}">Abrir</button>${n.conferida_em ? '' : ` <button type="button" class="afi-mini" data-conf="${esc(n.id)}">Conferida</button>`}</span></div>`).join('') : '<div class="vazio">Nenhuma nota enviada.</div>'}
+    </section>
+    ${X.ADMIN && !x.socio ? `<section class="bloco afi-bl"><h2>Equipe</h2>
+      <div class="sub" style="margin-top:0">${eq ? `Ligado a ${esc(eq)} na equipe. Quando essa pessoa for responsável, SDR ou closer do contrato, a comissão direta fica zerada (sem comissão em dobro).` : 'Se esta pessoa também for da equipe, ligue aqui. Assim a regra "sem comissão em dobro" funciona.'}</div>
+      <div class="afi-form"><label class="fl"><span>Pessoa da equipe</span><select id="afiEq"><option value="">Não é da equipe</option>${X.time().map(t => `<option value="${esc(t.user_id)}" ${af && af.equipe_user_id === t.user_id ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label>
+      <button type="button" class="ac-sec" id="afiEqOk">Salvar</button></div></section>` : ''}
+    <button type="button" class="ac-sec" id="afiFicha" style="margin-top:14px">Abrir a ficha completa do cliente</button>`;
+  $('voltar').onclick = () => X.irAfiliados(() => abrir(null));
+  $('afiFicha').onclick = () => X.abrirFicha(id);
+  P.querySelectorAll('[data-p]').forEach(b => b.onclick = () => X.abrirFicha(b.dataset.p));
+  P.querySelectorAll('[data-copiar]').forEach(b => b.onclick = () => copiar(X, b.dataset.copiar, 'Chave Pix copiada.'));
+  P.querySelectorAll('[data-nota]').forEach(b => b.onclick = () => verArq(X, b.dataset.nota));
+  ligarComissoes(P, X, () => tela(P, X));
+  const garantir = async () => { const { data, error } = await X.sb.rpc('afiliado_garantir', { p_pessoa: id }); if (error) { X.aviso(X.limparTec('Não deu certo: ' + error.message)); return null; } return data; };
+  if ($('afiConvite')) $('afiConvite').onclick = async (ev) => {
+    const b = ev.currentTarget; b.disabled = true;
+    const { data, error } = await X.sb.rpc('afiliado_gerar_convite', { p_pessoa: id });
+    b.disabled = false;
+    if (error || !data) { X.aviso(X.limparTec('O convite não foi gerado: ' + (error ? error.message : 'tente de novo.'))); return; }
+    const link = `https://maktubgo.com.br/afiliado/?convite=${data}`;
+    const texto = `Olá, ${p.nome.split(' ')[0]}! Aqui é da Maktub Go. Este é o seu convite para o Portal do Afiliado, onde você acompanha suas indicações e suas comissões: ${link}`;
+    copiar(X, link, 'Link do convite copiado.');
+    $('afiConvMsg').innerHTML = `Convite gerado. O link vale 30 dias:<br><b style="word-break:break-all">${esc(link)}</b>`;
+    const z = X.zapLink(p.celular, p.nome, texto); if (z) window.open(z, '_blank');
+    limparCache();
+  };
+  if ($('afiPer')) $('afiPer').onclick = (e) => { const b = e.target.closest('[data-per]'); if (b) $('afiPer').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+  if ($('afiMetaOk')) $('afiMetaOk').onclick = async (ev) => {
+    const per = ($('afiPer').querySelector('.on') || {}).dataset.per || 'mes', mi = $('afiMI').value, mg = $('afiMG').value;
+    if (mi === '' && mg === '') { X.aviso('Escreva a meta de indicações, de Gestão ou as duas.'); return; }
+    const b = ev.currentTarget; b.disabled = true;
+    if (!await garantir()) { b.disabled = false; return; }
+    const row = { pessoa_id: id, periodo: per, inicio: periodoMeta(per).ini, meta_indicacoes: mi === '' ? null : Math.max(0, Math.round(+mi)), meta_gestao: mg === '' ? null : Math.max(0, Math.round(+mg)) };
+    const ja = (A.metas || []).find(m => m.pessoa_id === id && m.periodo === per && m.inicio === row.inicio);
+    const { error } = ja ? await X.sb.from('afiliado_metas').update({ meta_indicacoes: row.meta_indicacoes, meta_gestao: row.meta_gestao }).eq('id', ja.id) : await X.sb.from('afiliado_metas').insert(row);
+    b.disabled = false;
+    if (error) { X.aviso(X.limparTec('A meta não foi salva: ' + error.message)); return; }
+    X.aviso('Meta salva.'); META_FORM = false; limparCache(); tela(P, X);
+  };
+  if ($('afiPixOk')) $('afiPixOk').onclick = async (ev) => {
+    const b = ev.currentTarget; b.disabled = true;
+    const { data: u } = await X.sb.auth.getUser();
+    const { error } = await X.sb.from('afiliado_pagamento').update({ pix_conferido_em: new Date().toISOString(), pix_conferido_por: u && u.user ? u.user.id : null }).eq('pessoa_id', id);
+    b.disabled = false;
+    if (error) { X.aviso(X.limparTec('Não salvou: ' + error.message)); return; }
+    X.aviso('Pix conferido.'); limparCache(); tela(P, X);
+  };
+  P.querySelectorAll('[data-conf]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    const { data: u } = await X.sb.auth.getUser();
+    const { error } = await X.sb.from('afiliado_notas').update({ conferida_em: new Date().toISOString(), conferida_por: u && u.user ? u.user.id : null }).eq('id', b.dataset.conf);
+    if (error) { b.disabled = false; X.aviso(X.limparTec('Não salvou: ' + error.message)); return; }
+    X.aviso('Nota conferida.'); limparCache(); tela(P, X);
+  });
+  if ($('afiEqOk')) $('afiEqOk').onclick = async (ev) => {
+    const b = ev.currentTarget; b.disabled = true;
+    if (!await garantir()) { b.disabled = false; return; }
+    const { error } = await X.sb.from('afiliados').update({ equipe_user_id: $('afiEq').value || null }).eq('pessoa_id', id);
+    b.disabled = false;
+    if (error) { X.aviso(X.limparTec('Não salvou: ' + error.message)); return; }
+    X.aviso('Salvo.'); limparCache(); tela(P, X);
+  };
+}
+function copiar(X, t, ok) { try { navigator.clipboard.writeText(t).then(() => X.aviso(ok), () => X.aviso('Copie o texto: ' + t)); } catch (_) { X.aviso('Copie o texto: ' + t); } }
+async function verArq(X, path) {
+  const w = window.open('', '_blank');
+  const { data, error } = await X.sb.storage.from('afiliados').createSignedUrl(path, 600);
+  if (error) { if (w) w.close(); X.aviso(X.limparTec('Não abriu: ' + error.message)); return; }
+  if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+}
+
+// ---------- pagamentos da semana ----------
+// Cada parte liberada tem a data prevista (primeira sexta depois de 30 dias do pagamento do cliente, com a nota recebida).
+// Esta sexta: tudo o que já venceu até ela. Depois, as próximas sextas. Pagar pede o comprovante (bucket afiliados).
+const sextaDe = (d) => { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() + ((5 - x.getDay() + 7) % 7)); return x; };
+const isoD = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+async function telaPagamentos(P, X, A, R) {
+  const { $, esc, brl2 } = X;
+  const sexta = isoD(sextaDe(new Date()));
+  const coPor = new Map((A.comissoes || []).map(c => [c.id, c]));
+  const abertas = (A.liberacoes || []).filter(l => l.status === 'liberada' || l.status === 'aguardando_nota').map(l => ({ l, c: coPor.get(l.comissao_id) })).filter(x => x.c);
+  const grupo = (L) => { const m = new Map(); L.forEach(x => { const k = x.c.afiliado_pessoa_id; if (!m.has(k)) m.set(k, []); m.get(k).push(x); }); return [...m.entries()]; };
+  const ate = abertas.filter(x => x.l.data_prevista && x.l.data_prevista <= sexta);
+  const depois = abertas.filter(x => !x.l.data_prevista || x.l.data_prevista > sexta).sort((a, b) => String(a.l.data_prevista).localeCompare(String(b.l.data_prevista)));
+  const pgPor = new Map((A.pagamento || []).map(g => [g.pessoa_id, g]));
+  const nome = (id) => (R.porId.get(id) || {}).nome || 'Afiliado';
+  const linha = ([id, L], pagar) => { const g = pgPor.get(id), libs = L.filter(x => x.l.status === 'liberada'), falta = L.filter(x => x.l.status === 'aguardando_nota');
+    const tot = L.reduce((t, x) => t + (+x.l.valor || 0), 0), totLib = libs.reduce((t, x) => t + (+x.l.valor || 0), 0);
+    return `<div class="card afi-co" data-pgp="${esc(id)}" data-libs="${esc(libs.map(x => x.l.id).join(','))}" data-valor="${totLib}">
+      <div class="cab"><div class="nome">${esc(nome(id))}</div><span class="afi-pagar">${brl2(tot)}</span></div>
+      ${L.map(x => `<div class="lin"><span>${x.c.tipo === 'direta' ? 'Direta' : 'Indireta'} · cliente ${esc(nome(x.c.cliente_pessoa_id))}${x.l.parcelas > 1 ? ` · parcela ${x.l.parcela} de ${x.l.parcelas}` : ''}<small>${x.l.status === 'liberada' ? 'nota recebida' : 'falta a nota'}${x.l.data_prevista ? ' · previsto para ' + dBR(x.l.data_prevista) : ''}</small></span><span>${brl2(x.l.valor)}</span></div>`).join('')}
+      ${g && g.pix_chave ? `<div class="lin"><span>Pix · ${esc(PIX[g.pix_tipo] || '')}</span><span>${esc(g.pix_chave)} <button type="button" class="afi-mini" data-copiar="${esc(g.pix_chave)}">Copiar</button></span></div>` : '<div class="afi-motivo">Sem Pix cadastrado.</div>'}
+      ${falta.length ? `<div class="sub">${falta.length === 1 ? 'Uma parte espera' : falta.length + ' partes esperam'} a nota fiscal. Ela entra no pagamento da sexta seguinte à chegada da nota.</div>` : ''}
+      ${pagar && libs.length && g && g.pix_chave ? `<button type="button" class="ac-sec" data-pagar="${esc(id)}">Anexar comprovante e marcar ${brl2(totLib)} como pago</button>` : ''}
+      <button type="button" class="lin" data-af="${esc(id)}"><span>Ficha do afiliado</span><span><b class="seta">›</b></span></button></div>`; };
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Afiliados</button><h1 class="titulo" style="margin-top:6px">Pagamentos <em>da semana</em></h1>
+    <div class="sub">Comissão de afiliado é paga às sextas: a primeira sexta-feira depois de 30 dias do pagamento do cliente, se a nota fiscal já tiver chegado. Sem a nota, passa para a sexta seguinte à chegada dela.</div>
+    <div class="secao">Até esta sexta, ${dBR(sexta)}</div>
+    ${ate.length ? `<div class="lista afi-colista">${grupo(ate).map(g => linha(g, true)).join('')}</div>` : '<div class="vazio">Nada para pagar até esta sexta.</div>'}
+    <div class="secao">Próximas sextas</div>
+    ${depois.length ? `<div class="lista afi-colista">${grupo(depois).map(g => linha(g, false)).join('')}</div>` : '<div class="vazio">Nada previsto para as próximas sextas.</div>'}`;
+  $('voltar').onclick = () => X.irAfiliados(() => abrir(null));
+  P.querySelectorAll('[data-copiar]').forEach(b => b.onclick = () => copiar(X, b.dataset.copiar, 'Chave Pix copiada.'));
+  P.querySelectorAll('[data-af]').forEach(b => b.onclick = () => X.abrirAfiliado(b.dataset.af));
+  P.querySelectorAll('[data-pagar]').forEach(b => b.onclick = () => {
+    const card = b.closest('[data-pgp]'), pessoa = card.dataset.pgp, libs = card.dataset.libs.split(',').filter(Boolean);
+    const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,application/pdf';
+    i.onchange = async () => {
+      let f = i.files && i.files[0]; if (!f) return;
+      if (f.size > 15 * 1024 * 1024) { X.aviso('Arquivo acima de 15 MB.'); return; }
+      if (!await window.pergunta(`Marcar ${brl2(+card.dataset.valor)} como pago para ${nome(pessoa)}, com este comprovante, na data de hoje?`, { sim: 'Marcar como pago' })) return;
+      b.disabled = true; X.aviso('Enviando o comprovante...');
+      f = await reduzir(f);
+      const ext = (f.type === 'application/pdf' ? 'pdf' : f.type === 'image/png' ? 'png' : f.type === 'image/webp' ? 'webp' : 'jpg');
+      const path = `${pessoa}/comprovantes/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const up = await X.sb.storage.from('afiliados').upload(path, f, { contentType: f.type || 'application/octet-stream', upsert: false });
+      if (up.error) { b.disabled = false; X.aviso(X.limparTec('O comprovante não foi enviado: ' + up.error.message)); return; }
+      const lib = (A.liberacoes || []), erros = [];
+      for (const lid of libs) {
+        const l = lib.find(x => x.id === lid);
+        const { error } = await X.sb.rpc('afiliado_marcar_paga', { p_liberacao: lid, p_pago_em: hojeIso(), p_valor: +l.valor, p_comprovante: path });
+        if (error) erros.push(error.message);
+      }
+      limparCache();
+      X.aviso(erros.length ? X.limparTec('Algumas partes não foram marcadas: ' + erros[0]) : 'Pago. O afiliado recebe o aviso com o comprovante.');
+      tela(P, X);
+    };
+    i.click();
+  });
+}
+// imagem reduzida (lado maior 1600 px, JPEG), como em venda.js; PDF vai como está
+async function reduzir(file) {
+  if (!/^image\//.test(file.type) || /gif|svg/.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.82));
+    return b && b.size < file.size ? new File([b], 'comprovante.jpg', { type: 'image/jpeg' }) : file;
+  } catch (_) { return file; }
 }

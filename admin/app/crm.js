@@ -291,6 +291,7 @@ function telaFicha(P, X) {
       ${p.origem ? lin(temOrigem ? 'Origem antiga (texto)' : 'Origem', esc(p.origem)) : temOrigem ? '' : lin('Origem', 'Não informado')}
       ${ind && (!indN || ind.id !== indN.id) ? `<button class="lin" data-p="${ind.id}" style="width:100%"><span>${temOrigem ? 'Indicado por (antigo)' : 'Indicado por'}</span><span>${esc(ind.nome)} ›</span></button>` : ''}
       ${indicou.length ? `<div class="lin"><span>Indicou</span><span>${indicou.length} ${indicou.length === 1 ? 'pessoa' : 'pessoas'}</span></div>${indicou.map(x => `<button class="lin" data-p="${x.id}" style="width:100%"><span></span><span>${esc(x.nome)} ›</span></button>`).join('')}` : ''}
+      ${X.abrirAfiliado && indicou.length ? '<button class="lin" type="button" id="verAfiliado" style="width:100%"><span>Afiliado</span><span>Ver como afiliado ›</span></button>' : ''}
       ${parc ? lin('Afiliado', `${Number(parc.pct || 0).toLocaleString('pt-BR')}% de repasse${parc.evento ? ' · evento' : ''}${parc.ativo === false ? ' · inativo' : ''}`) + (verDocs && doc && doc.parceiro_pix ? lin('Pix', esc(doc.parceiro_pix)) : '') : ''}
       ${temOrigem && (!p.origem_canal || X.ADMIN) ? `<button class="sec" type="button" id="marcarOrigem" style="width:100%;margin-top:8px">${p.origem_canal ? 'Corrigir origem' : 'Marcar origem'}</button><div id="origemForm"></div>` : ''}
       ${temOrigem && p.origem_canal && !X.ADMIN ? '<div class="sub">A origem fica congelada depois de marcada. Para corrigir, peça a um administrador.</div>' : ''}
@@ -316,6 +317,7 @@ function telaFicha(P, X) {
   if ($('irPagarF')) $('irPagarF').onclick = () => X.irPagar();
   $('voltar').onclick = () => ir(X, 'lista');
   $('editarP').onclick = () => ir(X, 'editar', p.id);
+  if ($('verAfiliado')) $('verAfiliado').onclick = () => X.abrirAfiliado(p.id);
   if ($('marcarOrigem')) $('marcarOrigem').onclick = () => {
     const box = $('origemForm'); $('marcarOrigem').hidden = true;
     // na correção, o seletor já abre com a origem atual marcada
