@@ -983,6 +983,19 @@ export function observacoesDe(r, x, F) {
     F.forma === 'pix_cartao' ? (rs => `Pix + Cartão: ${rs(F.pix_valor)} no Pix + ${rs(F.cartao_liq)} recebido do cartão em ${F.parcelas || 1}x (cliente pagou ${rs(F.bruto)} no cartão; taxa da maquininha ${String(+F.taxa_pct || 0).replace('.', ',')}%: ${rs((+F.bruto || 0) - (+F.cartao_liq || 0))})`)(v => 'R$ ' + (+v || 0).toFixed(2).replace('.', ',')) : ''].filter(Boolean).join(' · ');
 }
 const ciaDe = (x) => ehVoo(x) ? (x.cia_voo && x.cia_voo !== x.cia_emissora ? `${x.cia_emissora} (voa ${x.cia_voo})` : (x.cia_emissora || '')) : (x.fornecedor || '');
+// "Indicação" da planilha: nome do parceiro ativo que indicou o cliente (ficha com origem "Indicação de parceiro" e quem
+// indicou ligado a um parceiro). A sincronização da planilha transforma esse nome no parceiro da venda, e o banco calcula
+// o repasse pelo percentual do cadastro do parceiro. Gestão de Milhas fica de fora: ela paga pela tabela de afiliado.
+const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const ehGestaoMilhas = (x) => [servicoPlanilha(x), x.nome, x.produto].some(v => /gest[a-z]*( de)? milhas?/.test(semAcento(v)));
+export function indicacaoDe(X, r, x) {
+  if (!r || !r.pessoa_id || (x && ehGestaoMilhas(x))) return '';
+  const P = X.D.pessoas || [], p = P.find(y => y.id === r.pessoa_id);
+  if (!p || p.origem_canal !== 'indicacao_parceiro' || !p.origem_indicado_por) return '';
+  const quem = P.find(y => y.id === p.origem_indicado_por);
+  const parc = quem && quem.parceiro_ref ? (X.D.parc || []).find(y => y.id === quem.parceiro_ref) : null;
+  return (parc && parc.nome) || '';
+}
 // linha da planilha de um serviço (sem o ID sistema e sem a data da negociação)
 function dadosLinha(X, r, IT, x, F) {
   // compra adicionada depois do Fechou: a linha usa o pagamento dessa compra, não o do fechamento
@@ -994,7 +1007,7 @@ function dadosLinha(X, r, IT, x, F) {
     'Email ou Produto': ehVoo(x) ? '' : (x.nome || x.produto), 'Cidade': x.destino || '',
     'Cia': ciaDe(x), 'Sobrenome': sobrenome(r.cliente), 'CPF (NF)': cpfNF(X, r, IT),
     'Origem': x.origem || '', 'Destino': x.destino || '', 'Comprador': r.cliente || '', 'Passageiros': +x.passageiros || 1,
-    'Contato': r.contato && !/@/.test(r.contato) ? r.contato : (p && p.celular) || '', 'Indicação': '',
+    'Contato': r.contato && !/@/.test(r.contato) ? r.contato : (p && p.celular) || '', 'Indicação': indicacaoDe(X, r, x),
     'Localizador': String(x.localizador || '').toUpperCase(),
     // emissão com milhas sem milhas e taxas informadas (custo digitado em reais, por exemplo o custo do dia da cotação):
     // o custo vai inteiro em Taxas, senão a planilha lê custo zero e o lucro fica igual à venda
