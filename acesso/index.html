@@ -123,6 +123,13 @@
     /* Vindo do app da operação: salvar na tela de início instala o app da operação, e não o painel do cliente */
     (function () {
       var n = new URLSearchParams(location.search).get('next') || '';
+      /* Vindo do Portal do Afiliado: salvar na tela de início instala o "Maktub Afiliado" */
+      if (/^\/afiliado\//.test(n)) {
+        document.getElementById('manifesto').href = '/afiliado/manifest.webmanifest';
+        var ta = document.createElement('meta'); ta.name = 'apple-mobile-web-app-title'; ta.content = 'Maktub Afiliado'; document.head.appendChild(ta);
+        var ca = document.createElement('meta'); ca.name = 'apple-mobile-web-app-capable'; ca.content = 'yes'; document.head.appendChild(ca);
+        return;
+      }
       if (!/^\/admin\//.test(n)) return;
       document.getElementById('manifesto').href = '/admin/app/manifest.webmanifest';
       var t = document.createElement('meta'); t.name = 'apple-mobile-web-app-title'; t.content = 'Maktub Op'; document.head.appendChild(t);
@@ -268,7 +275,7 @@
   const $ = (id) => document.getElementById(id);
   const isRecovery = /type=recovery/.test(location.hash) || new URLSearchParams(location.search).has('redefinir');
   const nextParam = new URLSearchParams(location.search).get('next') || '';
-  const destino = /^\/(painel|admin)\/?[\w\-\/.#]*$/.test(nextParam) ? nextParam : '/painel/';
+  const destino = /^\/(painel|admin|afiliado)\/?[\w\-\/.#]*$/.test(nextParam) ? nextParam : '/painel/';
  
   if (!EXIGIR_CODIGO) $('secureText').textContent = 'Conexão protegida. Seus dados ficam visíveis apenas para você e a equipe responsável pela sua carteira.';
  
@@ -300,10 +307,22 @@
   }
  
   // sem destino pedido: equipe vai para o app da operação, cliente vai para o painel
+  // e quem só é afiliado (sem painel de cliente) vai para o Portal do Afiliado
   async function irParaDestino() {
     let alvo = destino;
     if (!nextParam) {
       try { const { data } = await supabase.rpc('is_time'); if (data === true) alvo = '/admin/app/'; } catch (_) {}
+      if (alvo === '/painel/') {
+        try {
+          let convite = ''; try { convite = localStorage.getItem('mg_convite_afiliado') || ''; } catch (_) {}
+          const { data: afi } = await supabase.rpc('sou_afiliado');
+          if (afi === true || convite) {
+            const { data: { user } } = await supabase.auth.getUser();
+            const { data: cli } = await supabase.from('clientes').select('id').eq('id', user.id).maybeSingle();
+            if (!cli) alvo = '/afiliado/';
+          }
+        } catch (_) {}
+      }
     }
     location.replace(alvo);
   }

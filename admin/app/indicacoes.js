@@ -3,11 +3,13 @@
 // e 75b-complemento-origem.sql). Cada venda tem um único dono de origem: a origem de quem comprou.
 // Lucro sempre líquido para a Maktub (lucro_liquido da venda, que já desconta custo, imposto, comissão e repasse).
 // Direto: vendas de quem a pessoa indicou. Rede: vendas dos níveis seguintes, só informativa, nunca soma.
-// Comissão só no Direto. A comissão indireta não existe no sistema e aparece sempre como zero.
+// Comissão direta: repasse das viagens + comissão direta de afiliado na Gestão de Milhas. Comissão indireta: só na Gestão,
+// para quem indicou o afiliado (afiliado_comissoes, sql/005-portal-afiliado.sql). As comissões da Gestão não entram no lucro das
+// vendas (que vem só das emissões), então a conferência "soma por origem = lucro total" continua igual.
 
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
 export const ROTULO = {
-  internet: 'Internet', indicacao_cliente: 'Indicação de cliente', indicacao_parceiro: 'Indicação de parceiro',
+  internet: 'Internet', indicacao_cliente: 'Indicação de cliente', indicacao_parceiro: 'Indicação de afiliado',
   rede_socios: 'Rede dos sócios', prospeccao_ativa: 'Prospecção ativa', outros: 'Outros', registro_teste: 'Registro de teste'
 };
 const DETALHES = {
@@ -44,17 +46,20 @@ export function limparCache() { CACHE = null; }
 export const carregarDados = (X) => carregar(X);
 async function carregar(X) {
   if (CACHE && Date.now() - CACHE.em < 60000) return CACHE;
-  const [v, k, pa, at] = await Promise.all([
+  const [v, k, pa, at, ac] = await Promise.all([
     X.sb.from('emissoes').select('id,pessoa_id,data_negociacao,valor_receber,lucro_liquido,repasse,parceiro_id,parceiro_app,parceiro_pct,parceiro_pct_app,comprador,sobrenome,localizador,servico,servico_app,origem,destino').order('data_negociacao').limit(20000),
     X.sb.from('contratos').select('id,pessoa_id,cliente_id,status,assinado_em,cortesia:dados->cortesia').limit(5000),
     X.sb.from('parceiros').select('*').limit(5000),
-    X.sb.from('atendimentos').select('pessoa_id,origem,data').is('arquivado_em', null).not('pessoa_id', 'is', null).order('data').limit(20000)
+    X.sb.from('atendimentos').select('pessoa_id,origem,data').is('arquivado_em', null).not('pessoa_id', 'is', null).order('data').limit(20000),
+    // comissões de afiliado da Gestão (só a administração lê; para os demais volta vazio)
+    X.sb.from('afiliado_comissoes').select('afiliado_pessoa_id,cliente_pessoa_id,via_pessoa_id,tipo,valor,status,criado_em').limit(20000)
   ]);
   CACHE = {
     vendas: v.error ? (X.D.emissoes || []).filter(e => !e.outra) : (v.data || []),
     contratos: k.error ? [] : (k.data || []),
     parceiros: pa.error || !(pa.data || []).length ? (X.D.parceirosAdm && X.D.parceirosAdm.length ? X.D.parceirosAdm : (X.D.parc || [])) : pa.data,
     atend: at.error ? (X.D.reunioes || []).filter(r => r.pessoa_id) : (at.data || []),
+    comAfi: ac.error ? [] : (ac.data || []),
     erroVendas: v.error ? v.error.message : null, em: Date.now()
   };
   return CACHE;
@@ -419,8 +424,13 @@ export function calcular(D, C, ini, fim) {
     return { id, q, indicou: dir.length, fecharam: dir.filter(fechou).length, vendas: vd.length, fat: somaF(vd), luc: somaL(vd),
       com: r2(vd.filter(e => ref && efetivo(e) === ref).reduce((t, e) => t + (+e.repasse || 0), 0)), gestao: gest.length, cortesia: gest.filter(k => k.cortesia === true || k.cortesia === 'true').length, rede: somaL(rd) };
   }).filter(x => !x.orfao).sort((a, b) => b.luc - a.luc || b.vendas - a.vendas || a.q.nome.localeCompare(b.q.nome, 'pt-BR'));
+  // comissões de afiliado da Gestão no período (pela data em que nasceram); canceladas e zeradas ficam de fora
+  const comAfi = (C.comAfi || []).filter(c => c.status !== 'cancelada' && c.status !== 'zerada' && noPer(c.criado_em));
+  const afiDe = (id, tipo) => r2(comAfi.filter(c => c.afiliado_pessoa_id === id && c.tipo === tipo).reduce((t, c) => t + (+c.valor || 0), 0));
+  ranking.forEach(x => { x.comG = afiDe(x.id, 'direta'); x.indi = afiDe(x.id, 'indireta'); x.comT = r2(x.com + x.comG); });
+  const indiDe = (raiz, cliente) => r2(comAfi.filter(c => c.tipo === 'indireta' && c.afiliado_pessoa_id === raiz && c.cliente_pessoa_id === cliente).reduce((t, c) => t + (+c.valor || 0), 0));
   const orfaos = [...filhos.keys()].filter(id => !porId.has(id)).reduce((t, id) => t + filhos.get(id).length, 0);
-  return { vendas, por, total, somaOrigens, ranking, filhos, porId, vendasDe, orfaos };
+  return { vendas, por, total, somaOrigens, ranking, filhos, porId, vendasDe, orfaos, indiDe };
 }
 
 // ---------- tela: Indicações ----------
@@ -451,14 +461,14 @@ export async function telaIndicacoes(P, X, opt = {}) {
   const linha = (k) => { const x = R.por[k], v = V ? x.l : x.n; const barra = BARRAS.includes(k);
     if (!barra && !v) return '';
     return `<div class="ind-or"><div class="t"><span>${ROT_LINHA[k]}</span><span>${V ? brl2(x.l) : x.n + (x.n === 1 ? ' venda' : ' vendas')}${barra && base ? ' · ' + Math.round(v / base * 100) + '%' : ''}</span></div>${barra ? `<div class="b"><i style="width:${Math.max(0, v) / maxL * 100}%"></i></div>` : ''}</div>`; };
-  const tot = R.ranking.reduce((a, x) => ({ indicou: a.indicou + x.indicou, fecharam: a.fecharam + x.fecharam, vendas: a.vendas + x.vendas, fat: a.fat + x.fat, luc: a.luc + x.luc, com: a.com + x.com, gestao: a.gestao + x.gestao }), { indicou: 0, fecharam: 0, vendas: 0, fat: 0, luc: 0, com: 0, gestao: 0 });
+  const tot = R.ranking.reduce((a, x) => ({ indicou: a.indicou + x.indicou, fecharam: a.fecharam + x.fecharam, vendas: a.vendas + x.vendas, fat: a.fat + x.fat, luc: a.luc + x.luc, com: a.com + x.comT, indi: a.indi + x.indi, gestao: a.gestao + x.gestao }), { indicou: 0, fecharam: 0, vendas: 0, fat: 0, luc: 0, com: 0, indi: 0, gestao: 0 });
   const conv = (x) => x.indicou ? Math.round(x.fecharam / x.indicou * 100) + '%' : '-';
   const arv = ARV && R.porId.get(ARV);
   const noArv = (p, nivel, vistos) => {
     if (vistos.has(p.id) || nivel > 6) return ''; vistos.add(p.id);
     const vd = R.vendasDe(p.id), fs = R.filhos.get(p.id) || [];
     return `<div class="ind-no"><div class="n">${esc(p.nome)} <span class="ind-tag">${nivel === 1 ? 'Direto' : 'Rede'}</span>${p.origem_canal ? `<span class="ind-tag">${esc(ROTULO[p.origem_canal] || p.origem_canal)}</span>` : ''}</div>
-      <div class="s">${vd.length} ${vd.length === 1 ? 'venda' : 'vendas'} no período${V && vd.length ? ' · lucro da Maktub ' + brl2(vd.reduce((t, e) => t + (+e.lucro_liquido || 0), 0)) + ' · repasse ' + brl2(vd.reduce((t, e) => t + (+e.repasse || 0), 0)) : ''}${nivel > 1 ? ' · comissão indireta R$ 0,00' : ''}</div>
+      <div class="s">${vd.length} ${vd.length === 1 ? 'venda' : 'vendas'} no período${V && vd.length ? ' · lucro da Maktub ' + brl2(vd.reduce((t, e) => t + (+e.lucro_liquido || 0), 0)) + ' · repasse ' + brl2(vd.reduce((t, e) => t + (+e.repasse || 0), 0)) : ''}${nivel === 2 && V ? ' · comissão indireta da Gestão ' + brl2(R.indiDe(ARV, p.id)) : nivel > 2 ? ' · sem comissão (a indireta vai só até o 2º nível)' : ''}</div>
       ${fs.map(f => noArv(f, nivel + 1, vistos)).join('')}</div>`;
   };
   P.innerHTML = `${emb ? '' : `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">Indicações <em>e origem</em></h1>
@@ -480,7 +490,7 @@ export async function telaIndicacoes(P, X, opt = {}) {
       </section>
       <section class="bloco" style="margin-top:0"><h2>Indicação no período</h2>
         <div class="lin"><span>${V ? 'Lucro vindo de indicação' : 'Vendas vindas de indicação'}</span><span>${V ? brl2(R.por.indicacao_cliente.l + R.por.indicacao_parceiro.l) : R.por.indicacao_cliente.n + R.por.indicacao_parceiro.n}</span></div>
-        ${V ? `<div class="lin"><span>Comissão direta paga</span><span>${brl2(tot.com)}</span></div><div class="lin"><span>Comissão indireta</span><span>R$ 0,00</span></div>` : ''}
+        ${V ? `<div class="lin"><span>Comissão direta</span><span>${brl2(tot.com)}</span></div><div class="lin"><span>Comissão indireta (Gestão)</span><span>${brl2(tot.indi)}</span></div>` : ''}
         <div class="lin"><span>Contratos de Gestão trazidos</span><span>${tot.gestao}</span></div>
         <div class="lin"><span>Rede dos sócios</span><span>${V ? brl2(R.por.rede_socios.l) : R.por.rede_socios.n}</span></div>
         <div class="ind-nota">A Rede dos sócios mostra quanto ainda depende do contato pessoal da Isadora e do Matheus.</div>
@@ -488,16 +498,16 @@ export async function telaIndicacoes(P, X, opt = {}) {
     </div>
     <section class="bloco"><h2>Quem indica · ordenado pelo ${V ? 'lucro Direto' : 'número de vendas'}</h2>
       ${R.ranking.length ? `<div class="ind-tabw"><table class="ind-tab"><thead><tr><th>Quem indica</th><th>Indicou</th><th>Fecharam</th><th>Conversão</th><th>Vendas</th>${V ? '<th>Faturamento</th><th>Lucro da Maktub</th><th>Comissão direta</th><th>Comissão indireta</th>' : ''}<th>Gestão</th>${V ? '<th class="rede">Rede gerada (informativo)</th>' : ''}</tr></thead><tbody>
-        ${R.ranking.slice(0, IND_TODOS ? R.ranking.length : 5).map(x => `<tr><td class="n"><button data-arv="${x.id}">${esc(x.q.nome)} ›</button></td><td>${x.indicou}</td><td>${x.fecharam}</td><td>${conv(x)}</td><td>${x.vendas}</td>${V ? `<td>${brlC(x.fat)}</td><td><b>${brl2(x.luc)}</b></td><td>${brl2(x.com)}</td><td>R$ 0,00</td>` : ''}<td>${x.gestao}${x.cortesia ? ` (${x.cortesia} cortesia)` : ''}</td>${V ? `<td class="rede">${brl2(x.rede)}</td>` : ''}</tr>`).join('')}
-        <tr class="tot"><td>Total da empresa</td><td>${tot.indicou}</td><td>${tot.fecharam}</td><td>${conv(tot)}</td><td>${tot.vendas}</td>${V ? `<td>${brlC(tot.fat)}</td><td>${brl2(tot.luc)}</td><td>${brl2(tot.com)}</td><td>R$ 0,00</td>` : ''}<td>${tot.gestao}</td>${V ? '<td class="rede">não soma</td>' : ''}</tr>
+        ${R.ranking.slice(0, IND_TODOS ? R.ranking.length : 5).map(x => `<tr><td class="n"><button data-arv="${x.id}">${esc(x.q.nome)} ›</button></td><td>${x.indicou}</td><td>${x.fecharam}</td><td>${conv(x)}</td><td>${x.vendas}</td>${V ? `<td>${brlC(x.fat)}</td><td><b>${brl2(x.luc)}</b></td><td>${brl2(x.comT)}</td><td>${brl2(x.indi)}</td>` : ''}<td>${x.gestao}${x.cortesia ? ` (${x.cortesia} cortesia)` : ''}</td>${V ? `<td class="rede">${brl2(x.rede)}</td>` : ''}</tr>`).join('')}
+        <tr class="tot"><td>Total da empresa</td><td>${tot.indicou}</td><td>${tot.fecharam}</td><td>${conv(tot)}</td><td>${tot.vendas}</td>${V ? `<td>${brlC(tot.fat)}</td><td>${brl2(tot.luc)}</td><td>${brl2(tot.com)}</td><td>${brl2(tot.indi)}</td>` : ''}<td>${tot.gestao}</td>${V ? '<td class="rede">não soma</td>' : ''}</tr>
       </tbody></table></div>
       <div class="ind-cards">${R.ranking.slice(0, IND_TODOS ? R.ranking.length : 5).map(x => `<div class="ind-c"><div class="c1"><button data-arv="${x.id}">${esc(x.q.nome)} ›</button>${V ? `<span>${brlC(x.luc)}</span>` : ''}</div>
-        <div class="c2">indicou ${x.indicou} · fecharam ${x.fecharam} (${conv(x)}) · ${x.vendas} ${x.vendas === 1 ? 'venda' : 'vendas'}${V ? ` · faturamento ${brlC(x.fat)} · comissão direta ${brl2(x.com)} · indireta R$ 0,00` : ''} · Gestão ${x.gestao}</div>
+        <div class="c2">indicou ${x.indicou} · fecharam ${x.fecharam} (${conv(x)}) · ${x.vendas} ${x.vendas === 1 ? 'venda' : 'vendas'}${V ? ` · faturamento ${brlC(x.fat)} · comissão direta ${brl2(x.comT)} · indireta ${brl2(x.indi)}` : ''} · Gestão ${x.gestao}</div>
         ${V ? `<div class="c3">Rede gerada: ${brl2(x.rede)} (informativo, já contado em outra pessoa)</div>` : ''}</div>`).join('')}
-        <div class="ind-c"><div class="c1"><b style="color:var(--tinta)">Total da empresa</b>${V ? `<span>${brlC(tot.luc)}</span>` : ''}</div><div class="c2">${tot.vendas} vendas${V ? ` · comissão direta ${brl2(tot.com)} · comissão indireta R$ 0,00` : ''} · a Rede não soma</div></div></div>`
+        <div class="ind-c"><div class="c1"><b style="color:var(--tinta)">Total da empresa</b>${V ? `<span>${brlC(tot.luc)}</span>` : ''}</div><div class="c2">${tot.vendas} vendas${V ? ` · comissão direta ${brl2(tot.com)} · comissão indireta ${brl2(tot.indi)}` : ''} · a Rede não soma</div></div></div>`
       : '<div class="vazio">Ninguém com indicação marcada ainda. As indicações aparecem aqui conforme a equipe marca as origens.</div>'}
       ${!IND_TODOS && R.ranking.length > 5 ? `<button type="button" class="ac-sec" id="indTodos">Ver todos os ${R.ranking.length}</button>` : ''}
-      <div class="ind-nota">Indicou, fecharam e conversão contam desde o início. Vendas, ${V ? 'faturamento, lucro, comissão e ' : ''}Gestão seguem o período (Gestão pela data de assinatura do contrato). Toque no nome para ver a árvore.${R.orfaos ? ` ${R.orfaos} ${R.orfaos === 1 ? 'pessoa aponta' : 'pessoas apontam'} para uma ficha de quem indicou que não existe mais: um administrador precisa corrigir.` : ''}</div>
+      <div class="ind-nota">Indicou, fecharam e conversão contam desde o início. Vendas, ${V ? 'faturamento, lucro, comissão e ' : ''}Gestão seguem o período (Gestão pela data de assinatura do contrato). ${V ? 'Comissão direta: repasse das viagens mais a comissão de afiliado da Gestão de Milhas. Comissão indireta: só na Gestão, para quem indicou o afiliado. As da Gestão contam pela data em que nasceram (contrato assinado), sem as canceladas e zeradas, e não mudam o lucro das vendas. ' : ''}Toque no nome para ver a árvore.${R.orfaos ? ` ${R.orfaos} ${R.orfaos === 1 ? 'pessoa aponta' : 'pessoas apontam'} para uma ficha de quem indicou que não existe mais: um administrador precisa corrigir.` : ''}</div>
     </section>`;
   if (!emb) {
     $('voltar').onclick = () => X.ir('mais');

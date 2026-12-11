@@ -184,7 +184,7 @@ export function deQualificacao(q, so) {
   if (q.viagens || so.viagens_ano) r.viagens_ano = q.viagens || so.viagens_ano;
   if (q.objetivo || so.objetivo) r.viagens_12m = q.objetivo || so.objetivo;
   if (q.decisor) r.decisor = q.decisor;
-  if (so.como_conheceu || so.indicado_por) r.como_chegou = [so.como_conheceu, so.indicado_por ? 'indicação de ' + so.indicado_por : ''].filter(Boolean).join(', ');
+  if (so.como_conheceu || so.indicado_por || so.ref_afiliado) r.como_chegou = [so.como_conheceu, so.indicado_por ? 'indicação de ' + so.indicado_por : '', so.ref_afiliado ? 'link de afiliado, código ' + so.ref_afiliado : ''].filter(Boolean).join(', ');
   return r;
 }
 // o que a proposta com IA, a calculadora e a regra de passar ao closer leem (qualificacao), a partir do diagnóstico
