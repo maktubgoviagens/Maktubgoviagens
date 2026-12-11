@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="pt-BR" data-modo="publicado">
+<head>
+  <!--
+    Portal do Afiliado Maktub Go (/afiliado/)
+    - Só para afiliados: cada um vê apenas os próprios dados (as funções afiliado_* do banco filtram pelo login).
+    - Ser afiliado não dá acesso ao app da equipe (/admin/). O app depende só da tabela "equipe".
+    - Login pelo mesmo /acesso/ do painel (senha e código por e-mail). Primeiro acesso pelo link do convite.
+    - Instalável: manifest e service worker próprios, nome "Maktub Afiliado".
+    - Blocos com a classe so-rascunho ficam escondidos com data-modo="publicado" (regulamento, até o texto chegar).
+  -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#193826" />
+  <title>Portal do Afiliado | Maktub Go</title>
+  <link rel="manifest" href="/afiliado/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/ativos/app-icon-180.png" />
+  <meta name="apple-mobile-web-app-title" content="Maktub Afiliado" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root{--verde:#193826;--dourado:#715E32;--dourado-claro:#B49755;--linha:#A88B4A;--fundo:#F7F3EA;--creme:#EBE0C4;--texto:#2B2B26;--suave:#5c5c55;--borda:rgba(25,56,38,.12);--erro:#9b3d2e}
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html[data-modo="publicado"] .so-rascunho{display:none !important}
+    body{background:var(--fundo);color:var(--texto);font-family:'Jost',sans-serif;font-size:16px;line-height:1.6;min-height:100vh}
+    a{color:inherit}
+    button{font-family:inherit}
+    [hidden]{display:none !important}
+    h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:500;color:var(--verde);line-height:1.15}
+    h1 em,h2 em,h3 em{font-style:italic;color:var(--dourado)}
+    h1{font-size:36px}
+    h2{font-size:28px}
+    h3{font-size:22px}
+    .rot{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--dourado);font-weight:600}
+
+    /* carregando */
+    .carregando{position:fixed;inset:0;background:var(--fundo);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:50}
+    .carregando img{width:56px}
+    .carregando p{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--suave)}
+    .giro{width:28px;height:28px;border:2px solid var(--creme);border-top-color:var(--linha);border-radius:50%;animation:giro 1s linear infinite}
+    @keyframes giro{to{transform:rotate(360deg)}}
+    @media (prefers-reduced-motion:reduce){.giro{animation:none}}
+
+    /* telas simples (convite, sem vínculo) */
+    .simples{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 20px}
+    .simples .caixa{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:36px 28px;max-width:460px;width:100%}
+    .simples .caixa img{display:block;width:48px;margin-bottom:22px}
+    .simples h1{margin:8px 0 12px}
+    .simples p{color:var(--suave);margin-bottom:18px}
+
+    /* botões e campos */
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 22px;border-radius:12px;border:1px solid var(--verde);background:transparent;color:var(--verde);font-size:16px;font-weight:500;cursor:pointer;text-decoration:none}
+    .btn.cheio{background:var(--verde);color:#fff}
+    .btn.largo{width:100%}
+    .btn:disabled{opacity:.55;cursor:default}
+    .btn.peq{min-height:40px;padding:8px 16px}
+    .campo{margin-bottom:16px}
+    .campo label{display:block;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--suave);font-weight:600;margin-bottom:6px}
+    .campo input,.campo select{width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--borda);border-radius:12px;background:#fff;font-family:inherit;font-size:16px;color:var(--texto)}
+    .campo input:focus,.campo select:focus{outline:2px solid var(--linha);outline-offset:1px}
+    .marca{display:flex;gap:10px;align-items:flex-start;font-size:16px;margin-bottom:16px;cursor:pointer}
+    .marca input{width:20px;height:20px;margin-top:3px;accent-color:var(--verde);flex-shrink:0}
+    .aviso-erro{color:var(--erro);font-size:16px;margin:4px 0 12px}
+    .aviso-ok{color:var(--verde);font-size:16px;margin:4px 0 12px}
+    .nota{font-size:16px;color:var(--suave);line-height:1.55}
+
+    /* layout do portal */
+    .portal{min-height:100vh}
+    .lado{display:none}
+    .topo{position:sticky;top:0;z-index:20;background:var(--verde);color:#fff;display:flex;align-items:center;gap:12px;padding:14px 18px;padding-top:max(14px,env(safe-area-inset-top))}
+    .topo img{width:32px}
+    .topo .nm{display:flex;flex-direction:column;line-height:1.2;flex:1;min-width:0}
+    .topo .nm b{font-size:13px;letter-spacing:.18em;text-transform:uppercase;font-weight:600}
+    .topo .nm span{font-size:13px;color:var(--dourado-claro)}
+    .conteudo{padding:24px 18px 110px;max-width:880px;margin:0 auto}
+    .abas{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--borda);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
+    .abas button{background:none;border:none;padding:10px 4px 12px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;color:var(--suave);cursor:pointer}
+    .abas button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+    .abas button.on{color:var(--verde);font-weight:600}
+    .abas button.on svg{stroke:var(--dourado)}
+
+    @media (min-width:900px){
+      .portal{display:grid;grid-template-columns:270px 1fr}
+      .topo,.abas{display:none}
+      .lado{display:flex;flex-direction:column;background:var(--verde);color:#fff;padding:32px 22px;position:sticky;top:0;height:100vh}
+      .lado .logo{display:flex;align-items:center;gap:12px;margin-bottom:36px;text-decoration:none}
+      .lado .logo img{width:40px}
+      .lado .logo b{display:block;font-size:13px;letter-spacing:.18em;text-transform:uppercase;font-weight:600}
+      .lado .logo span{display:block;font-size:13px;color:var(--dourado-claro)}
+      .lado nav{display:flex;flex-direction:column;gap:2px;flex:1}
+      .lado nav button{background:none;border:none;border-left:2px solid transparent;color:rgba(255,255,255,.78);text-align:left;padding:11px 14px;font-size:16px;cursor:pointer;border-radius:0 12px 12px 0}
+      .lado nav button:hover{background:rgba(255,255,255,.05);color:#fff}
+      .lado nav button.on{border-left-color:var(--dourado-claro);color:var(--dourado-claro);background:rgba(180,151,85,.1)}
+      .lado .pe{border-top:1px solid rgba(168,139,74,.35);padding-top:18px;display:flex;flex-direction:column;gap:10px}
+      .lado .pe .quem{font-size:16px}
+      .lado .pe a,.lado .pe button{background:none;border:none;color:var(--dourado-claro);font-size:16px;text-align:left;cursor:pointer;padding:0;text-decoration:none}
+      .conteudo{padding:44px 56px 64px;margin:0;max-width:960px}
+      .lado{align-self:start}
+      h1{font-size:48px}
+    }
+
+    /* blocos do conteúdo */
+    .cab{margin-bottom:24px}
+    .cab h1{margin-top:6px}
+    .cab p{color:var(--suave);margin-top:8px}
+    .bloco{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:22px 20px;margin-bottom:18px}
+    .bloco.creme{background:var(--creme);border-color:transparent}
+    .bloco h3{margin-bottom:10px}
+    .bloco > .rot{display:block;margin-bottom:12px}
+    .numeros{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+    .num{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:16px}
+    .num .r{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--suave);font-weight:600}
+    .num .v{font-family:'Cormorant Garamond',serif;font-size:28px;color:var(--verde);line-height:1.2;margin-top:4px}
+    .num .v.data{font-size:22px}
+    @media (min-width:900px){.numeros{grid-template-columns:repeat(4,1fr)}}
+    .link-ref{display:flex;flex-direction:column;gap:10px}
+    .link-ref code{display:block;background:var(--fundo);border:1px solid var(--borda);border-radius:12px;padding:12px 14px;font-family:inherit;font-size:16px;word-break:break-all;color:var(--verde)}
+    .link-ref .acoes{display:flex;gap:10px;flex-wrap:wrap}
+    .link-ref .acoes .btn{flex:1;min-width:140px}
+    .barra{height:8px;background:var(--creme);border-radius:999px;overflow:hidden;margin:6px 0 4px}
+    .barra i{display:block;height:100%;background:var(--linha);border-radius:999px}
+    .meta-lin{margin-bottom:14px}
+    .meta-lin .t{display:flex;justify-content:space-between;gap:10px;font-size:16px}
+    .lista{list-style:none}
+    .lista li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--borda)}
+    .lista li:last-child{border-bottom:none}
+    .lista .q{min-width:0}
+    .lista .q b{display:block;font-weight:500}
+    .lista .q span{font-size:13px;color:var(--suave)}
+    .chip{display:inline-block;font-size:13px;padding:3px 12px;border-radius:999px;background:var(--creme);color:var(--verde);white-space:nowrap;font-weight:500}
+    .chip.ok{background:var(--verde);color:#fff}
+    .chip.ouro{background:transparent;border:1px solid var(--linha);color:var(--dourado)}
+    .chip.apagado{background:#efece4;color:var(--suave)}
+    .checklist{list-style:none;margin:6px 0 16px}
+    .checklist li{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
+    .checklist li i{flex-shrink:0;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--linha);display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;color:#fff;margin-top:1px}
+    .checklist li.feito i{background:var(--verde);border-color:var(--verde)}
+    .com{border:1px solid var(--borda);border-radius:12px;padding:16px;margin-bottom:12px;background:#fff}
+    .com .l1{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+    .com .l1 b{font-weight:500}
+    .com .val{font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--verde);white-space:nowrap}
+    .com .sub{font-size:13px;color:var(--suave);margin-top:2px}
+    .com .mot{font-size:16px;color:var(--suave);margin-top:8px}
+    .com .libs{margin-top:10px;border-top:1px dashed var(--borda);padding-top:8px}
+    .com .lib{display:flex;justify-content:space-between;gap:10px;font-size:16px;padding:4px 0;flex-wrap:wrap}
+    .com .lib a{color:var(--dourado);font-size:16px}
+    .aviso{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--borda)}
+    .aviso:last-child{border-bottom:none}
+    .aviso .ponto{width:8px;height:8px;border-radius:50%;background:var(--linha);margin-top:9px;flex-shrink:0}
+    .aviso.visto .ponto{background:var(--creme)}
+    .aviso b{display:block;font-weight:500}
+    .aviso span{font-size:16px;color:var(--suave)}
+    .aviso small{display:block;font-size:13px;color:var(--suave)}
+    .alerta{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:var(--creme);border-radius:12px;padding:16px;margin-bottom:18px}
+    .mais-lista{list-style:none;background:#fff;border:1px solid var(--borda);border-radius:12px;overflow:hidden;margin-bottom:18px}
+    .mais-lista li + li{border-top:1px solid var(--borda)}
+    .mais-lista button,.mais-lista a{display:flex;justify-content:space-between;align-items:center;width:100%;padding:16px 18px;background:none;border:none;font-size:16px;color:var(--texto);text-decoration:none;cursor:pointer;text-align:left}
+    .mais-lista .seta{color:var(--dourado)}
+    .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--verde);color:#fff;padding:12px 20px;border-radius:12px;font-size:16px;z-index:60;max-width:calc(100% - 32px);text-align:center}
+    @media (min-width:900px){.toast{bottom:32px}}
+    .vazio{color:var(--suave);padding:6px 0}
+    .duas{display:grid;gap:0 14px}
+    @media (min-width:600px){.duas{grid-template-columns:1fr 1fr}}
+  </style>
+</head>
+<body>
+
+<div class="carregando" id="carregando">
+  <img src="/ativos/simbolo-verde.png" alt="Maktub Go" />
+  <div class="giro"></div>
+  <p>Carregando o portal</p>
+</div>
+
+<!-- Primeiro acesso pelo convite -->
+<section class="simples" id="telaConvite" hidden>
+  <div class="caixa">
+    <img src="/ativos/simbolo-verde.png" alt="Maktub Go" />
+    <span class="rot">Portal do Afiliado</span>
+    <div id="conviteCorpo"></div>
+  </div>
+</section>
+
+<!-- Logado, mas sem cadastro de afiliado ligado -->
+<section class="simples" id="telaSemVinculo" hidden>
+  <div class="caixa">
+    <img src="/ativos/simbolo-verde.png" alt="Maktub Go" />
+    <span class="rot">Portal do Afiliado</span>
+    <h1>Quase <em>lá.</em></h1>
+    <p id="semVinculoTexto">Este login ainda não está ligado a um cadastro de afiliado. Abra o link do convite que a equipe Maktub Go enviou para você, ou fale com a equipe.</p>
+    <p class="aviso-erro" id="semVinculoErro" hidden></p>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <a class="btn cheio largo" target="_blank" rel="noopener" href="https://wa.me/5521976275225?text=Ol%C3%A1!%20Quero%20acessar%20o%20Portal%20do%20Afiliado%20Maktub%20Go.">Falar com a equipe</a>
+      <a class="btn largo" id="semVinculoPainel" href="/painel/" hidden>Meu painel de cliente</a>
+      <button class="btn largo" type="button" data-sair>Sair</button>
+    </div>
+  </div>
+</section>
+
+<!-- Portal -->
+<div class="portal" id="portal" hidden>
+  <aside class="lado">
+    <a class="logo" href="/afiliado/">
+      <img src="/ativos/simbolo-creme.png" alt="Maktub Go" />
+      <div><b>Maktub Go</b><span>Portal do Afiliado</span></div>
+    </a>
+    <nav id="navLado">
+      <button type="button" data-ir="inicio">Início</button>
+      <button type="button" data-ir="indicacoes">Minhas indicações</button>
+      <button type="button" data-ir="rede">Minha rede</button>
+      <button type="button" data-ir="extrato">Extrato</button>
+      <button type="button" data-ir="dados">Meus dados</button>
+    </nav>
+    <div class="pe">
+      <div class="quem" id="ladoNome"></div>
+      <a href="/painel/" data-so-cliente hidden>Meu painel de cliente</a>
+      <button type="button" data-sair>Sair</button>
+    </div>
+  </aside>
+
+  <header class="topo">
+    <img src="/ativos/simbolo-creme.png" alt="Maktub Go" />
+    <div class="nm"><b>Maktub Afiliado</b><span id="topoNome"></span></div>
+  </header>
+
+  <main class="conteudo" id="conteudo"></main>
+
+  <nav class="abas" id="abas">
+    <button type="button" data-ir="inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</button>
+    <button type="button" data-ir="indicacoes"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Indicações</button>
+    <button type="button" data-ir="extrato"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/></svg>Extrato</button>
+    <button type="button" data-ir="mais"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>Mais</button>
+  </nav>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module">
+  import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+
+  // Mesma configuração do /acesso/ e do /painel/
+  const EXIGIR_CODIGO = true;
+  const SUPABASE_URL = 'https://qzrpvavhgtklacsbhlfi.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_gKIXLgYTXCSZjNjc5Xcd4Q_EqVBdiSE';
+  const SITE = 'https://maktubgo.com.br';
+  const CHAVE_CONVITE = 'mg_convite_afiliado';
+  // Mesma chave de notificação do painel e do app da equipe
+  const VAPID = 'BC3X1jCIe3UoWoPDk9q857kykbSiRbJQQZ8gNhf2fmHiCFDlWgzNMzrIXhwRPdytmYqcfLgz7zlsPy27HodS7EQ';
+
+  const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const dataBr = (d) => { if (!d) return ''; const [a, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}/${m}/${a}`; };
+  const lerConvite = () => { try { return localStorage.getItem(CHAVE_CONVITE) || ''; } catch (_) { return ''; } };
+  const guardarConvite = (t) => { try { if (t) localStorage.setItem(CHAVE_CONVITE, t); else localStorage.removeItem(CHAVE_CONVITE); } catch (_) {} };
+  let toastT = 0;
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200); }
+  function pronto() { $('carregando').hidden = true; }
+
+  const jwtAmr = (token) => {
+    try { const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return (p.amr || []).map(a => a.method); }
+    catch (_) { return []; }
+  };
+  const sessaoValida = (s) => !!s && (!EXIGIR_CODIGO || jwtAmr(s.access_token).some(m => m === 'otp' || m === 'magiclink'));
+  const irLogin = () => location.replace('/acesso/?next=/afiliado/');
+
+  async function sair() {
+    try { const reg = await navigator.serviceWorker?.getRegistration('/afiliado/'); const s = reg && await reg.pushManager.getSubscription(); if (s) { await supabase.rpc('afiliado_push_remover', { p_endpoint: s.endpoint }); await s.unsubscribe(); } } catch (_) {}
+    await supabase.auth.signOut({ scope: 'local' });
+    location.replace('/acesso/');
+  }
+  document.querySelectorAll('[data-sair]').forEach(b => b.addEventListener('click', sair));
+
+  // ===================== Primeiro acesso pelo convite =====================
+  async function telaConvite(token) {
+    $('telaConvite').hidden = false; pronto();
+    const C = $('conviteCorpo');
+    let info = null;
+    try { const { data } = await supabase.rpc('afiliado_convite_ver', { p_token: token }); info = data; } catch (_) {}
+    if (!info || !info.valido) {
+      C.innerHTML = `<h1>Convite <em>vencido.</em></h1><p>Este convite não vale mais. Peça um novo para a equipe Maktub Go.</p>
+        <a class="btn largo" target="_blank" rel="noopener" href="https://wa.me/5521976275225?text=Ol%C3%A1!%20Meu%20convite%20do%20Portal%20do%20Afiliado%20venceu.">Falar com a equipe</a>`;
+      return;
+    }
+    guardarConvite(token);
+    C.innerHTML = `<h1>Olá, <em>${esc(info.nome || '')}.</em></h1>
+      <p>Que bom ter você com a gente. Aqui você acompanha suas indicações, sua rede e suas comissões da Gestão de Milhas Maktub Go.</p>
+      <form id="formConvite" novalidate>
+        <div class="campo"><label for="cvEmail">Seu e-mail</label><input type="email" id="cvEmail" autocomplete="email" inputmode="email" required /></div>
+        <p class="aviso-erro" id="cvErro" hidden></p>
+        <button class="btn cheio largo" type="submit" id="cvBtn">Criar meu acesso</button>
+      </form>
+      <p class="nota" style="margin-top:16px">Já entra no painel da Maktub Go? <a href="/acesso/?next=/afiliado/">Entre com o mesmo e-mail</a>.</p>`;
+    $('formConvite').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = $('cvEmail').value.trim().toLowerCase();
+      const erro = (m) => { $('cvErro').textContent = m; $('cvErro').hidden = false; };
+      $('cvErro').hidden = true;
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return erro('Confira o e-mail.');
+      $('cvBtn').disabled = true;
+      try {
+        const { data, error } = await supabase.functions.invoke('afiliado-criar-login', { body: { token, email } });
+        if (error || !data || !data.ok) {
+          let m = data && data.erro;
+          try { if (!m && error && error.context) m = (await error.context.json()).erro; } catch (_) {}
+          throw new Error(m || 'Não foi possível criar o acesso agora. Tente de novo em instantes.');
+        }
+        if (data.login_novo) {
+          const { error: eR } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/acesso/?redefinir=1' });
+          if (eR) throw new Error('Criamos o seu acesso, mas o e-mail não saiu. Em "Esqueci a senha", no login, peça de novo.');
+          C.innerHTML = `<h1>Confira o seu <em>e-mail.</em></h1>
+            <p>Enviamos um link para <b>${esc(email)}</b>. Abra o link para criar a sua senha. Depois, entre com o e-mail e a senha nova e confirme o código que chega no e-mail.</p>
+            <p class="nota">Se não encontrar, olhe também a caixa de spam.</p>`;
+        } else {
+          C.innerHTML = `<h1>Você já tem <em>acesso.</em></h1>
+            <p>Este e-mail já entra na Maktub Go. Entre com ele e a sua senha para abrir o Portal do Afiliado.</p>
+            <a class="btn cheio largo" href="/acesso/?next=/afiliado/">Entrar</a>`;
+        }
+      } catch (err) { erro(err.message); $('cvBtn').disabled = false; }
+    });
+  }
+
+  // ===================== Portal =====================
+  let EU = null, RES = null, view = 'inicio';
+  const C = () => $('conteudo');
+
+  async function iniciar() {
+    const url = new URL(location.href);
+    const tokenUrl = (url.searchParams.get('convite') || '').trim();
+    const { data: { session } } = await supabase.auth.getSession();
+    const valida = sessaoValida(session);
+    if (session && !valida) await supabase.auth.signOut({ scope: 'local' });
+    try {
+      if (valida && localStorage.getItem('mg_sessao_temporaria') === '1' && !sessionStorage.getItem('mg_aba_ativa')) {
+        await supabase.auth.signOut({ scope: 'local' }); return irLogin();
+      }
+    } catch (_) {}
+
+    if (!valida) {
+      if (tokenUrl) return telaConvite(tokenUrl);
+      return irLogin();
+    }
+    if (tokenUrl) history.replaceState(null, '', '/afiliado/');
+
+    // logado: liga o convite, se houver um pendente (do link ou guardado no primeiro acesso)
+    const token = tokenUrl || lerConvite();
+    let { data: eu } = await supabase.rpc('afiliado_eu');
+    let erroConvite = '';
+    if (token) {
+      const { data, error } = await supabase.rpc('afiliado_aceitar_convite', { p_token: token });
+      if (!error && data) { eu = data; guardarConvite(''); }
+      else if (!eu) erroConvite = (error && error.message) || '';
+      else guardarConvite('');
+    }
+    if (!eu) {
+      $('telaSemVinculo').hidden = false;
+      if (erroConvite) { $('semVinculoErro').textContent = erroConvite; $('semVinculoErro').hidden = false; }
+      try { const { data: cli } = await supabase.from('clientes').select('id').eq('id', session.user.id).maybeSingle(); if (cli) $('semVinculoPainel').hidden = false; } catch (_) {}
+      return pronto();
+    }
+    EU = eu;
+    $('ladoNome').textContent = eu.nome || '';
+    $('topoNome').textContent = eu.nome || '';
+    document.querySelectorAll('[data-so-cliente]').forEach(el => el.hidden = !eu.e_cliente);
+    document.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => ir(b.dataset.ir)));
+    window.addEventListener('hashchange', () => ir(location.hash.slice(1) || 'inicio', true));
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/afiliado/sw.js', { scope: '/afiliado/' }).catch(() => {});
+    $('portal').hidden = false; pronto();
+    ir(location.hash.slice(1) || 'inicio', true);
+  }
+
+  const VIEWS = { inicio: vInicio, indicacoes: vIndicacoes, rede: vRede, extrato: vExtrato, dados: vDados, mais: vMais };
+  function ir(v, deHash) {
+    if (!VIEWS[v]) v = 'inicio';
+    view = v;
+    if (!deHash && location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
+    const abaMarcada = ['rede', 'dados'].includes(v) ? 'mais' : v;
+    document.querySelectorAll('#abas [data-ir]').forEach(b => b.classList.toggle('on', b.dataset.ir === abaMarcada));
+    document.querySelectorAll('#navLado [data-ir]').forEach(b => b.classList.toggle('on', b.dataset.ir === v));
+    C().innerHTML = '<div class="giro" style="margin:40px auto"></div>';
+    window.scrollTo(0, 0);
+    VIEWS[v]().catch(e => { console.error(e); C().innerHTML = '<p class="aviso-erro">Não conseguimos carregar agora. Puxe a tela para atualizar ou tente de novo em instantes.</p>'; });
+  }
+
+  const linkRef = () => `${SITE}/gestao-de-milhas/?ref=${encodeURIComponent(EU.codigo || '')}`;
+  const PERIODO = { mes: 'do mês', trimestre: 'do trimestre', ano: 'do ano' };
+
+  function htmlAtivacao() {
+    const pg = EU.pagamento || {};
+    const doc = !!(pg.cpf || pg.cnpj), pix = !!pg.pix_chave, reg = !!EU.regulamento_aceito_em;
+    const it = (ok, t) => `<li class="${ok ? 'feito' : ''}"><i>${ok ? '✓' : ''}</i><span>${t}</span></li>`;
+    return `<div class="bloco creme">
+      <span class="rot">Falta pouco</span>
+      <h3>Ative o seu <em>cadastro</em></h3>
+      <p>As comissões da Gestão de Milhas valem a partir do momento em que o cadastro está completo.</p>
+      <ul class="checklist">
+        ${it(doc, 'CPF ou CNPJ')}
+        ${it(pix, 'Chave Pix para receber')}
+        ${it(reg, EU.regulamento_versao ? 'Aceite do regulamento' : 'Aceite do regulamento (a equipe libera em breve)')}
+      </ul>
+      <button class="btn cheio" type="button" id="irDados">Completar meus dados</button>
+    </div>`;
+  }
+
+  async function vInicio() {
+    const [r, av] = await Promise.all([
+      supabase.rpc('afiliado_resumo'),
+      supabase.from('afiliado_avisos').select('id, titulo, texto, link, criado_em, visto_em').order('criado_em', { ascending: false }).limit(5)
+    ]);
+    if (r.error) throw r.error;
+    RES = r.data || {};
+    const avisos = av.data || [];
+    const m = RES.meta;
+    const linhaMeta = (rot, feito, alvo) => {
+      if (alvo == null) return '';
+      const pct = Math.min(100, Math.round((Number(feito) / Math.max(1, Number(alvo))) * 100));
+      const falta = Math.max(0, Number(alvo) - Number(feito));
+      return `<div class="meta-lin"><div class="t"><span>${rot}</span><b>${feito} de ${alvo}</b></div>
+        <div class="barra"><i style="width:${pct}%"></i></div>
+        <span class="nota">${falta ? `Faltam ${falta}.` : 'Meta batida. Parabéns!'}</span></div>`;
+    };
+    const txtZap = `Oi! Quero te apresentar a Gestão de Milhas Maktub Go. Comece pelo diagnóstico neste link: ${linkRef()}`;
+    C().innerHTML = `
+      <div class="cab"><span class="rot">Portal do Afiliado</span><h1>Olá, <em>${esc(EU.nome || '')}.</em></h1>
+        <p>Nível <span class="chip ouro">${esc((EU.nivel || 'ouro').replace(/^./, c => c.toUpperCase()))}</span></p></div>
+      ${EU.ativo ? '' : htmlAtivacao()}
+      ${Number(RES.falta_nota) > 0 ? `<div class="alerta"><span>Envie a nota fiscal de <b>${brl(RES.falta_nota)}</b> para receber.</span><button class="btn peq" type="button" id="irNota">Enviar nota fiscal</button></div>` : ''}
+      <div class="numeros">
+        <div class="num"><div class="r">A receber</div><div class="v">${brl(RES.a_receber)}</div></div>
+        <div class="num"><div class="r">Previsto</div><div class="v">${brl(RES.previsto)}</div></div>
+        <div class="num"><div class="r">Recebido no ano</div><div class="v">${brl(RES.recebido_ano)}</div></div>
+        <div class="num"><div class="r">Próximo pagamento</div><div class="v data">${RES.proximo_pagamento ? dataBr(RES.proximo_pagamento) : 'Sem data ainda'}</div></div>
+      </div>
+      <div class="bloco">
+        <span class="rot">Seu link de indicação</span>
+        <div class="link-ref">
+          <code id="linkRef">${esc(linkRef())}</code>
+          <div class="acoes">
+            <button class="btn" type="button" id="copiarLink">Copiar link</button>
+            <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txtZap)}">Enviar no WhatsApp</a>
+          </div>
+          <p class="nota">Quem chega pelo seu link já entra no diagnóstico com o seu nome em "quem indicou".</p>
+        </div>
+      </div>
+      ${m ? `<div class="bloco"><span class="rot">Meta ${PERIODO[m.periodo] || ''}</span>
+        <p class="nota" style="margin-bottom:12px">De ${dataBr(m.inicio)} até ${dataBr(m.fim)}</p>
+        ${linhaMeta('Indicações', m.indicacoes, m.meta_indicacoes)}
+        ${linhaMeta('Contratos da Gestão', m.gestao, m.meta_gestao)}</div>` : ''}
+      <div class="bloco"><span class="rot">Avisos</span>
+        ${avisos.length ? avisos.map(a => `<div class="aviso ${a.visto_em ? 'visto' : ''}"><span class="ponto"></span><div><b>${esc(a.titulo)}</b>${a.texto ? `<span>${esc(a.texto)}</span>` : ''}<small>${dataBr(a.criado_em)}</small></div></div>`).join('')
+          : '<p class="vazio">Nenhum aviso por enquanto. Quando uma comissão nascer, for liberada ou paga, ela aparece aqui.</p>'}
+        <div id="pushBox" style="margin-top:12px"></div>
+      </div>
+      <p class="nota">O pagamento sai na primeira sexta-feira depois de 30 dias do pagamento do cliente, com a sua nota fiscal recebida.</p>`;
+    $('copiarLink').onclick = async () => { try { await navigator.clipboard.writeText(linkRef()); toast('Link copiado.'); } catch (_) { toast('Não foi possível copiar. Segure o link para copiar.'); } };
+    if ($('irDados')) $('irDados').onclick = () => ir('dados');
+    if ($('irNota')) $('irNota').onclick = () => ir('extrato');
+    pushBox();
+    if (avisos.some(a => !a.visto_em)) supabase.rpc('afiliado_avisos_vistos').then(() => {}, () => {});
+  }
+
+  const ETAPA_CHIP = { 'Fechou': 'ok', 'Fechou a Gestão': 'ok', 'Não fechou': 'apagado' };
+  async function vIndicacoes() {
+    const { data, error } = await supabase.rpc('afiliado_indicacoes');
+    if (error) throw error;
+    const L = data || [];
+    const fech = L.filter(x => x.etapa === 'Fechou').length;
+    C().innerHTML = `<div class="cab"><span class="rot">Minhas indicações</span><h1>Quem você <em>indicou</em></h1>
+      <p>${L.length ? `${L.length} ${L.length === 1 ? 'pessoa' : 'pessoas'}, ${fech} ${fech === 1 ? 'fechou' : 'fecharam'}.` : ''}</p></div>
+      <div class="bloco">${L.length ? `<ul class="lista">${L.map(x => `<li><div class="q"><b>${esc(x.nome)}</b><span>Desde ${dataBr(x.desde)}</span></div><span class="chip ${ETAPA_CHIP[x.etapa] || ''}">${esc(x.etapa)}</span></li>`).join('')}</ul>`
+        : '<p class="vazio">Suas indicações aparecem aqui assim que a equipe registrar quem chegou por você. Compartilhe o seu link no Início.</p>'}</div>
+      <p class="nota">Por privacidade, aqui aparece só o primeiro nome de cada pessoa.</p>`;
+  }
+
+  async function vRede() {
+    const { data, error } = await supabase.rpc('afiliado_rede');
+    if (error) throw error;
+    const L = data || [];
+    C().innerHTML = `<div class="cab"><span class="rot">Minha rede</span><h1>Indicados <em>da sua rede</em></h1>
+      <p>Quem foi indicado pelas pessoas que você indicou e já fechou com a Maktub Go. Na Gestão de Milhas, o contrato novo de alguém da sua rede gera a sua comissão indireta.</p></div>
+      <div class="bloco">${L.length ? `<ul class="lista">${L.map(x => `<li><div class="q"><b>${esc(x.nome)}</b><span>via ${esc(x.via)}</span></div><span class="chip ${ETAPA_CHIP[x.etapa] || ''}">${esc(x.etapa)}</span></li>`).join('')}</ul>`
+        : '<p class="vazio">Sua rede ainda não tem ninguém que fechou. Quando alguém indicado por quem você indicou fechar, aparece aqui.</p>'}</div>`;
+  }
+
+  const ST = { prevista: ['Prevista', ''], liberada: ['Liberada', 'ok'], aguardando_nota: ['Aguardando nota', ''], paga: ['Paga', 'ok'], cancelada: ['Cancelada', 'apagado'], zerada: ['Sem comissão', 'apagado'] };
+  const ST_LIB = { aguardando_nota: 'aguardando a nota', liberada: 'liberada', paga: 'paga', cancelada: 'cancelada' };
+
+  async function abrirArquivo(path) {
+    const { data, error } = await supabase.storage.from('afiliados').createSignedUrl(path, 300);
+    if (error || !data) return toast('Não foi possível abrir o arquivo agora.');
+    window.open(data.signedUrl, '_blank', 'noopener');
+  }
+
+  async function vExtrato() {
+    const [ex, rs, nt] = await Promise.all([
+      supabase.rpc('afiliado_extrato'),
+      RES ? Promise.resolve({ data: RES }) : supabase.rpc('afiliado_resumo'),
+      supabase.from('afiliado_notas').select('id, valor, numero, enviada_em, arquivo_path, conferida_em').order('enviada_em', { ascending: false }).limit(12)
+    ]);
+    if (ex.error) throw ex.error;
+    RES = rs.data || RES || {};
+    const L = ex.data || [];
+    const notas = nt.data || [];
+    const falta = Number(RES.falta_nota) || 0;
+    const libHtml = (l) => {
+      const parc = l.parcelas > 1 ? `Parcela ${l.parcela} de ${l.parcelas}` : 'Valor';
+      let det = ST_LIB[l.status] || l.status;
+      if (l.status === 'liberada' && l.data_prevista) det = `pagamento previsto para ${dataBr(l.data_prevista)}`;
+      if (l.status === 'paga') det = `paga em ${dataBr(l.pago_em)}`;
+      return `<div class="lib"><span>${parc}: ${brl(l.status === 'paga' && l.pago_valor != null ? l.pago_valor : l.valor)}, ${det}</span>${l.comprovante_path ? `<a href="#" data-arq="${esc(l.comprovante_path)}">Comprovante</a>` : ''}</div>`;
+    };
+    C().innerHTML = `<div class="cab"><span class="rot">Extrato</span><h1>Suas <em>comissões</em></h1>
+      <p>Comissões da Gestão de Milhas: a direta, de quem você indicou, e a indireta, da sua rede.</p></div>
+      ${falta > 0 ? `<div class="bloco creme"><span class="rot">Nota fiscal</span>
+        <h3>Envie a nota de <em>${brl(falta)}</em></h3>
+        <p class="nota" style="margin-bottom:14px">Emita a nota fiscal no valor liberado e envie aqui, em PDF ou foto. O pagamento sai na primeira sexta-feira depois de 30 dias do pagamento do cliente, ou na sexta seguinte à chegada da nota, se ela chegar depois.</p>
+        <form id="formNota" novalidate>
+          <div class="campo"><label for="ntArq">Arquivo da nota</label><input type="file" id="ntArq" accept="application/pdf,image/*" required /></div>
+          <div class="duas">
+            <div class="campo"><label for="ntValor">Valor da nota</label><input type="text" id="ntValor" inputmode="decimal" value="${falta.toFixed(2).replace('.', ',')}" /></div>
+            <div class="campo"><label for="ntNumero">Número (opcional)</label><input type="text" id="ntNumero" /></div>
+          </div>
+          <p class="aviso-erro" id="ntErro" hidden></p>
+          <button class="btn cheio" type="submit" id="ntBtn">Enviar nota fiscal</button>
+        </form></div>` : ''}
+      ${L.length ? L.map(c => {
+        const [rot, cls] = ST[c.status] || [c.status, ''];
+        const titulo = c.tipo === 'indireta' ? `${esc(c.cliente || '')}, via ${esc(c.via || '')}` : esc(c.cliente || '');
+        const sub = `${c.tipo === 'indireta' ? 'Comissão indireta' : 'Comissão direta'} · ${c.contrato_tipo === 'renovacao' ? 'Renovação da Gestão' : 'Gestão de Milhas'} · ${dataBr(c.criado_em)}`;
+        return `<div class="com"><div class="l1"><div><b>${titulo}</b><div class="sub">${sub}</div></div>
+          <div style="text-align:right"><div class="val">${brl(c.valor)}</div><span class="chip ${cls}">${rot}</span></div></div>
+          ${c.motivo && ['cancelada', 'zerada'].includes(c.status) ? `<div class="mot">${esc(c.motivo)}</div>` : ''}
+          ${c.status === 'prevista' ? '<div class="mot">Fica liberada quando o pagamento do cliente for confirmado.</div>' : ''}
+          ${(c.liberacoes || []).length ? `<div class="libs">${c.liberacoes.map(libHtml).join('')}</div>` : ''}</div>`;
+      }).join('') : '<div class="bloco"><p class="vazio">Nenhuma comissão ainda. Quando alguém que você indicou assinar a Gestão de Milhas, a comissão aparece aqui como prevista.</p></div>'}
+      ${notas.length ? `<div class="bloco"><span class="rot">Notas enviadas</span><ul class="lista">${notas.map(n => `<li><div class="q"><b>${brl(n.valor)}${n.numero ? ` · nº ${esc(n.numero)}` : ''}</b><span>Enviada em ${dataBr(n.enviada_em)}${n.conferida_em ? ', conferida pela equipe' : ''}</span></div><a href="#" data-arq="${esc(n.arquivo_path)}" style="color:var(--dourado)">Abrir</a></li>`).join('')}</ul></div>` : ''}`;
+    C().querySelectorAll('[data-arq]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); abrirArquivo(a.dataset.arq); }));
+    if ($('formNota')) $('formNota').addEventListener('submit', enviarNota);
+  }
+
+  async function enviarNota(e) {
+    e.preventDefault();
+    const erro = (m) => { $('ntErro').textContent = m; $('ntErro').hidden = false; };
+    $('ntErro').hidden = true;
+    const f = $('ntArq').files[0];
+    if (!f) return erro('Escolha o arquivo da nota.');
+    if (f.size > 10 * 1024 * 1024) return erro('O arquivo passa de 10 MB. Envie um PDF ou uma foto menor.');
+    const valor = Number(String($('ntValor').value).replace(/\./g, '').replace(',', '.'));
+    if (!(valor > 0)) return erro('Confira o valor da nota.');
+    $('ntBtn').disabled = true;
+    try {
+      const ext = (f.name.split('.').pop() || (f.type.includes('pdf') ? 'pdf' : 'jpg')).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf';
+      const path = `${EU.pessoa_id}/notas/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const up = await supabase.storage.from('afiliados').upload(path, f, { contentType: f.type || undefined, upsert: false });
+      if (up.error) throw new Error('O arquivo não subiu. Tente de novo.');
+      const { error } = await supabase.rpc('afiliado_enviar_nota', { p_path: path, p_valor: valor, p_numero: $('ntNumero').value.trim() || null });
+      if (error) throw new Error(error.message);
+      RES = null;
+      toast('Nota enviada. Obrigado!');
+      ir('extrato', true);
+    } catch (err) { erro(err.message); $('ntBtn').disabled = false; }
+  }
+
+  const PIX_TIPOS = [['cpf', 'CPF'], ['cnpj', 'CNPJ'], ['email', 'E-mail'], ['telefone', 'Telefone'], ['aleatoria', 'Chave aleatória']];
+  async function vDados() {
+    const pg = EU.pagamento || {};
+    C().innerHTML = `<div class="cab"><span class="rot">Meus dados</span><h1>Dados para <em>receber</em></h1>
+      <p>Só você e a administração da Maktub Go veem estes dados.</p></div>
+      <div class="bloco">
+        <form id="formDados" novalidate>
+          <div class="duas">
+            <div class="campo"><label for="dCpf">CPF</label><input type="text" id="dCpf" inputmode="numeric" autocomplete="off" value="${esc(pg.cpf || '')}" /></div>
+            <div class="campo"><label for="dCnpj">CNPJ (se tiver)</label><input type="text" id="dCnpj" inputmode="numeric" autocomplete="off" value="${esc(pg.cnpj || '')}" /></div>
+          </div>
+          <div class="duas">
+            <div class="campo"><label for="dTipo">Tipo da chave Pix</label><select id="dTipo">${PIX_TIPOS.map(([v, t]) => `<option value="${v}" ${pg.pix_tipo === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+            <div class="campo"><label for="dChave">Chave Pix</label><input type="text" id="dChave" autocomplete="off" value="${esc(pg.pix_chave || '')}" /></div>
+          </div>
+          <label class="marca" id="dDeclaroBox"><input type="checkbox" id="dDeclaro" ${pg.pix_declarado ? 'checked' : ''} /><span>Declaro que esta chave Pix está no meu CPF ou no meu CNPJ informado acima.</span></label>
+          <p class="nota" style="margin-bottom:14px">A chave Pix precisa estar no mesmo CPF ou CNPJ do cadastro. Toda troca de chave passa pela conferência da equipe.</p>
+          <p class="aviso-erro" id="dErro" hidden></p>
+          <button class="btn cheio" type="submit" id="dBtn">Salvar meus dados</button>
+        </form>
+      </div>
+      <div class="bloco so-rascunho" id="blocoRegulamento">
+        <span class="rot">Regulamento</span>
+        <h3>Regulamento do <em>afiliado</em></h3>
+        <p class="nota" style="margin-bottom:14px">[Rascunho: o texto do regulamento entra aqui quando a Maktub enviar.]</p>
+        ${EU.regulamento_aceito_em ? `<p class="aviso-ok">Você aceitou em ${dataBr(EU.regulamento_aceito_em)}.</p>`
+          : EU.regulamento_versao ? `<label class="marca"><input type="checkbox" id="rgOk" /><span>Li e aceito o regulamento do afiliado.</span></label><button class="btn" type="button" id="rgBtn">Aceitar o regulamento</button>` : ''}
+      </div>`;
+    const ajustaDeclaro = () => { $('dDeclaroBox').hidden = ['cpf', 'cnpj'].includes($('dTipo').value); };
+    $('dTipo').onchange = ajustaDeclaro; ajustaDeclaro();
+    $('formDados').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('dErro').hidden = true; $('dBtn').disabled = true;
+      const { data, error } = await supabase.rpc('afiliado_salvar_dados', {
+        p_cpf: $('dCpf').value.trim() || null, p_cnpj: $('dCnpj').value.trim() || null,
+        p_pix_tipo: $('dTipo').value, p_pix_chave: $('dChave').value.trim() || null, p_declaro: $('dDeclaro').checked
+      });
+      $('dBtn').disabled = false;
+      if (error) { $('dErro').textContent = error.message; $('dErro').hidden = false; return; }
+      if (data) EU = data;
+      toast('Dados salvos.');
+    });
+    if ($('rgBtn')) $('rgBtn').onclick = async () => {
+      if (!$('rgOk').checked) return toast('Marque que leu e aceita o regulamento.');
+      const { data, error } = await supabase.rpc('afiliado_aceitar_regulamento', { p_versao: EU.regulamento_versao });
+      if (error) return toast(error.message);
+      if (data) EU = data;
+      toast('Regulamento aceito.'); ir('dados', true);
+    };
+  }
+
+  async function vMais() {
+    C().innerHTML = `<div class="cab"><span class="rot">Mais</span><h1>Sua <em>conta</em></h1></div>
+      <ul class="mais-lista">
+        <li><button type="button" data-v="rede">Minha rede <span class="seta">›</span></button></li>
+        <li><button type="button" data-v="dados">Meus dados <span class="seta">›</span></button></li>
+        ${EU.e_cliente ? '<li><a href="/painel/">Meu painel de cliente <span class="seta">›</span></a></li>' : ''}
+        <li><a target="_blank" rel="noopener" href="https://wa.me/5521976275225?text=Ol%C3%A1!%20Sou%20afiliado%20e%20quero%20falar%20com%20a%20equipe.">Falar com a equipe <span class="seta">›</span></a></li>
+        <li><button type="button" id="maisSair">Sair <span class="seta">›</span></button></li>
+      </ul>
+      <div class="bloco"><span class="rot">Avisos no celular</span><div id="pushBox"></div></div>`;
+    C().querySelectorAll('[data-v]').forEach(b => b.onclick = () => ir(b.dataset.v));
+    $('maisSair').onclick = sair;
+    pushBox();
+  }
+
+  // ===================== Avisos no celular (mesmo molde do lembrete da fatura do painel) =====================
+  const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const aqui = () => /mobi|android|iphone|ipad/i.test(navigator.userAgent) ? 'neste celular' : 'neste computador';
+  const b64u = (t) => { const p = '='.repeat((4 - t.length % 4) % 4), b = atob((t + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...b].map(ch => ch.charCodeAt(0))); };
+  async function inscricaoAtual() {
+    if (!pushOk()) return null;
+    const reg = await navigator.serviceWorker.getRegistration('/afiliado/');
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
+  async function pushBox() {
+    const F = $('pushBox'); if (!F) return;
+    let sub = null; try { sub = await inscricaoAtual(); } catch (_) {}
+    if (!F.isConnected) return;
+    if (sub && Notification.permission === 'granted') {
+      F.innerHTML = `<div class="alerta" style="margin:0"><span>Avisos ligados ${aqui()}.</span><button type="button" class="btn peq" id="pushOff">Desligar</button></div>`;
+      $('pushOff').onclick = async () => {
+        try { const s2 = await inscricaoAtual(); if (s2) { await supabase.rpc('afiliado_push_remover', { p_endpoint: s2.endpoint }); await s2.unsubscribe(); } } catch (_) {}
+        toast('Avisos desligados ' + aqui() + '.'); pushBox();
+      };
+      return;
+    }
+    const txt = ehIOS() && !instalado() ? 'Para receber os avisos no iPhone, toque em Compartilhar e depois em <b>Adicionar à Tela de Início</b>. Abra o portal pelo ícone e ligue aqui.'
+      : !pushOk() ? 'Este navegador não recebe avisos. Abra o portal pelo Chrome (Android) ou pelo ícone na tela de início (iPhone).'
+      : Notification.permission === 'denied' ? `Os avisos estão bloqueados ${aqui()}. Libere as notificações nas configurações do navegador.`
+      : `Receba ${aqui()} o aviso quando uma comissão nascer, for liberada ou paga.`;
+    const pode = pushOk() && Notification.permission !== 'denied' && !(ehIOS() && !instalado());
+    F.innerHTML = `<div class="alerta" style="margin:0"><span>${txt}</span>${pode ? '<button type="button" class="btn peq" id="pushOn">Ligar avisos</button>' : ''}</div>`;
+    if (pode) $('pushOn').onclick = async () => {
+      $('pushOn').disabled = true;
+      try {
+        if (await Notification.requestPermission() !== 'granted') { toast('Notificações não autorizadas ' + aqui() + '.'); pushBox(); return; }
+        const reg = await navigator.serviceWorker.register('/afiliado/sw.js', { scope: '/afiliado/' });
+        await navigator.serviceWorker.ready;
+        const s2 = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
+        const j = s2.toJSON();
+        const { error } = await supabase.rpc('afiliado_push_inscrever', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_aparelho: navigator.userAgent });
+        if (error) throw error;
+        toast('Avisos ligados ' + aqui() + '.');
+      } catch (_) { toast('Não conseguimos ligar agora. Tente de novo em instantes.'); }
+      pushBox();
+    };
+  }
+
+  iniciar().catch((e) => { console.error(e); pronto(); toast('Não conseguimos abrir o portal agora. Tente de novo em instantes.'); });
+</script>
+</body>
+</html>

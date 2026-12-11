@@ -153,19 +153,19 @@ function painel(P, X) {
   P.innerHTML = `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">Investimentos <em>e caixa</em></h1>
     ${pend ? `<div class="pend" style="margin-top:12px"><button id="cxPend"><span>Lançar o rendimento de ${nomeMes(ant)}</span><span><b class="tem">1</b><span class="seta">›</span></span></button></div>` : ''}
     <div class="numeros" style="margin-top:12px">
-      <div class="num destaque"><div class="l">Rendimento em ${ANO}</div><div class="v">${brlC(rendAno)}</div><div class="d">${doAno.length ? Object.keys(porMes).length + (Object.keys(porMes).length === 1 ? ' mês lançado' : ' meses lançados') : 'nada lançado'}</div></div>
-      <div class="num"><div class="l">Último mês</div><div class="v">${ultMes ? brlC(ultRend) : '-'}</div><div class="d">${ultMes ? nomeMes(ultMes) : 'sem lançamento'}</div></div>
-      <div class="num"><div class="l">Saldo aplicado</div><div class="v">${ultSaldo != null ? brlC(ultSaldo) : '-'}</div><div class="d">${ultSaldo != null ? 'fim de ' + nomeMes(ultMes).split(' ')[0] : 'saldo não informado'}</div></div>
-      <div class="num"><div class="l">Empréstimos a pagar</div><div class="v">${brlC(divida)}</div><div class="d">${abertos.length} em aberto</div></div>
+      <button class="num destaque" data-rolar="cxRendMes"><div class="l">Rendimento em ${ANO}</div><div class="v">${brlC(rendAno)}</div><div class="d">${doAno.length ? Object.keys(porMes).length + (Object.keys(porMes).length === 1 ? ' mês lançado' : ' meses lançados') : 'nada lançado'}</div></button>
+      <button class="num" data-rolar="cxLanc"><div class="l">Último mês</div><div class="v">${ultMes ? brlC(ultRend) : '-'}</div><div class="d">${ultMes ? nomeMes(ultMes) : 'sem lançamento'}</div></button>
+      <button class="num" data-rolar="cxBancos"><div class="l">Saldo aplicado</div><div class="v">${ultSaldo != null ? brlC(ultSaldo) : '-'}</div><div class="d">${ultSaldo != null ? 'fim de ' + nomeMes(ultMes).split(' ')[0] : 'saldo não informado'}</div></button>
+      <button class="num" data-rolar="cxEmp"><div class="l">Empréstimos a pagar</div><div class="v">${brlC(divida)}</div><div class="d">${abertos.length} em aberto</div></button>
     </div>
 
     <div class="secao">Investimentos</div>
     <button class="zap grande" id="cxNovoRend" style="width:100%">+ Lançar rendimento do mês</button>
     <div class="mesnav" id="cxAno" style="margin-top:12px"><button data-n="-1" aria-label="Ano anterior">‹</button><span>${ANO}</span><button data-n="1" aria-label="Próximo ano">›</button></div>
-    <section class="bloco"><h2>Rendimento por mês</h2>
+    <section class="bloco" id="cxRendMes"><h2>Rendimento por mês</h2>
       ${meses.map(([k, x]) => `<div class="barra" style="grid-template-columns:42px 1fr 96px"><span class="r">${nomeMes(k, true)}</span><span class="t"><i style="width:${x && x.rend ? Math.max(2, Math.abs(x.rend) / maxM * 100) : 0}%"></i></span><span class="q">${x ? brl2(x.rend) : ''}</span></div>`).join('')}
       <div class="sub">Lance todo dia ${DIA_LANCAR} o rendimento do mês anterior, copiado do relatório do banco. O app avisa no Início se esquecer.</div></section>
-    <section class="bloco"><h2>Rentabilidade por banco em ${ANO}</h2>
+    <section class="bloco" id="cxBancos"><h2>Rentabilidade por banco em ${ANO}</h2>
       ${porBanco.length ? porBanco.map(b => `<details class="cx-banco"><summary>
           <div class="cx-bt"><b>${esc(b.banco)}</b><span>${brl2(b.rend)}</span></div>
           <span class="t"><i style="width:${Math.max(2, Math.abs(b.rend) / maxB * 100)}%"></i></span>
@@ -173,11 +173,11 @@ function painel(P, X) {
           ${b.itens.map(x => { const v = pctMes(x); return `<div class="lin"><span>${nomeMes(mk(x.mes))}</span><span>${brl2(+x.rendimento || 0)}${v !== null ? ' · ' + pc2(v * 100) : ''}</span></div>`; }).join('')}</details>`).join('')
         : '<div class="vazio">Nada lançado neste ano.</div>'}
       <div class="sub">Toque num banco para ver mês a mês. A % do ano junta os meses com saldo informado; com retiradas no meio do mês, vale como referência.</div></section>
-    <section class="bloco"><h2>Lançamentos de ${ANO}</h2>
+    <section class="bloco" id="cxLanc"><h2>Lançamentos de ${ANO}</h2>
       ${doAno.length ? doAno.map(x => { const p = x.saldo_fim != null && +x.saldo_fim - +x.rendimento > 0 ? pct(+x.rendimento / (+x.saldo_fim - +x.rendimento) * 100) : ''; return `<button class="lin" data-rend="${x.id}"><span>${nomeMes(mk(x.mes))} · ${esc(x.banco)}<small style="display:block;color:var(--tinta-3);font-size:12px">${x.saldo_fim != null ? 'saldo no fim do mês ' + brl2(x.saldo_fim) + (p ? ' · rendeu ' + p + ' no mês (aprox.)' : '') : 'sem saldo informado'}</small></span><span>${brl2(x.rendimento)}<b class="seta">›</b></span></button>`; }).join('') : '<div class="vazio">Nenhum rendimento lançado neste ano.</div>'}
       <div class="sub">A % do mês é aproximada: rendimento sobre o saldo do fim do mês menos o próprio rendimento. Com retiradas no meio do mês, vale como referência.</div></section>
 
-    <div class="secao">Empréstimos para o caixa</div>
+    <div class="secao" id="cxEmp">Empréstimos para o caixa</div>
     <button class="zap grande" id="cxNovoEmp" style="width:100%">+ Registrar empréstimo</button>
     <div class="lista" style="margin-top:10px">${abertos.length ? abertos.map(card).join('') : '<div class="vazio">Nenhum empréstimo em aberto.</div>'}</div>
     ${quitados.length ? `<div class="secao">Quitados</div><div class="lista" style="margin-top:0">${quitados.map(card).join('')}</div>` : ''}
@@ -194,6 +194,8 @@ function painel(P, X) {
   $('cxAno').onclick = (e) => { const b = e.target.closest('button'); if (b) { ANO = String(+ANO + +b.dataset.n); tela(P, X); } };
   P.querySelectorAll('[data-rend]').forEach(b => b.onclick = () => { ED = { tipo: 'rend', id: b.dataset.rend }; tela2(); });
   P.querySelectorAll('[data-emp]').forEach(b => b.onclick = () => { VER = b.dataset.emp; tela2(); });
+  // cada número leva ao bloco que mostra de onde ele vem, na mesma tela
+  P.querySelectorAll('[data-rolar]').forEach(b => b.onclick = () => { const el = $(b.dataset.rolar); if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
 }
 
 /* ---------- lançamento de rendimento ---------- */

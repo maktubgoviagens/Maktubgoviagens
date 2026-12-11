@@ -68,6 +68,14 @@ body.com-fab .pagina{padding-bottom:calc(var(--barra-h) + 100px + env(safe-area-
 .num .d{font-size:14px;color:var(--tinta-3)}
 .num.destaque{border-left:3px solid var(--dourado)}
 .num.alerta .v{color:var(--alerta)}
+/* cartão de número que abre o detalhe: seta no canto; os informativos ficam sem seta */
+button.num{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;position:relative;min-width:0;-webkit-tap-highlight-color:transparent}
+button.num .l{padding-right:22px}
+button.num::after{content:'›';position:absolute;right:12px;top:8px;font-size:28px;line-height:1;color:var(--dourado-claro)}
+button.num:hover{border-color:rgba(113,94,50,.45)}
+button.num:active{background:var(--creme-2)}
+button.num:focus-visible{outline:2px solid var(--dourado);outline-offset:2px}
+.co-conta{font-size:14px;color:var(--tinta-3)}
 
 /* lista de pendências */
 .pend{background:var(--branco);border:1px solid var(--linha)}
@@ -1342,7 +1350,7 @@ import * as CART from '/admin/app/carteira.js?v=4';
 import * as CARTOES from '/admin/app/cartoes.js?v=32';
 import * as CALC from '/admin/app/cartoes-calculadora.js?v=5';
 import * as ACV from '/admin/app/acervo.js?v=9';
-import * as CRM from '/admin/app/crm.js?v=30';
+import * as CRM from '/admin/app/crm.js?v=31';
 import * as CAL from '/admin/app/calendario.js?v=2';
 import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
@@ -1352,12 +1360,13 @@ import * as VENDA from '/admin/app/venda.js?v=40';
 import * as FCH from '/admin/app/fechou.js?v=4';
 import * as CONF from '/admin/app/conferencia.js?v=4';
 import * as ATV from '/admin/app/atividades.js?v=3';
-import * as CMP from '/admin/app/compromissos.js?v=22';
-import * as CX from '/admin/app/caixa.js?v=7';
-import * as DRE from '/admin/app/dre.js?v=9';
+import * as CMP from '/admin/app/compromissos.js?v=23';
+import * as CX from '/admin/app/caixa.js?v=8';
+import * as DRE from '/admin/app/dre.js?v=10';
 import * as B2B from '/admin/app/b2b.js?v=11';
-import * as IND from '/admin/app/indicacoes.js?v=10';
-import * as DG from '/admin/app/diagnostico.js?v=2';
+import * as IND from '/admin/app/indicacoes.js?v=11';
+import * as AFI from '/admin/app/afiliados.js?v=2';
+import * as DG from '/admin/app/diagnostico.js?v=3';
 import * as VG from '/admin/app/viagem.js?v=1';
 import * as PER from '/admin/app/periodo.js?v=1';
 const EXIGIR_CODIGO = true;
@@ -1810,7 +1819,7 @@ function perguntarBilhete(tr, ref, voo) {
     document.body.appendChild(el);
   });
 }
-const ABAS_ADMIN = ['marketing', 'empresa', 'cartoesbase', 'calccartoes', 'dre', 'compromissos', 'caixa', 'receber', 'pagar', 'conferir', 'opmilhas', 'inicio', 'emissoes', 'reunioes', 'gestao', 'agenda', 'financeiro', 'mais', 'leads', 'clientes', 'site', 'equipe', 'avisos', 'metas', 'custos', 'acervo', 'acessos', 'crm', 'fornecedores', 'cotador', 'atividades', 'indicacoes', 'origens', 'arquivados'];
+const ABAS_ADMIN = ['comissoes', 'afiliados', 'marketing', 'empresa', 'cartoesbase', 'calccartoes', 'dre', 'compromissos', 'caixa', 'receber', 'pagar', 'conferir', 'opmilhas', 'inicio', 'emissoes', 'reunioes', 'gestao', 'agenda', 'financeiro', 'mais', 'leads', 'clientes', 'site', 'equipe', 'avisos', 'metas', 'custos', 'acervo', 'acessos', 'crm', 'fornecedores', 'cotador', 'atividades', 'indicacoes', 'origens', 'arquivados'];
 /* O que cada colaborador pode ver e fazer. O último número é o padrão para quem ainda não teve a caixa marcada (1 = liberado). */
 const PERMS = [
   ['Operação', [['emissoes', 'Voos e emissões', 'Vê os voos de toda a Maktub e as próprias vendas', 1], ['vendas_todas', 'Ver todas as vendas', 'Vê as vendas de toda a Maktub (cliente, rota, datas, vendedor), sem valores, lucro ou comissão dos outros', 0], ['checkin', 'Marcar check-in', 'Pode marcar check-in feito', 1], ['agenda', 'Agenda e reuniões internas', 'Vê e edita a agenda da equipe', 1]]],
@@ -1849,7 +1858,9 @@ function lerHash() {
   if (ABA === 'fornecedores') FORN.rota(h);
   if (ABA === 'cotador') COT.rota(h);
   if (ABA === 'calccartoes') CALC.rota(h);
+  if (ABA === 'afiliados') AFI.rota(h);
   EM_ED = ABA === 'emissoes' && h[1] ? h[1] : null;
+  CO_VER = ABA === 'comissoes' && h[1] ? h[1] : null;
   GE_FUNIL = ABA === 'gestao' && h[1] === 'funil';
   GE_CICLO = ABA === 'gestao' && h[1] === 'ciclo';
   GE_FERR = ABA === 'gestao' && ['milheiro', 'equipe'].includes(h[1]) ? h[1] : null; GF_ED = null;
@@ -1883,7 +1894,7 @@ function navItens() {
 }
 let OP_ULT = 'emissoes';
 const OP_ABAS = ['emissoes', 'agenda'];
-const EMP_ABAS = ['marketing', 'empresa', 'financeiro', 'dre', 'compromissos', 'caixa', 'receber', 'pagar', 'conferir', 'metas', 'custos', 'equipe', 'acessos', 'avisos', 'site', 'opmilhas', 'mais', 'comissao', 'atividades', 'indicacoes'];
+const EMP_ABAS = ['comissoes', 'afiliados', 'marketing', 'empresa', 'financeiro', 'dre', 'compromissos', 'caixa', 'receber', 'pagar', 'conferir', 'metas', 'custos', 'equipe', 'acessos', 'avisos', 'site', 'opmilhas', 'mais', 'comissao', 'atividades', 'indicacoes'];
 const COM_ABAS = ['cotador', 'fornecedores', 'leads', 'acervo'];
 // Operação: Emissões | Agenda | Check-ins (os check-ins são uma vista da Agenda; antes só abriam pelo Início)
 function segOp(atual) {
@@ -1930,10 +1941,10 @@ function ir(aba, extra) {
   if (!podeAba(aba)) aba = 'inicio';
   // subtelas de Caixa, Operação de milhas, Base de cartões e Despesas fixas voltam ao começo ao entrar pelo menu
   if (aba !== antes) { CX.inicio(); OPM.inicio(); CARTOES.inicio(); CALC.inicio(); FX_ED = null; }
-  ABA = aba; CLI = null; EM_ED = null; RE_ED = null; AG_ED = null; PEND_VER = null; AG_VISTA = 'tudo'; FILTRO = 'todos'; GE_FUNIL = false; GE_CICLO = false; GE_FERR = null; FI_ABA = 'resumo'; FI_FORM = null; FI_PRE = null; FI_MES = null;
+  ABA = aba; CLI = null; EM_ED = null; CO_VER = null; RE_ED = null; AG_ED = null; PEND_VER = null; AG_VISTA = 'tudo'; FILTRO = 'todos'; GE_FUNIL = false; GE_CICLO = false; GE_FERR = null; FI_ABA = 'resumo'; FI_FORM = null; FI_PRE = null; FI_MES = null;
   if (extra) extra();
   // endereço completo da tela (ficha, venda, card): o voltar do celular volta exatamente para ela
-  const sub = aba === 'gestao' && GE_FUNIL ? '/funil' + (RE_ED ? '/' + RE_ED : '') : aba === 'crm' ? CRM.hash() : aba === 'emissoes' && EM_ED ? '/' + EM_ED : aba === 'reunioes' && RE_ED ? '/' + RE_ED : aba === 'agenda' && AG_ED ? '/' + AG_ED : aba === 'clientes' && CLI ? '/' + CLI : aba === 'calccartoes' ? CALC.hash() : '';
+  const sub = aba === 'gestao' && GE_FUNIL ? '/funil' + (RE_ED ? '/' + RE_ED : '') : aba === 'crm' ? CRM.hash() : aba === 'emissoes' && EM_ED ? '/' + EM_ED : aba === 'comissoes' && CO_VER ? '/' + CO_VER : aba === 'reunioes' && RE_ED ? '/' + RE_ED : aba === 'agenda' && AG_ED ? '/' + AG_ED : aba === 'clientes' && CLI ? '/' + CLI : aba === 'calccartoes' ? CALC.hash() : aba === 'afiliados' ? AFI.hash() : '';
   ANTERIOR = antes; history.pushState(null, '', '#' + aba + sub);
   marcarNav(); tela(); scrollTo(0, 0);
 }
@@ -2039,7 +2050,7 @@ function marcarNav() {
   document.body.classList.toggle('nav-exato', exato);
   $('maisTopo').classList.toggle('on', alvo === 'mais');
   $('clientesTopo').classList.toggle('on', alvo === 'crm');
-  $('topoS').textContent = { marketing: 'Marketing', dre: 'DRE', compromissos: 'Contas', caixa: 'Investimentos e caixa', pagar: 'Contas', cotador: 'Cotações', fornecedores: 'Hotéis e serviços', empresa: 'Empresa', crm: 'Clientes', origens: 'Clientes', indicacoes: 'Indicações', opmilhas: 'Operação de milhas', receber: 'Contas', conferir: 'Contas', clientes: 'Carteira da Gestão', cartoesbase: 'Gestão de Milhas', calccartoes: 'Gestão de Milhas', inicio: ADMIN ? 'Início' : 'Meu dia', emissoes: 'Emissões', agenda: 'Agenda', financeiro: 'Financeiro das vendas', comissao: 'Comissão', reunioes: 'Comercial', gestao: 'Gestão de Milhas', acessos: 'Equipe e acessos', custos: 'Salários e despesas', acervo: 'Acervo de viagens', avisos: 'Avisos', metas: 'Metas', mais: 'Mais', leads: 'Leads do site', site: 'Números do site', equipe: 'Comissões e regras', atividades: 'Atividades', arquivados: 'Arquivados' }[ABA] || 'Operação';
+  $('topoS').textContent = { marketing: 'Marketing', dre: 'DRE', compromissos: 'Contas', caixa: 'Investimentos e caixa', pagar: 'Contas', cotador: 'Cotações', fornecedores: 'Hotéis e serviços', empresa: 'Empresa', crm: 'Clientes', origens: 'Clientes', indicacoes: 'Indicações', opmilhas: 'Operação de milhas', receber: 'Contas', conferir: 'Contas', clientes: 'Carteira da Gestão', cartoesbase: 'Gestão de Milhas', calccartoes: 'Gestão de Milhas', inicio: ADMIN ? 'Início' : 'Meu dia', emissoes: 'Emissões', agenda: 'Agenda', financeiro: 'Financeiro das vendas', comissao: 'Comissão', comissoes: 'Comissões', afiliados: 'Afiliados', reunioes: 'Comercial', gestao: 'Gestão de Milhas', acessos: 'Equipe e acessos', custos: 'Salários e despesas', acervo: 'Acervo de viagens', avisos: 'Avisos', metas: 'Metas', mais: 'Mais', leads: 'Leads do site', site: 'Números do site', equipe: 'Comissões e regras', atividades: 'Atividades', arquivados: 'Arquivados' }[ABA] || 'Operação';
 }
 
 /* ================= dados ================= */
@@ -2174,7 +2185,7 @@ async function carregar(silencioso, manterTela) {
   if (!manterTela) tela(); else calAvisarNovo();
 }
 
-function ctxDRE() { return { D, sb, $, esc, aviso, brl2, pct, campo, ir, aba: () => ABA, mesNome, nomeTime, CAT_DESP, mes: () => EM_MES, setMes: (k) => { EM_MES = k; }, seletorMes, ligarMes, folha: (k) => CMP.folha(ctxCMP(), k), mesCaixa: CMP.MES_CAIXA }; }
+function ctxDRE() { return { D, sb, $, esc, aviso, brl2, pct, campo, ir, aba: () => ABA, mesNome, nomeTime, CAT_DESP, mes: () => EM_MES, setMes: (k) => { EM_MES = k; }, seletorMes, ligarMes, folha: (k) => CMP.folha(ctxCMP(), k), mesCaixa: CMP.MES_CAIXA, irVendas: () => irVendasDoMes() }; }
 function ctxCMP() { return { D, sb, $, esc, aviso, brl2, ir, aba: () => ABA, aPagar, nomeTime, fecharMes }; }
 // fecha um mês (trava vendas e comissões dele); usado ao pagar o fechamento do time e no dia 5
 async function fecharMes(k) {
@@ -2202,12 +2213,16 @@ const temOrigemCol = () => (D.pessoas || []).length > 0 && 'origem_canal' in D.p
 function ctxIND() {
   return { D, $, esc, sb, aviso, ir, pode, ADMIN, brlC, brl2, limparTec, nomeTime, aba: () => ABA, podeOrigens: podeAba('origens') };
 }
+function ctxAFI() {
+  return { ...ctxIND(), IND, ehCliente: CRM.ehCliente, voltarA, irAfiliados: (extra) => ir('afiliados', extra), abrirAfiliado: (id) => ir('afiliados', () => AFI.abrir(id)), abrirFicha: (id) => ir('crm', () => CRM.abrir(id)), zapLink, time: () => D.time || [] };
+}
 function ctxCRM() {
   return { D, $, esc, sb, aviso, sairOk, limparTec, brlC, brl2, campo, zapLink, ZAP, pode, nomeTime, ADMIN, confirmarFolha,
     diagLinha: (r) => { const dx = diagDe(r); if (!dx) return ''; const L = DG.campos(tipoDiag(r), D.cfg), pg = DG.progresso(L, dx.respostas); return pg.n ? { txt: `Diagnóstico ${pg.n}/${pg.total}`, resumo: DG.textoCopiar(tipoDiag(r), L, dx.respostas, '').replace(/\*/g, '').split('\n').filter(Boolean).slice(1).join('\n') } : ''; },
     copiarDiag: (id) => { const r = (D.reunioes || []).find(x => String(x.id) === String(id)); if (r) copiarDiag(r); },
     novaCotacao: (pre) => abrirAtendimento('nova', pre), abrirAtendimento, abrirReuniao, irPagar: podeAba('pagar') ? () => ir('pagar') : null,
     abrirFicha: (id) => abrirFicha(id), recarregar: () => carregar(true), irOrigens: () => ir('origens'), IND,
+    abrirAfiliado: podeAba('afiliados') ? (id) => ir('afiliados', () => AFI.abrir(id)) : null,
     fornecedores: podeAba('fornecedores') ? { doCliente: FORN.doCliente, lista: FORN.lista, TIPOS: FORN.TIPOS, avaliar: (pre) => ir('fornecedores', () => FORN.avaliar(pre)), abrir: (id) => ir('fornecedores', () => FORN.abrir(id)) } : null };
 }
 const pessoaPorNome = (n) => { const k = String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); return k ? (D.pessoas || []).find(p => String(p.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim() === k) : null; };
@@ -2323,6 +2338,8 @@ function tela() {
   if (ABA === 'opmilhas') return OPM.telaOpMilhas(P, { sb, $, esc, aviso, brl2, brlC, milC, num, pct, campo, ir, D, dia, dataCurta, soma, eu: D.eu, admin: ADMIN, aba: () => ABA });
   if (ABA === 'emissoes') return telaEmissoes(P);
   if (ABA === 'comissao') return telaComissao(P);
+  if (ABA === 'comissoes') return telaComissoes(P);
+  if (ABA === 'afiliados') return AFI.tela(P, ctxAFI());
   if (ABA === 'financeiro') return telaFinanceiro(P);
   if (ABA === 'mais') return telaMais(P);
   if (ABA === 'empresa') return telaEmpresa(P);
@@ -3283,9 +3300,9 @@ async function telaMetas(P) {
     ${blocoMetasAdmin({ ...m }, false).replace(/<div class="secao">.*?<\/div>/, '')}
     <div class="secao">Realizado no mês <span>automático, da planilha</span></div>
     <div class="numeros" style="margin-top:0">
-      <div class="num destaque"><div class="l">Lucro bruto</div><div class="v">${brlC(+e.lucro || 0)}</div><div class="d">venda menos custo</div></div>
-      <div class="num"><div class="l">Valor vendido</div><div class="v">${brlC(+e.vendas || 0)}</div><div class="d">soma das vendas</div></div>
-      <div class="num"><div class="l">Quantidade de vendas</div><div class="v">${num(+e.qtd || 0)}</div><div class="d">emiss${+e.qtd === 1 ? 'ão' : 'ões'} no mês</div></div>
+      ${(t => `<${t} class="num destaque" data-mtvendas><div class="l">Lucro bruto</div><div class="v">${brlC(+e.lucro || 0)}</div><div class="d">venda menos custo</div></${t}>
+      <${t} class="num" data-mtvendas><div class="l">Valor vendido</div><div class="v">${brlC(+e.vendas || 0)}</div><div class="d">soma das vendas</div></${t}>
+      <${t} class="num" data-mtvendas><div class="l">Quantidade de vendas</div><div class="v">${num(+e.qtd || 0)}</div><div class="d">emiss${+e.qtd === 1 ? 'ão' : 'ões'} no mês</div></${t}>`)(podeAba('emissoes') && VER_LISTA() ? 'button' : 'div')}
     </div>
     <div class="secao">Realizado por vendedor <span>automático, da planilha</span></div>
     <section class="bloco" style="margin-top:0">${(m.pessoas || []).length ? (m.pessoas || []).slice().sort((x, y) => (+y.vendas || 0) - (+x.vendas || 0)).map(p => `<div class="prog"><span class="p">${esc(p.nome)}</span><span class="p">${brl2(+p.vendas || 0)}</span><span class="s">${num(+p.qtd || 0)} venda${+p.qtd === 1 ? '' : 's'} no mês</span><span class="s">lucro bruto ${brl2(+p.lucro || 0)}</span></div>`).join('') : '<div class="vazio">Sem vendedores ativos.</div>'}</section>
@@ -3306,6 +3323,8 @@ async function telaMetas(P) {
     </form>` : ''}`;
   $('voltar').onclick = () => voltarA('mais');
   $('mtMes').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { MT_MES = mesMais(MT_MES, +b.dataset.n); telaMetas(P); } };
+  // números do realizado: abrem as vendas do mês das metas
+  P.querySelectorAll('button[data-mtvendas]').forEach(b => b.onclick = () => { EM_MES = MT_MES; irVendasDoMes(); });
   if (!ADMIN) return;
   $('abrirMetas').onclick = () => { $('fMeta').hidden = false; $('abrirMetas').hidden = true; $('fMeta').scrollIntoView({ behavior: 'smooth' }); };
   $('fMeta').onsubmit = async (ev) => {
@@ -5958,6 +5977,103 @@ function telaComissao(P) {
   });
 }
 
+// lista das vendas do mês escolhido, sem filtro (dos números do Financeiro, do DRE e das Metas)
+function irVendasDoMes(vend) { EM_VEND = vend || 'todos'; EM_SERV = 'todos'; EM_PEND = 'todas'; EM_SIT = 'todas'; EM_FILT = false; ir('emissoes'); }
+/* ---------- comissões da equipe (administradores) ---------- */
+// Só lê. Os valores saem do mesmo cálculo de Contas e de Minha comissão: CMP.parcelas e os fechamentos de compromissos.js.
+let CO_VER = null;
+async function telaComissoes(P) {
+  const alvo = EM_MES, ver = CO_VER, atual = mesKey(new Date());
+  const nomeDe = (id, ps) => (ps && ps.nome) || nomeTime(id) || 'Pessoa da equipe';
+  const topo = (nome) => ver
+    ? `<button class="voltar" id="voltar">‹ Comissões</button><h1 class="titulo" style="margin-top:6px">Comissão de <em>${esc(String(nome).split(' ')[0])}</em></h1>`
+    : `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">Comissões da <em>equipe</em></h1>`;
+  const ligarTopo = () => {
+    $('voltar').onclick = () => ver ? voltarA('comissoes') : voltarA('mais');
+    ligarMes('coMes', () => telaComissoes(P));
+  };
+  if (!$('coMes')) { P.innerHTML = topo(nomeDe(ver)) + seletorMes('coMes') + '<div class="vazio">Calculando...</div>'; ligarTopo(); }
+  const R = await CMP.fechamentosTime(ctxCMP());
+  if (ABA !== 'comissoes' || EM_MES !== alvo || CO_VER !== ver) return;
+  if (!R || R.erro) { P.innerHTML = topo(nomeDe(ver)) + seletorMes('coMes') + `<div class="vazio">${esc(tec('As comissões não carregaram agora: ' + ((R && R.erro) || 'tente de novo.')))}</div>`; ligarTopo(); return; }
+  const k = EM_MES, antes = k < CMP.INICIO, r2 = (x) => Math.round(x * 100) / 100;
+  const dm = (d) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), dmy = (d) => d.toLocaleDateString('pt-BR');
+  const pgDia = (ps) => { const [y, m] = k.split('-').map(Number); return new Date(y, m, Math.min((ps && ps.dia) || 5, new Date(y, m + 1, 0).getDate())); };
+  // fechamento de cada pessoa no mês: o mesmo item de Contas; antes de setembro/2026, só a comissão (sem controle de pagamento no app)
+  const fechDe = (ps) => {
+    const it = R.L.find(x => x.ref === ps.id && x.comp === k) || null;
+    const itens = it ? it.itens : CMP.parcelas(D.emissoes, ps.id).filter(x => x.comp === k);
+    const fixo = it ? it.fixo : 0, com = it ? it.com : r2(itens.reduce((a, x) => a + (+x.valor || 0), 0));
+    const vend = doMes(k).filter(e => e.vendedor_id === ps.id);
+    return { ps, it, itens, fixo, com, total: it ? it.valor : r2(fixo + com), venc: it ? it.venc : pgDia(ps), vend, gerada: soma(vend, 'comissao') };
+  };
+  const situacao = (f) => f.it && f.it.pago ? { t: 'pago em ' + dataBR(String(f.it.pago.pago_em).slice(0, 10)), c: '' }
+    : k >= atual ? { t: 'mês em aberto', c: 'ouro' } : antes ? { t: 'antes do controle no app', c: 'ouro' } : { t: 'a pagar', c: 'alerta' };
+
+  if (!ver) {
+    const F = R.pessoas.map(fechDe).filter(f => f.it || f.gerada || f.com);
+    const doMesL = doMes(k), semVendL = doMesL.filter(e => !R.pessoas.some(ps => ps.id === e.vendedor_id) && +e.comissao);
+    const totPagar = F.reduce((a, f) => a + f.total, 0);
+    P.innerHTML = topo() + seletorMes('coMes') + `
+      <div class="numeros" style="margin-top:10px">
+        <div class="num destaque"><div class="l">Comissão gerada no mês</div><div class="v">${brlC(soma(doMesL, 'comissao'))}</div><div class="d">${mesFechado(k) ? 'mês fechado, valor final' : 'parcial, mês em aberto'}</div></div>
+        <div class="num"><div class="l">Fechamento de ${mesNome(k).split(' ')[0].toLowerCase()}</div><div class="v">${brlC(totPagar)}</div><div class="d">${antes ? 'só comissões, antes do controle no app' : 'salários e comissões, pagos em ' + mesNome(mesMais(k, 1)).split(' ')[0].toLowerCase()}</div></div>
+      </div>
+      <div class="sub" style="margin-top:8px">Toque em uma pessoa para ver as vendas, a comissão de cada uma e quando cada metade é paga. Os valores são os mesmos de Contas.</div>
+      <div class="lista">${F.length ? F.map(f => { const s = situacao(f); return `<button class="card em co-p" data-co="${esc(f.ps.id)}">
+        <div class="cab"><div class="nome">${esc(nomeDe(f.ps.id, f.ps))}</div><span class="tag ${s.c}">${esc(s.t)}</span></div>
+        <div class="info">
+          <div><span>Comissão gerada no mês:</span> ${brl2(f.gerada)} · ${f.vend.length} ${f.vend.length === 1 ? 'venda' : 'vendas'}</div>
+          <div><span>${f.it && f.it.pago ? 'Pago' : k >= atual ? 'Previsto' : 'A pagar'}${antes ? '' : (f.it && f.it.pago ? ' em ' : k >= atual ? ' para ' : ' em ') + dm(f.it && f.it.pago ? dia(String(f.it.pago.pago_em).slice(0, 10)) : f.venc)}:</span> <b>${brl2(f.it && f.it.pago ? +f.it.pago.valor : f.total)}</b></div>
+          <div class="co-conta">${antes ? 'comissões do fechamento ' + brl2(f.com) : 'salário fixo ' + brl2(f.fixo) + ' + comissões ' + brl2(f.com)}${f.it && f.it.pago && Math.abs(+f.it.pago.valor - f.total) >= 0.01 ? ' · conta do app ' + brl2(f.total) : ''}</div>
+          <div class="toque">Ver as vendas ›</div></div></button>`; }).join('') : '<div class="vazio">Ninguém com salário ou comissão neste mês.</div>'}</div>
+      ${semVendL.length ? `<section class="bloco"><button class="lin" data-semvend><span>${semVendL.length} ${semVendL.length === 1 ? 'venda com comissão sem vendedor da equipe' : 'vendas com comissão sem vendedor da equipe'}</span><span>${brl2(soma(semVendL, 'comissao'))}<b class="seta">›</b></span></button><div class="sub">Essas comissões não entram no fechamento de ninguém até a venda ter vendedor.</div></section>` : ''}
+      <section class="bloco"><div class="sub" style="margin-top:0">Fechamento do mês de cada pessoa: salário fixo + 1ª metade das vendas do mês + 2ª metade das viagens que embarcaram no mês + comissão inteira das emissões B2B do mês. Pago no dia de pagamento de cada pessoa, no mês seguinte.</div></section>
+      <button class="sec" id="coRegras" style="width:100%;margin-top:14px">Ajustar percentual e regras</button>`;
+    ligarTopo();
+    P.querySelectorAll('[data-co]').forEach(b => b.onclick = () => ir('comissoes', () => { CO_VER = b.dataset.co; }));
+    if (P.querySelector('[data-semvend]')) P.querySelector('[data-semvend]').onclick = () => { EM_VEND = 'sem'; EM_SERV = 'todos'; EM_PEND = 'todas'; EM_SIT = 'todas'; ir('emissoes'); };
+    $('coRegras').onclick = () => ir('equipe');
+    return;
+  }
+
+  // ---------- uma pessoa: a mesma conta de Minha comissão, com as vendas e a situação de cada metade ----------
+  const ps = R.pessoas.find(x => x.id === ver) || { id: ver, nome: nomeTime(ver), dia: 5, fixo: {} };
+  const f = fechDe(ps), s = situacao(f), eq = (D.equipe || []).find(p => p.user_id === ver);
+  const ano = D.emissoes.filter(e => e.vendedor_id === ver && String(e.data_negociacao).slice(0, 4) === k.slice(0, 4));
+  const todas = CMP.parcelas(D.emissoes, ver);
+  const metade = (p) => {
+    const rot = /^1ª/.test(p.tipo) ? '1ª metade' : /^2ª/.test(p.tipo) ? '2ª metade' : /^B2B/.test(p.tipo) ? 'B2B, inteira' : p.tipo;
+    if (!p.comp) return `${rot} ${brl2(p.valor)}: aguardando a data de ida`;
+    const fc = R.L.find(x => x.ref === ver && x.comp === p.comp), mn = 'fechamento de ' + (p.comp.slice(0, 4) === k.slice(0, 4) ? mesNome(p.comp).split(' ')[0] : mesNome(p.comp)).toLowerCase();
+    if (fc && fc.pago) return `${rot} ${brl2(p.valor)}: ${mn}, paga em ${dm(dia(String(fc.pago.pago_em).slice(0, 10)))}`;
+    if (fc) return `${rot} ${brl2(p.valor)}: ${mn}, ${p.comp >= atual ? 'prevista para' : 'a pagar em'} ${dm(fc.venc)}`;
+    return `${rot} ${brl2(p.valor)}: ${mn}`;
+  };
+  const vendas = f.vend.slice().sort((a, b) => String(b.data_negociacao).localeCompare(String(a.data_negociacao)));
+  P.innerHTML = topo(nomeDe(ver, ps)) + `
+    <div class="sub">${eq ? pct(eq.comissao_pct) + ' sobre o lucro de cada venda, depois do imposto' : 'Comissão sobre o lucro de cada venda, depois do imposto'}</div>
+    ${seletorMes('coMes')}
+    <div class="numeros" style="margin-top:10px">
+      <div class="num destaque"><div class="l">Comissão gerada no mês</div><div class="v">${brlC(f.gerada)}</div><div class="d">${mesFechado(k) ? 'mês fechado, valor final' : 'parcial, mês em aberto'}</div></div>
+      <div class="num"><div class="l">Emissões no mês</div><div class="v">${vendas.length}</div><div class="d">com ${esc(String(nomeDe(ver, ps)).split(' ')[0])} como vendedor</div></div>
+    </div>
+    <section class="bloco"><h2>Remuneração de ${mesNome(k).toLowerCase()}</h2>
+      <div class="sub" style="margin-top:-4px">${antes ? 'Antes de setembro/2026 os pagamentos não eram controlados no app: aqui aparecem só as comissões do fechamento.' : 'Paga em ' + dmy(f.venc) + '.'} Fechamento do mês: salário fixo + 1ª metade das vendas do mês + 2ª metade das viagens que embarcaram no mês + comissão inteira das emissões B2B do mês.</div>
+      ${antes ? '' : `<div class="lin"><span>Salário fixo</span><span>${brl2(f.fixo)}</span></div>`}<div class="lin"><span>Comissões (50/50)</span><span>${brl2(f.com)}</span></div><div class="lin forte"><span>Total</span><span>${brl2(f.total)}</span></div>
+      <div class="lin"><span>Situação</span><span class="tag ${s.c}">${esc(s.t)}</span></div>
+      ${f.it && f.it.pago ? `<div class="lin"><span>Valor pago</span><span>${brl2(+f.it.pago.valor)}</span></div>${Math.abs(+f.it.pago.valor - f.total) >= 0.01 ? `<div class="sub">O valor pago é diferente da conta do app em ${brl2(Math.abs(+f.it.pago.valor - f.total))}.</div>` : ''}` : ''}
+      ${f.itens.length ? `<details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Ver as comissões que entram (${f.itens.length})</summary>${f.itens.map(i => `<button class="lin" data-e="${esc(i.e.id)}"><span>${esc(i.nome)}<small style="display:block;color:var(--tinta-3)">${esc(i.tipo)}</small></span><span>${brl2(i.valor)}<b class="seta">›</b></span></button>`).join('')}</details>` : ''}
+    </section>
+    <section class="bloco"><h2>Acumulado em ${k.slice(0, 4)}</h2><div class="lin"><span>Comissões</span><span>${brl2(soma(ano, 'comissao'))}</span></div><div class="lin"><span>Emissões</span><span>${ano.length}</span></div></section>
+    <div class="secao">Vendas do mês</div>
+    <div class="bloco" style="margin-top:0">${vendas.length ? vendas.map(e => { const ps2 = todas.filter(p => p.e.id === e.id), c = cancInfo(e);
+      return `<button class="lin" data-e="${esc(e.id)}" style="align-items:flex-start"><span>${esc(e.comprador || e.produto || e.servico || 'Venda')} · ${dataCurta(dia(e.data_negociacao))}${c ? ' · ' + c.tipo.toLowerCase() : ''}<small style="display:block;color:var(--tinta-3)">${ps2.length ? ps2.map(metade).map(esc).join('<br>') : +e.comissao ? 'comissão fora do cálculo deste vendedor' : 'sem comissão'}</small></span><span style="white-space:nowrap">${brl2(e.comissao)}<b class="seta">›</b></span></button>`; }).join('') : '<div class="vazio">Nenhuma venda neste mês.</div>'}</div>
+    <div class="sub">Toque em uma venda para abrir. Vendedor, comissão e parceiro de cada venda se ajustam na própria venda.</div>`;
+  ligarTopo();
+  P.querySelectorAll('[data-e]').forEach(b => b.onclick = () => ir('emissoes', () => { EM_ED = b.dataset.e; }));
+}
+
 /* ---------- financeiro (administradores) ---------- */
 function telaFinanceiro(P) {
   const L = FIN_MODO === 'mes' ? doMes(EM_MES) : D.emissoes.filter(e => String(e.data_negociacao).slice(0, 4) === EM_MES.slice(0, 4));
@@ -5977,12 +6093,12 @@ function telaFinanceiro(P) {
     <div class="seg" id="finModo"><button data-m="mes" class="${FIN_MODO === 'mes' ? 'on' : ''}">Mês</button><button data-m="ano" class="${FIN_MODO === 'ano' ? 'on' : ''}">Ano</button></div>
     ${FIN_MODO === 'mes' ? seletorMes('finMes') : `<div class="mesnav" id="finMes"><button data-n="-12">‹</button><span>${EM_MES.slice(0, 4)}</span><button data-n="12">›</button></div>`}
     <div class="numeros" style="margin-top:10px">
-      <div class="num destaque"><div class="l">Lucro líquido das vendas</div><div class="v">${brlC(liq)}</div><div class="d">margem de ${vendas ? pct(liq / vendas * 100) : '0%'} sobre vendas</div></div>
-      <div class="num"><div class="l">Vendas</div><div class="v">${brlC(vendas)}</div><div class="d">${L.length} emissões</div></div>
-      <div class="num"><div class="l">Lucro bruto</div><div class="v">${brlC(soma(L, 'lucro_bruto'))}</div><div class="d">custo ${brlC(soma(L, 'custo'))}</div></div>
-      <div class="num"><div class="l">Imposto</div><div class="v">${brlC(soma(L, 'imposto'))}</div><div class="d">${pct(D.cfg ? D.cfg.imposto_pct : 6)} sobre o lucro</div></div>
-      <div class="num"><div class="l">Comissões</div><div class="v">${brlC(soma(L, 'comissao'))}</div><div class="d">geradas ${FIN_MODO === 'ano' ? 'no ano' : 'no mês'}, pagas 50/50</div></div>
-      <div class="num"><div class="l">Parceiros</div><div class="v">${brlC(soma(L, 'repasse'))}</div><div class="d">remuneração de indicações</div></div>
+      <button class="num destaque" data-fin="vendas"><div class="l">Lucro líquido das vendas</div><div class="v">${brlC(liq)}</div><div class="d">margem de ${vendas ? pct(liq / vendas * 100) : '0%'} sobre vendas</div></button>
+      <button class="num" data-fin="vendas"><div class="l">Vendas</div><div class="v">${brlC(vendas)}</div><div class="d">${L.length} emissões</div></button>
+      <button class="num" data-fin="vendas"><div class="l">Lucro bruto</div><div class="v">${brlC(soma(L, 'lucro_bruto'))}</div><div class="d">custo ${brlC(soma(L, 'custo'))}</div></button>
+      <button class="num" data-fin="imp"><div class="l">Imposto</div><div class="v">${brlC(soma(L, 'imposto'))}</div><div class="d">${pct(D.cfg ? D.cfg.imposto_pct : 6)} sobre o lucro</div></button>
+      <button class="num" data-fin="comissoes"><div class="l">Comissões</div><div class="v">${brlC(soma(L, 'comissao'))}</div><div class="d">geradas ${FIN_MODO === 'ano' ? 'no ano' : 'no mês'}, pagas 50/50</div></button>
+      <button class="num" data-fin="rep"><div class="l">Parceiros</div><div class="v">${brlC(soma(L, 'repasse'))}</div><div class="d">remuneração de indicações</div></button>
     </div>
     ${pode('dre') ? '<div class="pend" style="margin-top:12px"><button data-irdre><span>DRE da empresa: geral e detalhado</span><span class="seta">›</span></button></div>' : ''}
     ${meses}
@@ -5992,6 +6108,7 @@ function telaFinanceiro(P) {
     <section class="bloco"><h2>Pendências financeiras</h2>
       <button class="lin" data-receber><span>Pagamentos a receber (${aReceber.length})</span><span>${brl2(soma(aReceber, 'valor_receber'))}<b class="seta">›</b></span></button>
       <div class="lin"><span>Notas fiscais a emitir no ano</span><span>${semNota.length}</span></div>
+      ${ADMIN ? '<button class="lin" data-afipagar hidden><span>Comissões de afiliados a pagar (Gestão)</span><span><b class="seta">›</b></span></button>' : ''}
     </section>
     ${FIN_MODO === 'mes' && ADMIN ? `<button class="${fech ? 'sec' : 'zap'} grande" id="fechar" style="margin-top:14px;width:100%">${fech ? 'Reabrir o mês' : 'Fechar o mês e travar os valores'}</button>
     <div class="sub">Fechar o mês trava valores, vendedores e comissões de ${mesNome(EM_MES)}. Check-in, nota e pagamento continuam editáveis.</div>` : ''}`;
@@ -5999,6 +6116,16 @@ function telaFinanceiro(P) {
   P.querySelectorAll('[data-serv]').forEach(b => b.onclick = () => { EM_SERV = b.dataset.serv; EM_VEND = 'todos'; ir('emissoes'); });
   P.querySelectorAll('[data-receber]').forEach(b => b.onclick = () => ir('receber'));
   P.querySelectorAll('[data-irdre]').forEach(b => b.onclick = () => ir('dre'));
+  // comissões de afiliados da Gestão: item à parte, fora do lucro, do DRE e das comissões da equipe
+  const afiB = P.querySelector('[data-afipagar]');
+  if (afiB) { afiB.onclick = () => ir('afiliados', () => AFI.verComissoes()); AFI.aPagar(sb).then(r => { if (!r || !afiB.isConnected) return; afiB.firstElementChild.textContent = `Comissões de afiliados a pagar (Gestão) · ${r.n}`; afiB.lastElementChild.innerHTML = brl2(r.total) + '<b class="seta">›</b>'; afiB.hidden = false; }); }
+  // cada número abre o que o compõe: no mês, a lista das vendas; no ano, o DRE do ano mês a mês; imposto e parceiros, venda a venda no DRE
+  P.querySelectorAll('[data-fin]').forEach(b => b.onclick = () => {
+    const t = b.dataset.fin;
+    if (t === 'comissoes') return ir('comissoes');
+    if (t === 'vendas' && FIN_MODO === 'mes') return irVendasDoMes();
+    DRE.abrir(FIN_MODO, t === 'vendas' ? 'rec' : t); ir('dre');
+  });
   $('finModo').onclick = (e) => { const b = e.target.closest('button'); if (b) { FIN_MODO = b.dataset.m; telaFinanceiro(P); } };
   ligarMes('finMes', () => telaFinanceiro(P));
   if ($('fechar')) $('fechar').onclick = async () => {
@@ -6499,13 +6626,15 @@ async function telaContasPagar(P) {
       ${pagos.map(x => `<div class="lin" style="align-items:center"><span>${esc(x.t)}<small style="display:block;color:var(--tinta-3)">${esc(x.d)} · pago em ${dataBR(String(x.em).slice(0, 10))}</small></span><span style="white-space:nowrap">${brl2(x.v)} <button class="mini" data-desf="${x.tipo}:${esc(x.id)}">desfazer</button></span></div>`).join('')}</details>` : ''}
     ${V && !V.erro ? `<details class="gsec"><summary><span>Previsão e ajustes<small>Próximos fechamentos, dia de pagamento de cada pessoa e o que falta preencher</small></span></summary>
       <div class="secao">Previsão dos próximos meses</div>
-      <section class="bloco" style="margin-top:0">${V.futuro.length ? V.futuro.map(x => `<div class="lin"><span>${esc(x.titulo)} · fechamento de ${V.nomeMes(x.comp)}, paga em ${dataCurta(x.venc)}<small style="display:block;color:var(--tinta-3)">fixo ${brl2(x.fixo)} + comissões já garantidas ${brl2(x.com)}</small></span><span>${brl2(x.valor)}</span></div>`).join('') : '<div class="vazio">Sem previsão além dos próximos pagamentos.</div>'}
+      <section class="bloco" style="margin-top:0">${V.futuro.length ? V.futuro.map(x => `<button class="lin" data-cov="${esc(x.ref)}" data-cok="${esc(x.comp)}"><span>${esc(x.titulo)} · fechamento de ${V.nomeMes(x.comp)}, paga em ${dataCurta(x.venc)}<small style="display:block;color:var(--tinta-3)">fixo ${brl2(x.fixo)} + comissões já garantidas ${brl2(x.com)}</small></span><span>${brl2(x.valor)}<b class="seta">›</b></span></button>`).join('') : '<div class="vazio">Sem previsão além dos próximos pagamentos.</div>'}
         <div class="sub">Conta o salário atual e as metades de comissão de embarques já vendidos. Vendas novas ainda vão somar.</div></section>
       ${V.semFixa.length ? `<div class="secao">Despesas fixas sem dia de vencimento</div><section class="bloco" style="margin-top:0"><div class="sub" style="margin-top:0">Sem o dia, o app não avisa o pagamento. Preencha em Salários e despesas fixas.</div>${V.semFixa.map(x => `<button class="lin" data-irfixas><span>${esc(x.descricao)} · ${esc(x.categoria || 'Despesa fixa')}</span><span>${brl2(+x.valor || 0)}<b class="seta">›</b></span></button>`).join('')}</section>` : ''}
       ${V.semIda.length ? `<div class="secao">Vendas sem data de ida</div><section class="bloco" style="margin-top:0"><div class="sub" style="margin-top:0">A 1ª metade da comissão já entra no pagamento. A 2ª metade só entra quando a data de ida for preenchida.</div>${V.semIda.map(e => `<button class="lin" data-em="${e.id}"><span>${esc(e.comprador || e.produto || e.servico || 'Venda')} · ${esc(nomeTime(e.vendedor_id))}</span><span>${brl2(Number(e.comissao) - Math.round(Number(e.comissao) / 2 * 100) / 100)} aguardando<b class="seta">›</b></span></button>`).join('')}</section>` : ''}
       ${V.pessoas.length ? `<div class="secao">Dia de pagamento de cada pessoa</div><section class="bloco" style="margin-top:0">${V.pessoas.map(ps => `<div class="lin"><span>${esc(ps.nome)}</span><span><select data-dia="${ps.id}">${Array.from({ length: 28 }, (_, i) => `<option ${i + 1 === ps.dia ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></span></div>`).join('')}</section>` : ''}
     </details>` : ''}`;
   ligarSegContas(P);
+  // previsão de um fechamento: abre as comissões da pessoa naquele mês
+  P.querySelectorAll('[data-cov]').forEach(b => b.onclick = () => { EM_MES = b.dataset.cok; ir('comissoes', () => { CO_VER = b.dataset.cov; }); });
   $('ctAjuda').onclick = () => { $('ctAjudaT').hidden = !$('ctAjudaT').hidden; };
   const de = () => telaContasPagar(P);
   P.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { const i = itens.find(y => y.k === b.dataset.ct); if (i) (i.tipo === 'cmp' ? folhaCompromisso(i, de) : folhaFornecedor(i, de)); });
@@ -6526,11 +6655,12 @@ async function telaContasPagar(P) {
 function folhaCompromisso(i, depois) {
   const x = i.x, det = x.tipo === 'time' ? `${x.fixo ? `<div class="lin"><span>Salário fixo</span><span>${brl2(x.fixo)}</span></div>` : ''}${(x.itens || []).map(t => `<div class="lin"><span>${esc(t.nome)}<small style="display:block;color:var(--tinta-3)">${esc(t.tipo)}</small></span><span>${brl2(t.valor)}</span></div>`).join('')}` : '';
   const { el, fechar } = abrirFolhaCt(`<div class="ac-ftit">${esc(i.titulo)}</div><p class="ac-fl">${esc(x.desc)} · ${x.tipo === 'time' ? 'pagar em' : 'vence'} ${dataBR(isoLocal(x.venc))}</p>
-    <p class="ac-fl"><b>${brl2(x.valor)}</b></p>${det ? `<details style="margin:6px 0"><summary class="sub" style="cursor:pointer">Ver a conta</summary>${det}</details>` : ''}
+    <p class="ac-fl"><b>${brl2(x.valor)}</b></p>${det ? `<details style="margin:6px 0"><summary class="sub" style="cursor:pointer">Ver a conta</summary>${det}</details>` : ''}${x.tipo === 'time' && podeAba('comissoes') ? '<button type="button" class="ac-sec" id="ctVerCom">Ver as vendas e a comissão de cada uma</button>' : ''}
     ${i.nf ? `<p class="ac-fl">O mês ainda não fechou. Dá para marcar como pago a partir do dia 1º do mês seguinte.</p><button type="button" class="ac-sec" data-x>Voltar</button>`
       : `<div id="ctOutro" hidden><label class="fl"><span>Valor pago (R$)</span><input id="ctVal" type="number" step="0.01" inputmode="decimal" value="${(+x.valor || 0).toFixed(2)}"></label><label class="fl"><span>Pago em</span><input id="ctDia" type="date" value="${hojeISO()}"></label></div>
       <button type="button" class="ac-prim" id="ctPago">Pago</button><button type="button" class="ac-sec" id="ctOutroB">Outro valor ou data</button><button type="button" class="ac-sec" data-x>Voltar</button>`}`);
   el.querySelectorAll('[data-x]').forEach(b => b.onclick = fechar);
+  const vc = el.querySelector('#ctVerCom'); if (vc) vc.onclick = () => { fechar(); EM_MES = x.comp; ir('comissoes', () => { CO_VER = x.ref; }); };
   const ob = el.querySelector('#ctOutroB'); if (ob) ob.onclick = () => { el.querySelector('#ctOutro').hidden = false; ob.remove(); el.querySelector('#ctPago').textContent = 'Salvar o pagamento'; };
   const pb = el.querySelector('#ctPago'); if (pb) pb.onclick = async () => {
     const valor = Number(String(el.querySelector('#ctVal').value).replace(',', '.')); if (!(valor >= 0)) { aviso('Valor inválido.'); return; }
@@ -6729,7 +6859,7 @@ const MAIS_GRUPOS = () => [
   ['Números', [['empresa', 'Painel da empresa: números, metas e atalhos'], ['indicacoes', 'Indicações e origem dos clientes'], ['metas', 'Metas do mês'], ['site', 'Números do site'], ['atividades', ADMIN || GER() ? 'Atividades da equipe e tempo por etapa' : 'Minhas atividades e tempos']]],
   ['Clientes', [['crm', 'Clientes: fichas, família e cadastro', ADMIN ? (D.dups || []).length : 0], ['origens', 'Origens para marcar', IND.pendentes(ctxIND())], ['clientes', 'Carteira da Gestão'], ['cartoesbase', 'Base de cartões']]],
   ['Vendas', [['reunioes', 'Comercial: funil e atendimentos'], ['cotador', 'Cotações'], ['leads', 'Leads do site', LE_NOVOS()], ['fornecedores', 'Hotéis e serviços'], ['acervo', 'Acervo de viagens: destinos e roteiros'], ['emissoes', 'Emissões'], ['agenda', 'Agenda da operação']]],
-  ['Dinheiro', [['financeiro', 'Financeiro das vendas'], ['pagar', 'Contas: o que entra e o que sai'], ['conferir', 'Comprovantes para conferir'], ['compromissos', 'Contas a pagar: salários e contas'], ['caixa', 'Investimentos e caixa'], ['dre', 'DRE da empresa: geral e detalhado'], ['custos', 'Salários e despesas fixas'], ['equipe', 'Comissões e regras'], ['comissao', 'Minha comissão']]],
+  ['Dinheiro', [['financeiro', 'Financeiro das vendas'], ['pagar', 'Contas: o que entra e o que sai'], ['conferir', 'Comprovantes para conferir'], ['compromissos', 'Contas a pagar: salários e contas'], ['caixa', 'Investimentos e caixa'], ['dre', 'DRE da empresa: geral e detalhado'], ['custos', 'Salários e despesas fixas'], ['comissoes', 'Comissões'], ['afiliados', 'Afiliados: indicações, comissões e pagamentos'], ['comissao', 'Minha comissão']]],
   ['Equipe', [['acessos', 'Equipe e acessos'], ['avisos', 'Avisos no celular, Telegram e WhatsApp', ADMIN ? avisosNovos().length : 0]]],
   ['Marketing', [['marketing', 'Marketing: posts, aprovação e estratégia']]]
 ];
@@ -6740,7 +6870,7 @@ const LE_NOVOS = () => pode('leads') ? leadsSemResposta().length : 0;
 /* Mais: busca, o que pede atenção e as áreas fechadas. Cada área abre a própria lista. */
 const MAIS_CURTO = { empresa: 'empresa', indicacoes: 'indicações', metas: 'metas', site: 'site', atividades: 'atividades', crm: 'fichas', origens: 'origens', clientes: 'carteira da Gestão', cartoesbase: 'base de cartões',
   reunioes: 'comercial', cotador: 'cotações', leads: 'leads', fornecedores: 'hotéis', acervo: 'acervo', emissoes: 'emissões', agenda: 'agenda', financeiro: 'financeiro', receber: 'receber', pagar: 'contas',
-  conferir: 'comprovantes', compromissos: 'contas a pagar', caixa: 'caixa', dre: 'DRE', custos: 'salários', equipe: 'comissões', comissao: 'minha comissão', acessos: 'acessos', avisos: 'avisos', marketing: 'posts, aprovação e estratégia' };
+  conferir: 'comprovantes', compromissos: 'contas a pagar', caixa: 'caixa', dre: 'DRE', custos: 'salários', comissoes: 'comissões', afiliados: 'afiliados', equipe: 'percentual e regras', comissao: 'minha comissão', acessos: 'acessos', avisos: 'avisos', marketing: 'posts, aprovação e estratégia' };
 // nomes curtos no menu lateral do computador
 const NAV_CURTO = { avisos: 'Avisos', atividades: 'Atividades', indicacoes: 'Indicações', crm: 'Fichas de clientes', acessos: 'Equipe e acessos', marketing: 'Marketing' };
 const maisJuntar = (L) => { const j = L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' e ' + L[L.length - 1]; return j ? j[0].toUpperCase() + j.slice(1) : ''; };
@@ -6895,11 +7025,11 @@ function telaMais(P) {
 // O painel só lê: vendas (emissoes), metas (metas_progresso), atendimentos, contratos e origens. Nenhuma conta muda aqui.
 // Um período para a tela inteira: semana (quarta a terça, sem atravessar o mês), mês, ano e desde o início.
 let EMP_TOP = 'fat', PNL_PER = 'mes', PNL_REF = null, PNL_ABA = 'vendas', PNL_COM = 'viagens';
-const EMP_GRUPOS = [['Dinheiro', ['dre', 'compromissos', 'caixa', 'financeiro', 'receber', 'pagar', 'conferir', 'metas', 'custos', 'equipe', 'comissao']], ['Comercial', ['indicacoes', 'leads', 'cotador', 'fornecedores', 'acervo']], ['Equipe', ['atividades', 'acessos', 'avisos']], ['Marketing', ['marketing']], ['Site', ['site']], ['Sócios', ['opmilhas']]];
+const EMP_GRUPOS = [['Dinheiro', ['dre', 'compromissos', 'caixa', 'financeiro', 'receber', 'pagar', 'conferir', 'metas', 'custos', 'comissoes', 'afiliados', 'comissao']], ['Comercial', ['indicacoes', 'leads', 'cotador', 'fornecedores', 'acervo']], ['Equipe', ['atividades', 'acessos', 'avisos']], ['Marketing', ['marketing']], ['Site', ['site']], ['Sócios', ['opmilhas']]];
 function itensEmpresa() {
   return [
     ['fornecedores', 'Hotéis e serviços'], ['dre', 'DRE da empresa: geral e detalhado'], ['compromissos', 'Contas a pagar: salários e contas'], ['caixa', 'Investimentos e caixa'], ['financeiro', 'Financeiro das vendas'], ['pagar', 'Contas: o que entra e o que sai'], ['conferir', 'Comprovantes para conferir'], ['metas', 'Metas do mês'], ['custos', 'Salários e despesas fixas'],
-    ['equipe', 'Comissões e regras'], ['acessos', 'Equipe e acessos'], ['leads', 'Leads do site'], ['site', 'Números do site'],
+    ['comissoes', 'Comissões'], ['afiliados', 'Afiliados: indicações, comissões e pagamentos'], ['acessos', 'Equipe e acessos'], ['leads', 'Leads do site'], ['site', 'Números do site'],
     ['marketing', 'Marketing: posts, aprovação e estratégia'], ['acervo', 'Acervo de viagens: destinos e roteiros'], ['cotador', 'Cotações'], ['opmilhas', 'Operação de milhas dos sócios'], ['avisos', 'Avisos no celular, Telegram e WhatsApp'], ['comissao', 'Minha comissão'], ['indicacoes', 'Indicações e origem dos clientes'], ['atividades', ADMIN || GER() ? 'Atividades da equipe e tempo por etapa' : 'Minhas atividades e tempos']
   ].filter(([k]) => podeAba(k) && !(k === 'compromissos' && podeAba('pagar')) && !(k === 'conferir' && podeAba('pagar')) && !(ADMIN && k === 'comissao') && !(!ADMIN && k === 'marketing'));
 }
@@ -7124,7 +7254,7 @@ function abaFinanceiro(L, E) {
 /* ---------- equipe, parceiros e regras (administradores) ---------- */
 function telaEquipe(P) {
   P.innerHTML = `
-    <button class="voltar" id="voltar">‹ Mais</button>
+    <button class="voltar" id="voltar">‹ Comissões</button>
     <h1 class="titulo" style="margin-top:6px">Comissões e <em>regras</em></h1>
     <div class="sub">Quem entra no app e o que cada pessoa vê ficam em <a href="#acessos" id="irAcessos">Equipe e acessos</a>.</div>
     <div class="secao">Comissão de cada pessoa</div>
@@ -7163,7 +7293,7 @@ function telaEquipe(P) {
       <button class="zap" type="submit" style="margin-top:8px">Salvar taxas</button>
     </form>
     ${DG.htmlAdmin(D.cfg)}`;
-  $('voltar').onclick = () => voltarA('mais');
+  $('voltar').onclick = () => voltarA('comissoes');
   // diagnóstico do card: limites do destaque e modelos de perguntas (configuracoes.diagnostico, 101-diagnostico-card.sql)
   if ($('fDiagCfg')) DG.ligarAdmin($('fDiagCfg'), async (dg) => {
     const { error } = await sb.from('configuracoes').update({ diagnostico: dg, atualizado_em: new Date().toISOString() }).eq('id', 1);
@@ -7707,7 +7837,18 @@ function emissoesGestao() {
 }
 const pedidosSite = () => (D.sols || []).filter(r => r.status === 'nova');
 // pedido de diagnóstico do site: campos novos primeiro; os antigos (cidade, viagens, viagem dos sonhos) só aparecem se vierem preenchidos
-const infoSol = (r) => [['Gasto mensal nos cartões', r.gasto_mensal], ['Movimentação via Pix', r.movimentacao_pix], ['Programas', r.programas], ['Como conheceu', r.como_conheceu], ['Indicado por', r.indicado_por], ['E-mail', r.email], ['Cidade', r.cidade], ['Viagens por ano', r.viagens_ano], ['Viagem dos sonhos', r.objetivo]].filter(x => x[1]).map(([k, v]) => `<div><span>${k}:</span> ${esc(v)}</div>`).join('');
+const infoSol = (r) => [['Gasto mensal nos cartões', r.gasto_mensal], ['Movimentação via Pix', r.movimentacao_pix], ['Programas', r.programas], ['Como conheceu', r.como_conheceu], ['Indicado por', r.indicado_por], ['E-mail', r.email], ['Cidade', r.cidade], ['Viagens por ano', r.viagens_ano], ['Viagem dos sonhos', r.objetivo]].filter(x => x[1]).map(([k, v]) => `<div><span>${k}:</span> ${esc(v)}</div>`).join('')
+  + (r.ref_afiliado ? `<div><span>Indicado pelo afiliado:</span> <b data-refafi="${esc(r.ref_afiliado)}">código ${esc(r.ref_afiliado)}</b>. Veio pelo link de afiliado; confirme com a pessoa.</div>` : '');
+// link de afiliado (?ref=) no pedido de diagnóstico: troca o código pelo primeiro nome de quem indicou
+const REF_AFI = new Map();
+function preencherRefAfi(P) {
+  (P || document).querySelectorAll('[data-refafi]').forEach(async (el) => {
+    const c = el.dataset.refafi;
+    if (!REF_AFI.has(c)) REF_AFI.set(c, sb.rpc('afiliado_nome_por_codigo', { p_codigo: c }).then(({ data }) => data || null, () => null));
+    const nome = await REF_AFI.get(c);
+    if (nome && el.isConnected) el.textContent = `${nome} (código ${c})`;
+  });
+}
 const msgSol = (r) => `Olá, ${String(r.nome || '').split(' ')[0]}! Aqui é da Maktub Go. Recebemos o seu pedido de diagnóstico da Gestão de Milhas Maktub Go e quero marcar a nossa chamada.`;
 let GE_SOL_FILTRO = 'todos', GE_SOL_ABERTO = false;
 const indicacoesNovas = () => (D.indic || []).filter(r => r.status === 'enviado');
@@ -7902,6 +8043,7 @@ function ligarGestao(P) {
     abrirAtendimento('nova', { cliente: r.nome || '', contato: r.whatsapp || r.email || '', origem: r.indicado_por ? 'Indicação de cliente' : 'Site', produto: 'Gestão de Milhas', tipo: 'Diagnóstico da Gestão de Milhas', solicitacao_id: String(r.id) });
   });
   $('gePedidos') && $('gePedidos').addEventListener('toggle', () => { GE_SOL_ABERTO = $('gePedidos').open; });
+  preencherRefAfi(P);
   P.querySelectorAll('[data-gsf]').forEach(b => b.onclick = () => { GE_SOL_FILTRO = b.dataset.gsf; GE_SOL_ABERTO = true; telaGestao(P); });
   P.querySelectorAll('#gePedidos [data-abrir-card]').forEach(b => b.onclick = () => abrirAtendimento(b.dataset.abrirCard));
   P.querySelectorAll('#gePedidos select[data-t="solicitacoes_acesso"]').forEach(sel => sel.onchange = async () => {
