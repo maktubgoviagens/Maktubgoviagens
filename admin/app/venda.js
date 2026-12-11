@@ -208,6 +208,12 @@ export function faltasConferencia(r) {
   const F = r.fech || {}, IT = r.itens || [], f = [];
   if (F.comprovante && !F.conferido && IT.some(x => !ehCliente(x) && !x.cancelado_em)) f.push({ i: -1, k: 'comprovante', rot: 'comprovante conferido com o extrato' });
   IT.forEach((x, i) => conferirItem(x).forEach(p => f.push({ i, ...p })));
+  // compra adicionada depois do fechamento: o comprovante dela é conferido à parte (fica no primeiro serviço da compra)
+  const vistas = new Set();
+  IT.forEach((x, i) => {
+    if (!x.compra_id || x.cancelado_em || vistas.has(x.compra_id)) return; vistas.add(x.compra_id);
+    const G = x.fech_compra || {}; if (G.comprovante && !G.conferido) f.push({ i, k: 'comprovante_compra', rot: 'comprovante desta compra conferido com o extrato' });
+  });
   return f;
 }
 export const pendenciasConferencia = (r) => emTexto(r, faltasConferencia(r));
@@ -979,6 +985,8 @@ export function observacoesDe(r, x, F) {
 const ciaDe = (x) => ehVoo(x) ? (x.cia_voo && x.cia_voo !== x.cia_emissora ? `${x.cia_emissora} (voa ${x.cia_voo})` : (x.cia_emissora || '')) : (x.fornecedor || '');
 // linha da planilha de um serviço (sem o ID sistema e sem a data da negociação)
 function dadosLinha(X, r, IT, x, F) {
+  // compra adicionada depois do Fechou: a linha usa o pagamento dessa compra, não o do fechamento
+  if (x.fech_compra) F = x.fech_compra;
   const milhas = usaMilhas(x), milhasInf = milhas && !!(+x.milhas || +x.taxas), p = r.pessoa_id ? (X.D.pessoas || []).find(y => y.id === r.pessoa_id) : null;
   return {
     // Gestor nunca vai vazio: as fórmulas de lucro da planilha e a sincronização com o app só leem linhas com Gestor

@@ -211,15 +211,15 @@ export function folhaFechar(X, o) {
 
     function desenha(msg) {
       const forn = X.fornecedores ? X.fornecedores() : [];
-      caixa.innerHTML = `<div class="ac-ftit" id="fchTit">Fechar venda${card.cliente ? ' · ' + esc(card.cliente) : ''}</div>
-        <p class="ac-fl">${cotAtual() || R.ops.length ? 'Confira o que veio da cotação e complete o que falta para lançar.' : 'Falta só isto para lançar.'} O resto (passageiros, CPF, bagagem, print) dá para completar depois, na conferência.</p>
+      caixa.innerHTML = `<div class="ac-ftit" id="fchTit">${esc(o.titulo || 'Fechar venda')}${card.cliente ? ' · ' + esc(card.cliente) : ''}</div>
+        <p class="ac-fl">${o.intro ? esc(o.intro) : (cotAtual() || R.ops.length ? 'Confira o que veio da cotação e complete o que falta para lançar.' : 'Falta só isto para lançar.') + ' O resto (passageiros, CPF, bagagem, print) dá para completar depois, na conferência.'}</p>
         <datalist id="fchForn">${forn.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
         ${htmlCot()}
         ${htmlPag()}
         ${IT.filter(x => porItem.has(x)).map(x => htmlItem(x, IT.indexOf(x), porItem.get(x))).join('')}
         <div class="fch-msg" role="alert">${msg ? esc(msg) : ''}</div>
-        <button type="button" class="ac-prim" id="fchOk">Fechar venda</button>
-        <button type="button" class="ac-sec" id="fchVolta">Voltar sem fechar</button>`;
+        <button type="button" class="ac-prim" id="fchOk">${esc(o.botao || 'Fechar venda')}</button>
+        <button type="button" class="ac-sec" id="fchVolta">${esc(o.voltar || 'Voltar sem fechar')}</button>`;
       liga();
     }
     // atualiza só o que depende da conta (sem redesenhar: o teclado não fecha e a tela não pula)
