@@ -1345,7 +1345,7 @@ a.cal-ok{text-decoration:none;display:inline-flex;align-items:center}
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import * as OPM from '/admin/app/op-milhas.js?v=7';
-import * as MKT from '/admin/app/marketing.js?v=29';
+import * as MKT from '/admin/app/marketing.js?v=30';
 import * as CART from '/admin/app/carteira.js?v=4';
 import * as CARTOES from '/admin/app/cartoes.js?v=32';
 import * as CALC from '/admin/app/cartoes-calculadora.js?v=5';
@@ -1746,7 +1746,7 @@ function blocoPostar() {
   return `<div class="secao">Para você postar</div>` + colunasPrazo(L, 'p', p => p.data_prevista, 'Postar');
 }
 function blocoGravacoes() {
-  const L = D.gravar || []; if (!L.length) return '';
+  const L = (D.gravar || []).filter(p => MKT.prontoGravar(p.id)); if (!L.length) return '';
   return `<div class="secao">Para você gravar</div>` + colunasPrazo(L, 'g', p => p.gravacao_data || p.data_prevista, 'Até');
 }
 function detalheMkt(tipo, id) {
@@ -2444,8 +2444,8 @@ function pendenciasInicio() {
     ...(ADMIN || pode('gestao') ? [[PEND.gestao.t, PEND.gestao.itens().length, () => abrirPend('gestao')]] : []),
     ['Avaliações de atendimento para pedir', avaliacoesParaPedir().length, () => ir('agenda', () => { AG_VISTA = 'reunioes'; })],
     ...(ADMIN ? [['Fichas duplicadas para confirmar', (D.dups || []).length, () => ir('crm', () => CRM.rota(['crm', 'duplicadas']))]] : []),
-    ...(ADMIN ? [['Posts do marketing para aprovar', MKT.pend().aprovacao, () => ir('marketing', () => MKT.abrir('painel'))]] : []),
-    ...(ADMIN ? [['Posts do marketing atrasados', MKT.pend().atrasados, () => ir('marketing', () => MKT.abrir('painel'))]] : []),
+    ...(ADMIN ? [['Posts do marketing para aprovar', MKT.pend().aprovacao, () => ir('marketing', () => MKT.abrir('meu'))]] : []),
+    ...(ADMIN ? [['Seus posts do marketing atrasados', MKT.pend(D.meuId).atrasados, () => ir('marketing', () => MKT.abrir('meu'))]] : []),
     ...(ADMIN ? [['Avaliações no Google para responder', D.avGoogle ? avgPend().length : undefined, () => { const d = $('iniDetD'); if (d) d.open = true; const el = $('avgInicio'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }]] : []),
     ['Clientes que voltaram: pedir avaliação no Google', voltaramDeViagem().length, () => { const d = $('iniDetD'); if (d) d.open = true; const el = $('posViagem'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }]
   ].filter(x => x[1] !== undefined);
@@ -2577,8 +2577,8 @@ function telaInicioAntigo(P) {
     ['Avaliações de atendimento para pedir', avaliacoesParaPedir().length, () => ir('agenda', () => { AG_VISTA = 'reunioes'; })],
     ['Aniversários para mandar parabéns', lembretesAniv().length, () => { const el = $('anivHoje'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }],
     ...(ADMIN ? [['Fichas duplicadas para confirmar', (D.dups || []).length, () => ir('crm', () => CRM.rota(['crm', 'duplicadas']))]] : []),
-    ...(ADMIN ? [['Posts do marketing para aprovar', MKT.pend().aprovacao, () => ir('marketing', () => MKT.abrir('painel'))]] : []),
-    ...(ADMIN ? [['Posts do marketing atrasados', MKT.pend().atrasados, () => ir('marketing', () => MKT.abrir('painel'))]] : []),
+    ...(ADMIN ? [['Posts do marketing para aprovar', MKT.pend().aprovacao, () => ir('marketing', () => MKT.abrir('meu'))]] : []),
+    ...(ADMIN ? [['Seus posts do marketing atrasados', MKT.pend(D.meuId).atrasados, () => ir('marketing', () => MKT.abrir('meu'))]] : []),
     ...(ADMIN ? [['Avaliações no Google para responder', D.avGoogle ? avgPend().length : undefined, () => { const el = $('avgInicio'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }]] : []),
     ['Clientes que voltaram: pedir avaliação no Google', voltaramDeViagem().length, () => { const el = $('posViagem'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }]
   ].filter(x => x[1] !== undefined);

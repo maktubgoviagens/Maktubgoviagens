@@ -5,7 +5,7 @@
 // Visão geral em três colunas (Planejado, Em andamento, Publicado), em Kanban e em Calendário.
 
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
-const FMT = { reels: ['Reels', '#8a6520'], carrossel: ['Carrossel', '#2f6b4a'], feed: ['Feed', '#a0561f'], stories: ['Stories', '#2e5e6e'] };
+const FMT = { reels: ['Vídeo', '#8a6520'], carrossel: ['Carrossel', '#2f6b4a'], feed: ['Foto', '#a0561f'], stories: ['Stories', '#2e5e6e'] };
 const ST = { ideia: 'Ideia', producao: 'Roteiro', gravacao: 'Gravar', edicao: 'Edição', aprovacao: 'Aprovação', agendado: 'Agendado', publicado: 'Publicado' };
 /* dois caminhos: vídeo (roteiro, gravação, edição) e arte (criação direto para aprovação) */
 const ETAPAS_VIDEO = ['ideia', 'producao', 'gravacao', 'edicao', 'aprovacao', 'agendado', 'publicado'];
@@ -22,10 +22,12 @@ const grupo = (p) => p.status === 'ideia' ? 'planejado' : p.status === 'publicad
 const COLS = [['producao', 'Criação'], ['gravacao', 'Gravação'], ['edicao', 'Edição'], ['aprovacao', 'Aprovação'], ['agendado', 'Agendado']];
 const colNome = (k) => (COLS.find(c => c[0] === k) || [k, ST[k] || k])[1];
 // vídeo já gravado (o "Já gravei" do Início) conta como Edição; ideia com data já conta como Criação
-const etapa = (p) => p.status === 'ideia' ? (p.data_prevista ? 'producao' : 'ideia') : p.status === 'gravacao' && p.gravado_em ? 'edicao' : p.status;
+// vídeo em gravação sem roteiro volta a contar como Criação: só chega para quem grava quando as falas estão escritas (o status no banco não muda)
+const etapa = (p) => p.status === 'ideia' ? (p.data_prevista ? 'producao' : 'ideia') : p.status === 'gravacao' && p.gravado_em ? 'edicao' : faltaRoteiro(p) ? 'producao' : p.status;
+const faltaRoteiro = (p) => p.status === 'gravacao' && !p.gravado_em && ehVideo(p) && !temRoteiro(p);
 const caminho = (p) => [...(ehVideo(p) ? ['producao', 'gravacao', 'edicao'] : ['producao']), ...(exigir() ? ['aprovacao'] : []), 'agendado', 'publicado'];
 const proxima = (p) => { const c = caminho(p), i = c.indexOf(etapa(p)); return i < 0 ? 'producao' : c[i + 1] || null; };
-const donos = (p, k = etapa(p)) => (k === 'producao' || k === 'ideia' ? [p.responsavel_id] : k === 'gravacao' ? equipeG(p) : k === 'edicao' ? [p.edicao_por] : k === 'agendado' ? [p.postagem_por] : []).filter(Boolean);
+const donos = (p, k = etapa(p)) => (k === 'producao' || k === 'ideia' ? [p.responsavel_id] : k === 'gravacao' ? equipeG(p) : k === 'edicao' ? [p.edicao_por || p.responsavel_id] : k === 'agendado' ? [p.postagem_por || p.responsavel_id] : []).filter(Boolean);
 const donoTxt = (p) => etapa(p) === 'aprovacao' ? 'os sócios' : donos(p).map(id => primeiro(nomeT(id))).filter(Boolean).join(' e ');
 const possoMexer = (p) => etapa(p) === 'aprovacao' ? !!X.ADMIN : !!X.DELEGA || donos(p).includes(X.meuId);
 const prazoGrav = (p) => p.gravacao_data || null;
@@ -98,13 +100,20 @@ export async function carregar(sb) {
   if (p.error || e.error) { ERRO = (p.error || e.error).message; LISTA = null; return; }
   ERRO = null; LISTA = p.data || []; EST = e.data || []; TIME = t.data || [];
 }
-export function pend() {
+// com o id da pessoa, conta só o atraso que é dela
+export function pend(eu) {
   if (!LISTA) return {};
   return {
     aprovacao: LISTA.filter(p => p.status === 'aprovacao').length,
-    atrasados: LISTA.filter(atrasado).length
+    atrasados: eu ? meus(eu).filter(p => venceu(p)).length : LISTA.filter(atrasado).length
   };
 }
+// para o bloco de gravações do Início: vídeo sem roteiro ainda não é de quem grava
+export const prontoGravar = (id) => { const p = LISTA && LISTA.find(x => String(x.id) === String(id)); return !p || etapa(p) === 'gravacao'; };
+/* o que depende da pessoa agora, do prazo mais antigo para o mais novo */
+const prazoMeu = (p) => (etapa(p) === 'gravacao' && p.gravacao_data) || p.data_prevista || null;
+const venceu = (p) => { const d = prazoMeu(p); return !!d && d < hoje(); };
+const meus = (eu) => LISTA.filter(p => ['producao', 'gravacao', 'edicao', 'agendado'].includes(etapa(p)) && donos(p).includes(eu)).sort((a, b) => String(prazoMeu(a) || '9999').localeCompare(String(prazoMeu(b) || '9999')));
 // endereço: #marketing/<visão>, #marketing/<visão>/post/<id> ou #marketing/<visão>/nova (o voltar do celular não sai do app)
 export function rota(h) { VIEW = h[1] || null; ED = h[2] === 'post' && h[3] ? h[3] : h[2] === 'nova' ? (ED === 'nova' ? 'nova' : null) : null; ED_EST = null; if (!ED) PRE = null; CONF = null; }
 const endereco = () => '#marketing/' + VIEW + (ED ? (ED === 'nova' ? '/nova' : '/post/' + ED) : '');
@@ -119,9 +128,9 @@ export function minhasTarefas(eu, coord) {
   // cada pessoa vê o que está com ela na etapa atual (aprovação fica com os sócios, nos avisos deles)
   LISTA.filter(p => etapa(p) === 'gravacao' && equipeG(p).includes(eu)).forEach(p => add(p, 'Gravar até', p.gravacao_data || p.data_prevista));
   LISTA.filter(p => p.ajuste && ['producao', 'edicao'].includes(etapa(p)) && donos(p).includes(eu)).forEach(p => add(p, 'Ajuste pedido', p.data_prevista));
-  LISTA.filter(p => etapa(p) === 'edicao' && p.edicao_por === eu).forEach(p => add(p, 'Editar', p.data_prevista));
+  LISTA.filter(p => etapa(p) === 'edicao' && donos(p).includes(eu)).forEach(p => add(p, 'Editar', p.data_prevista));
   LISTA.filter(p => etapa(p) === 'producao' && p.responsavel_id === eu).forEach(p => add(p, ehVideo(p) ? 'Fazer o roteiro' : 'Criar a arte', p.data_prevista));
-  LISTA.filter(p => etapa(p) === 'agendado' && p.postagem_por === eu).forEach(p => add(p, 'Postar', p.data_prevista));
+  LISTA.filter(p => etapa(p) === 'agendado' && donos(p).includes(eu)).forEach(p => add(p, 'Postar', p.data_prevista));
   return T;
 }
 // abre um post direto (vindo do sino)
@@ -142,6 +151,10 @@ const fmtN = (p) => (FMT[p.formato] || FMT.feed)[0] + (p.formato === 'reels' && 
    devolve ok:false, e a tela mostra o aviso com o roteiro completo. Nunca sai fala pela metade. */
 const ehNotion = (s) => /https?:\/\/(?:[\w-]+\.)*notion\.(?:so|site|com)\//i.test(String(s || ''));
 export const temRoteiroNotion = (p) => !!p && ehVideo(p) && !!String(p.obs || '').trim() && (ehNotion(p.link_referencia) || /roteiro no notion\s*:\s*https?:\/\/\S*notion\./i.test(p.instrucoes_post || ''));
+// tem roteiro quem veio do Notion ou tem as falas escritas no formato do app (CENA 1, Matheus: "fala"). Guarda a resposta por post
+const ROT_OK = new WeakMap();
+const temRoteiro = (p) => { if (!ROT_OK.has(p)) ROT_OK.set(p, temRoteiroNotion(p) || lerFalas(p.obs).ok); return ROT_OK.get(p); };
+const MODELO_ROTEIRO = 'Quem fala: Matheus\n\nCENA 1, olhando para a câmera\nTexto na tela: \nMatheus: ""\n\nCENA 2\nMatheus: ""\n\nCENA 3, fechamento\nMatheus: ""\n\nIDEIA\n';
 const ABRE = '"“', FECHA = '"”';
 const nomeFala = (s) => {
   s = String(s || '').replace(/\(.*?\)/g, '').trim();
@@ -279,6 +292,32 @@ body.mk-arrastando *{cursor:grabbing!important}
 .mk-doc h3{font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--dourado);font-weight:600;display:flex;justify-content:space-between;align-items:center}
 .mk-doc h3 button{background:none;border:0;color:var(--tinta-2);font-size:14px;letter-spacing:.04em;text-transform:none;cursor:pointer;padding:8px 0 8px 12px;margin:-8px 0}
 .mk-doc p{font-size:14px;white-space:pre-wrap;margin-top:8px}.mk-doc p.v{color:var(--tinta-3)}
+/* Meu e Equipe */
+.mk-duas{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--linha);border-radius:12px;overflow:hidden;margin-top:14px;background:var(--branco)}
+.mk-duas button{background:none;border:0;min-height:48px;font:inherit;font-size:16px;color:var(--tinta-2);cursor:pointer}
+.mk-duas button.on{background:#193826;color:#EBE0C4;font-weight:600}
+.mk-duas small{display:inline-block;margin-left:8px;min-width:24px;padding:1px 7px;border-radius:999px;background:var(--alerta);color:#fff;font-size:14px}
+.mk-agora,.mk-ok{background:var(--branco);border:1px solid var(--linha);border-radius:12px;padding:18px 16px 10px;margin-top:16px}
+.mk-ok{padding-bottom:16px;margin-top:8px}
+.mk-agora h2,.mk-ok h2{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:500;line-height:1.12;letter-spacing:0;text-transform:none;color:var(--verde);margin:6px 0 8px;text-wrap:balance}
+.mk-ok h2{font-size:22px}.mk-ok .leg{font-size:16px;line-height:1.45;color:var(--tinta);white-space:pre-wrap;max-height:8.7em;overflow:auto;margin-top:8px}
+.mk-arte{display:block;width:100%;border-radius:12px;margin:8px 0;background:var(--creme-2)}
+.mk-qd{font-size:16px;font-weight:600;color:var(--dourado)}.mk-qd.atr,.atr{color:var(--alerta)!important}
+.mk-tp1{font-size:14px;color:var(--tinta-2)}.mk-bc{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.mk-dep{display:block;width:100%;min-height:44px;margin-top:6px;background:none;border:0;font:inherit;font-size:16px;color:var(--tinta-2);cursor:pointer}
+.mk-its{background:var(--branco);border:1px solid var(--linha);border-radius:12px;overflow:hidden}
+.mk-it{display:flex;align-items:center;width:100%;min-height:64px;padding:10px 14px;background:none;border:0;border-top:1px solid var(--linha);text-align:left;font:inherit;cursor:pointer;gap:4px}
+.mk-it:first-child{border-top:0}.mk-it>span{flex:1;min-width:0}.mk-it .mk-bc{flex:0 0 9px}
+.mk-it b{display:block;font-size:16px;font-weight:500;line-height:1.3;color:var(--tinta)}.mk-it small{display:block;font-size:14px;color:var(--tinta-2);margin-top:2px}
+.mk-it em{font-style:normal;font-size:14px;color:var(--tinta-2);margin-left:8px;white-space:nowrap}
+.mk-mais2{display:block;width:100%;min-height:48px;background:none;border:0;border-top:1px solid var(--linha);font:inherit;font-size:16px;color:var(--dourado);cursor:pointer}
+.mk-nada{font-size:18px;color:var(--tinta-2);text-align:center;padding:48px 0 32px}
+.mk-desf{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--creme-2);border-radius:12px;padding:4px 6px 4px 14px;margin-top:14px;font-size:14px}
+.mk-desf button{background:none;border:0;min-height:44px;padding:0 10px;font:inherit;font-size:16px;font-weight:600;color:var(--verde);cursor:pointer}
+.mk-k2{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--tinta-2);margin-top:6px}
+.mk-selo{display:inline-block;margin-top:8px;padding:2px 10px;border-radius:999px;background:rgba(160,86,31,.1);color:var(--alerta);font-size:14px;font-weight:600}
+.mk-kc .mk-kac button{text-transform:none;letter-spacing:0;font-size:16px;min-height:44px}
+@media (min-width:900px){.mk-agora,.mk-ok,.mk-its,.mk-duas,.mk-ideia1{max-width:720px}}
 /* Estúdio: visão da equipe de marketing */
 .mk-hero{background:var(--verde);color:var(--creme);margin:-18px -16px 0;padding:22px 16px 18px}
 .mk-hero .ola{font-family:'Cormorant Garamond',serif;font-size:28px;line-height:1.1}.mk-hero .ola em{color:var(--dourado-claro)}
@@ -396,16 +435,20 @@ export function tela(P, ctx) {
     return;
   }
   // a Estratégia sai das abas (é consultada de vez em quando) e abre por uma linha no fim do Painel e da Semana
-  const abas = X.COORD ? ['painel', 'producao', 'ideias', 'calendario'] : ['semana', 'producao', 'ideias', 'calendario'];
-  const vistas = X.DELEGA ? [...abas, 'estrategia', 'tarefas'] : [...abas, 'estrategia'];
+  // duas abas: Meu (só o que depende da pessoa) e Equipe (tudo o que já existia)
+  const abas = X.COORD ? ['producao', 'calendario', 'ideias', 'painel'] : ['producao', 'calendario', 'ideias', 'semana'];
+  const vistas = ['meu', ...abas, 'estrategia', ...(X.DELEGA ? ['tarefas'] : [])];
   if (!vistas.includes(VIEW)) VIEW = vistas[0];
   if (!MES) MES = mesK(hoje());
   if (ED) { if (location.hash !== endereco()) history.replaceState(null, '', endereco()); return formPost(P); }
   if (ED_EST) return formEst(P);
-  const nomes = { painel: 'Painel', calendario: 'Calendário', producao: 'Kanban', estrategia: 'Estratégia', semana: 'Semana', ideias: 'Ideias', tarefas: 'Tarefas' };
-  const seg = `<div class="seg" id="mkSeg" style="margin-top:${X.COORD ? 12 : 16}px">${abas.map(v => `<button data-v="${v}" class="${VIEW === v ? 'on' : ''}">${nomes[v]}</button>`).join('')}</div>`;
+  const nomes = { painel: 'Números', calendario: 'Calendário', producao: 'Kanban', estrategia: 'Estratégia', semana: 'Semana', ideias: 'Ideias', tarefas: 'Tarefas' };
+  const nAtr = LISTA.filter(atrasado).length, meu = VIEW === 'meu';
+  const duas = `<div class="mk-duas"><button data-v="meu" class="${meu ? 'on' : ''}">Meu</button><button data-v="${meu ? abas[0] : VIEW}" class="${meu ? '' : 'on'}">Equipe${nAtr ? `<small aria-label="${nAtr} atrasados na equipe">${nAtr}</small>` : ''}</button></div>`;
+  const seg = duas + (meu ? '' : `<div class="seg" id="mkSeg" style="margin-top:12px">${abas.map(v => `<button data-v="${v}" class="${VIEW === v ? 'on' : ''}">${nomes[v]}</button>`).join('')}</div>`);
   let html = '';
   const linhaEst = '<div class="ac-lista" style="margin-top:16px"><button type="button" class="ac-pes" data-mkv="estrategia"><span><b>Estratégia</b><small>Pilares, tom de voz, público e metas do marketing</small></span><i>›</i></button></div>';
+  if (VIEW === 'meu') html = vMeu();
   if (VIEW === 'painel') html = vPainel() + linhaEst;
   if (VIEW === 'calendario') html = vCalendario();
   if (VIEW === 'producao') html = vProducao();
@@ -413,17 +456,62 @@ export function tela(P, ctx) {
   if (VIEW === 'semana') html = vSemana() + linhaEst;
   if (VIEW === 'ideias') html = vIdeias();
   if (VIEW === 'tarefas') html = vTarefas();
-  const topo = X.COORD
-    ? `${X.so ? '' : '<button class="voltar" id="mkVoltar">‹ Mais</button>'}<h1 class="titulo" style="margin-top:6px">Marketing <em>da Maktub</em></h1>${seg}`
-    : (VIEW === 'semana' ? '' : `<h1 class="titulo">Estúdio de <em>conteúdo</em></h1>`) + (VIEW === 'semana' ? '' : seg);
+  const topo = `${X.COORD && !X.so ? '<button class="voltar" id="mkVoltar">‹ Mais</button>' : ''}<h1 class="titulo" style="margin-top:6px">Marketing</h1>${seg}`;
   P.innerHTML = topo + html + (X.so ? sairBtn() : '');
-  if (VIEW === 'semana') { const h = P.querySelector('.mk-hero'); if (h) h.insertAdjacentHTML('afterend', seg); }
   if (location.hash !== endereco()) history.replaceState(null, '', endereco());
   ligar(P);
   P.querySelectorAll('[data-mkv]').forEach(b => b.onclick = () => { VIEW = b.dataset.mkv; rerender(); scrollTo(0, 0); });
 }
 const sairBtn = () => '<button class="sec" data-sair style="width:100%;margin-top:28px">Sair do app</button>';
 const rerender = () => { const P = document.getElementById('pagina'); if (P && X.aba() === 'marketing') tela(P, X); if (X.sino) X.sino(); };
+
+/* ---------- Meu: só o que depende da pessoa agora ---------- */
+let VER_MAIS = false, ULT = null;
+const VERBO = (p) => ({ producao: ehVideo(p) ? 'Escrever o roteiro' : 'Criar a arte', gravacao: 'Gravar', edicao: 'Editar', agendado: 'Postar' })[etapa(p)] || '';
+const atrasoTxt = (p) => { const d = prazoMeu(p); if (!d) return 'sem prazo'; const n = diasEntre(d, hoje()); return n > 1 ? `${n} dias de atraso` : n === 1 ? 'atrasado desde ontem' : n === 0 ? 'para hoje' : n === -1 ? 'para amanhã' : 'até ' + dm(d); };
+const soVoz = (p) => /quem fala\s*:\s*narra/i.test(p.obs || '');
+function papel(p) {
+  if (etapa(p) !== 'gravacao') return faltaRoteiro(p) ? 'Falta o roteiro' : '';
+  const outros = equipeG(p).filter(u => u !== X.meuId).map(u => primeiro(nomeT(u))).filter(Boolean).join(' e ');
+  return (soVoz(p) ? 'Só sua voz' : 'Você na câmera') + (outros ? ', com ' + outros : '');
+}
+const bolaConta = (p) => `<i class="mk-bc" style="background:${contaCor(p)}"></i>${contaN(p)}`;
+// miniatura só quando o link é de um arquivo do Drive (pasta não tem imagem própria)
+const arteImg = (p) => { const m = String(p.link_arquivo || '').match(/drive\.google\.com\/file\/d\/([\w-]+)/); return m ? `<img class="mk-arte" alt="Arte do post" loading="lazy" src="https://drive.google.com/thumbnail?id=${m[1]}&sz=w800" onerror="this.remove()">` : ''; };
+function vMeu() {
+  const { esc } = X, T = meus(X.meuId), ap = X.ADMIN ? LISTA.filter(p => p.status === 'aprovacao').sort(porData) : [];
+  const [um, ...resto] = T, L = VER_MAIS ? resto : resto.slice(0, 3);
+  const desfaz = ULT ? `<div class="mk-desf"><span>Aprovado: ${esc(ULT.titulo)}</span><button data-desfaz>Desfazer</button></div>` : '';
+  const aprovar = ap.map(p => `<div class="mk-ok"><div class="mk-tp1">${bolaConta(p)} · ${fmtN(p)}${p.data_prevista ? ' · post em ' + dm(p.data_prevista) : ''}</div>
+      <h2>${esc(p.titulo)}</h2>${arteImg(p)}${p.legenda ? `<p class="leg">${esc(p.legenda)}</p>` : ''}${links(p)}
+      ${AJ === p.id ? `<label class="fl"><span>O que precisa ajustar</span><textarea id="mkAjTxt" rows="3"></textarea></label><div class="mk-btns"><button class="sec" data-ajc>Cancelar</button><button class="zap" data-ajok="${p.id}">Devolver</button></div>`
+        : `<div class="mk-btns"><button class="zap" data-okrap="${p.id}">OK</button><button class="sec" data-aj="${p.id}">Pedir ajuste</button></div>`}</div>`).join('');
+  const agora = !um ? '' : `<div class="mk-agora">
+      <div class="mk-qd ${venceu(um) ? 'atr' : ''}">${VERBO(um)} · ${atrasoTxt(um)}</div>
+      <h2>${esc(um.titulo)}</h2>
+      <div class="mk-tp1">${bolaConta(um)} · ${fmtN(um)}${papel(um) ? ' · ' + esc(papel(um)) : ''}</div>
+      ${um.ajuste ? `<div class="mk-ajuste">${esc(um.ajuste)}</div>` : ''}
+      <div class="mk-btns">${etapa(um) === 'gravacao' ? `<button class="zap" data-p="${um.id}">Ver roteiro</button><button class="sec" data-gravado="${um.id}">Já gravei</button>`
+        : `<button class="zap" data-p="${um.id}" ${faltaRoteiro(um) || (ehVideo(um) && etapa(um) === 'producao') ? 'data-rot="1"' : ''}>${etapa(um) === 'producao' && ehVideo(um) ? 'Escrever roteiro' : 'Abrir'}</button>${etapa(um) === 'producao' && ehVideo(um) ? '' : `<button class="sec" data-passar="${um.id}">${um.status === 'agendado' ? 'Postado' : 'Pronto'}</button>`}`}</div>
+      <button class="mk-dep" data-depois="${um.id}">Deixar para depois</button></div>`;
+  const lin = (p) => `<button class="mk-it" data-p="${p.id}"><i class="mk-bc" style="background:${contaCor(p)}"></i><span><b>${esc(p.titulo)}</b><small>${[VERBO(p), papel(p) || fmtN(p)].filter(Boolean).map(esc).join(' · ')}</small></span><em class="${venceu(p) ? 'atr' : ''}">${prazoMeu(p) ? dm(prazoMeu(p)) : 'sem data'}</em></button>`;
+  return `${desfaz}${ap.length ? `<div class="secao">Para aprovar</div>${aprovar}` : ''}
+    ${um ? `${ap.length ? '<div class="secao">Com você agora</div>' : ''}${agora}` : ap.length ? '' : '<div class="mk-nada">Nada com você hoje.</div>'}
+    ${resto.length ? `<div class="secao">Próximos</div><div class="mk-its">${L.map(lin).join('')}${resto.length > 3 ? `<button class="mk-mais2" data-vermais>${VER_MAIS ? 'Ver menos' : 'Ver mais ' + (resto.length - 3)}</button>` : ''}</div>` : ''}
+    <button class="sec mk-ideia1" data-novo="ideia" style="width:100%;margin-top:20px">+ Ideia</button>`;
+}
+/* OK em um toque: agenda com quem já ia postar. Só abre a folha se faltar data ou pessoa */
+async function aprovarRapido(id) {
+  const p = LISTA.find(x => x.id === id); if (!p) return;
+  const quem = p.postagem_por || p.responsavel_id;
+  if (!quem || !p.data_prevista) { passar(id); return; }
+  if (await mudar(id, { status: 'agendado', postagem_por: quem, ajuste: null }, `Aprovado. ${primeiro(nomeT(quem))} posta em ${dm(p.data_prevista)}.`)) { ULT = { id, titulo: p.titulo }; rerender(); const u = ULT; setTimeout(() => { if (ULT === u) { ULT = null; if (VIEW === 'meu' && !ED && !AJ) rerender(); } }, 8000); }
+}
+async function depois(id) {
+  const p = LISTA.find(x => x.id === id); if (!p) return;
+  if (!await pergunta('Deixar este post para depois?\n\nEle sai da sua lista, fica sem data e vai para Ideias, com o roteiro guardado.', { sim: 'Deixar para depois' })) return;
+  mudar(id, { status: 'ideia', data_prevista: null, gravacao_data: null }, 'Foi para Ideias.');
+}
 
 /* ---------- administradores: painel ---------- */
 function vPainel() {
@@ -525,17 +613,14 @@ function vProducao() {
     <div class="sub">Depois de postado, o post sai do Kanban e fica no Calendário. Ideias sem data ficam na aba Ideias.</div>`;
 }
 function kcard(p) {
-  const { esc } = X, k = etapa(p), quando = diaPost(p), dono = donoTxt(p);
-  const pg = k === 'gravacao' ? prazoGrav(p) : null, atrG = pg && pg < hoje();
-  const data = k === 'gravacao' ? (pg ? 'gravar até ' + dm(pg) : 'sem prazo de gravação') + (quando ? ' · post em ' + dm(quando) : '') : quando ? 'post em ' + dm(quando) + (p.hora ? ' às ' + hhmm(p.hora) : '') : 'sem data';
-  return `<div class="kc mk-kc" data-kid="${p.id}" style="border-left:5px solid ${contaCor(p)};background:${contaFundo(p)}"><button data-p="${p.id}" class="mk-kb">
-      <span class="mk-kt"><span class="pill" style="background:${corP(p)}">${ehVideo(p) ? 'Vídeo' : 'Estático'} · ${fmtN(p)}</span>${k === 'producao' ? `<span class="st">${ehVideo(p) ? 'Roteiro' : 'Arte'}</span>` : ''}${atrasado(p) || atrG ? '<span class="st" style="color:#8a4618;font-weight:600">atrasado</span>' : ''}</span>
-      <span class="mk-conta" style="color:${contaCor(p)}">${contaN(p)}${collabN(p) ? ' · ' + collabN(p) : ''}</span>
+  const { esc } = X, k = etapa(p), quando = diaPost(p), dono = donoTxt(p), pg = k === 'gravacao' ? prazoGrav(p) : null;
+  const atr = atrasado(p) || (pg && pg < hoje()), data = pg ? 'gravar até ' + dm(pg) : quando ? 'post em ' + dm(quando) : 'sem data';
+  return `<div class="kc mk-kc" data-kid="${p.id}" style="border-left:5px solid ${contaCor(p)}"><button data-p="${p.id}" class="mk-kb">
+      <span class="mk-tp1">${fmtN(p)} · ${contaN(p)}</span>
       <b>${esc(p.titulo)}</b>
-      <span class="mk-dono ${dono ? '' : 'falta'}">${dono ? 'Com ' + esc(dono) : 'Sem responsável'}</span>
-      <small>${esc(data)}</small>
-      ${p.ajuste && ['producao', 'edicao'].includes(k) ? `<div class="mk-ajuste">${esc(p.ajuste)}</div>` : p.obs ? `<span class="mk-desc">${esc(p.obs)}</span>` : ''}</button>
-    <div class="mk-kac"><span class="mk-kl">${p.link_referencia ? `<a href="${esc(urlOk(p.link_referencia))}" target="_blank" rel="noopener">Referência ›</a>` : ''}${p.link_bruto ? `<a href="${esc(urlOk(p.link_bruto))}" target="_blank" rel="noopener">Bruto ›</a>` : ''}${p.link_arquivo ? `<a href="${esc(urlOk(p.link_arquivo))}" target="_blank" rel="noopener">Pasta ›</a>` : '<span>Sem pasta</span>'}</span>${acao(p)}</div></div>`;
+      <span class="mk-k2"><span class="${dono ? '' : 'atr'}">${esc(dono || 'Sem responsável')}</span><span class="${atr ? 'atr' : ''}">${esc(data)}</span></span>
+      ${faltaRoteiro(p) ? '<span class="mk-selo">Falta o roteiro</span>' : p.ajuste && ['producao', 'edicao'].includes(k) ? '<span class="mk-selo">Ajuste pedido</span>' : ''}</button>
+    <div class="mk-kac">${acao(p)}</div></div>`;
 }
 // arrastar no Kanban: para a próxima etapa abre a escolha do responsável; para trás devolve; pular etapa não pode
 export function mover(id, k) {
@@ -563,6 +648,9 @@ function passar(id) {
   const p = LISTA.find(x => x.id === id); if (!p) return;
   const n = proxima(p); if (!n) return;
   if (n !== 'publicado' && !possoMexer(p)) { X.aviso(etapa(p) === 'aprovacao' ? 'Só a Isadora ou o Matheus aprovam.' : `Esse post está com ${donoTxt(p) || 'outra pessoa'}.`); return; }
+  if (n === 'gravacao' && !temRoteiro(p)) { X.aviso('Escreva o roteiro antes de mandar gravar.'); return; }
+  // estático com data: vai direto para aprovação e, depois do OK, volta para quem criou postar
+  if (n === 'aprovacao' && p.data_prevista) { mudar(id, { status: 'aprovacao', ajuste: null, ...(p.postagem_por ? {} : { postagem_por: p.responsavel_id }) }, 'Enviado para aprovação.'); return; }
   const { esc } = X, pessoas = TIME.filter(t => t.user_id);
   const sel = (nome, atual) => `<select name="${nome}"><option value="">Escolha</option>${pessoas.map(t => `<option value="${t.user_id}" ${atual === t.user_id ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select>`;
   let campos = '';
@@ -570,7 +658,7 @@ function passar(id) {
   if (n === 'gravacao') campos = `<div class="fl"><span>Quem grava (pode marcar os dois)</span><div class="mk-fmts">${pessoas.map(t => `<label style="--c:var(--verde)"><input type="checkbox" name="grava" value="${t.user_id}" ${equipeG(p).includes(t.user_id) ? 'checked' : ''}><span>${esc(primeiro(t.nome))}</span></label>`).join('')}</div></div>
       <label class="fl"><span>Gravar até (obrigatório)</span><input type="date" name="prazo" value="${esc(p.gravacao_data || '')}"></label>`;
   if (n === 'edicao') campos = `<label class="fl"><span>Quem edita</span>${sel('resp', p.edicao_por)}</label>`;
-  if (n === 'aprovacao') campos = '<div class="sub">Vai para a Isadora e o Matheus aprovarem. Se precisar de ajuste, volta com o pedido escrito.</div>';
+  if (n === 'aprovacao') campos = '<div class="sub">Falta só a data do post. Depois vai para os sócios aprovarem.</div><label class="fl"><span>Data do post</span><input type="date" name="data"></label>';
   if (n === 'publicado') campos = `<div class="sub">Confirma que o post já está no Instagram? Ele sai do Kanban e fica no Calendário.</div>
       <label class="fl"><span>Postado em</span><input type="date" name="pub" value="${hoje()}"></label>
       <label class="fl"><span>Link do post no Instagram (opcional)</span><input type="url" name="link" value="${esc(p.link_post || '')}" placeholder="https://www.instagram.com/..." style="width:100%;padding:11px 10px;border:1px solid var(--linha);font-size:16px"></label>`;
@@ -601,7 +689,7 @@ function passar(id) {
       Object.assign(reg, { gravacao_equipe: eq, gravacao_por: eq[0], gravacao_data: el.prazo.value, gravado_em: null });
     }
     if (n === 'edicao') { if (!el.resp.value) return erro('Escolha quem edita.'); reg.edicao_por = el.resp.value; if (!p.gravado_em) reg.gravado_em = new Date().toISOString(); }
-    if (n === 'aprovacao') reg.ajuste = null;
+    if (n === 'aprovacao') { if (!el.data.value) return erro('Escolha a data do post.'); Object.assign(reg, { ajuste: null, data_prevista: el.data.value, postagem_por: p.postagem_por || p.responsavel_id }); }
     if (n === 'publicado') {
       const lk = (el.link.value || '').trim(), u = lk ? urlOk(lk) : null;
       if (lk && !pareceLink(u)) return erro('Esse link não abre. No Instagram, toque em Copiar link e cole aqui, ou deixe em branco.');
@@ -767,7 +855,7 @@ function formPost(P) {
   const pode = (s) => s === 'publicado' || X.ADMIN || !exigir() || ['ideia', ...EM_PRODUCAO, 'aprovacao'].includes(s) || base.aprovado_em || base.status === s;
   const marketing = TIME.filter(t => t.user_id);
   // vídeo com roteiro do Notion: as falas aparecem no topo, separadas do resto, para quem vai gravar
-  const FL = !nova && temRoteiroNotion(base) ? lerFalas(base.obs) : null;
+  const FL = !nova && ehVideo(base) && temRoteiro(base) ? lerFalas(base.obs) : null;
   P.innerHTML = `<button class="voltar" id="mkVoltarF">‹ Marketing</button><h1 class="titulo" style="margin-top:6px">${nova ? (p.status === 'ideia' ? 'Nova <em>ideia</em>' : 'Novo <em>post</em>') : 'Editar <em>post</em>'}</h1>
     ${!nova && base.ajuste && EM_PRODUCAO.includes(base.status) ? `<div class="mk-ajuste"><b>Ajuste pedido:</b> ${esc(base.ajuste)}</div>` : ''}
     ${!nova && base.aprovado_em ? `<div class="sub">Aprovado por ${esc(primeiro(nomeT(base.aprovado_por)) || 'administrador')} em ${new Date(base.aprovado_em).toLocaleDateString('pt-BR')}.</div>` : ''}
@@ -797,7 +885,8 @@ function formPost(P) {
       </div>
       <div data-tab="briefing" hidden>
       <div class="sub" style="margin-top:0">O que é o post e em que ele deve se inspirar.</div>
-      <label class="fl"><span>Descrição</span><textarea name="obs" rows="6" placeholder="Do que se trata o post, mensagem principal, o que precisa aparecer">${esc(p.obs || '')}</textarea></label>
+      ${ehVideo(p) && !(base.id && temRoteiro(base)) ? '<div class="mk-faviso">Falta o roteiro. O vídeo só aparece para quem grava depois que as falas estiverem escritas no modelo.</div><button type="button" class="sec" id="mkModelo" style="width:100%;margin:10px 0">Usar o modelo de roteiro</button>' : ''}
+      <label class="fl"><span>${ehVideo(p) ? 'Roteiro e descrição' : 'Descrição'}</span><textarea name="obs" rows="${ehVideo(p) ? 14 : 6}" placeholder="Do que se trata o post, mensagem principal, o que precisa aparecer">${esc(p.obs || '')}</textarea></label>
       ${campo('link_referencia', 'Post de referência (link)', p.link_referencia, 'url', 'placeholder="https://www.instagram.com/..."')}
       ${p.link_referencia ? `<div class="mk-links" style="margin-top:-4px"><a href="${esc(urlOk(p.link_referencia))}" target="_blank" rel="noopener">Abrir referência ›</a></div>` : ''}
       ${campo('link_bruto', 'Material bruto (link da pasta)', p.link_bruto, 'url', 'placeholder="https://drive.google.com/..."')}
@@ -817,6 +906,11 @@ function formPost(P) {
     </form>`;
   if (FL) ligarFalas(base, FL);
   const f = document.getElementById('mkF'), el = f.elements;
+  // modelo entra em cima do que já estava escrito, sem apagar nada
+  if (document.getElementById('mkModelo')) document.getElementById('mkModelo').onclick = (ev) => { if (/^CENA 1/m.test(el.obs.value)) return; el.obs.value = MODELO_ROTEIRO + el.obs.value; ev.target.hidden = true; el.obs.dispatchEvent(new Event('input', { bubbles: true })); el.obs.focus(); el.obs.setSelectionRange(0, 0); el.obs.scrollTop = 0; };
+  // carrossel, foto e stories são da Jéssica do começo ao fim: já nascem com ela (dá para trocar)
+  const daJessica = () => { const j = TIME.find(t => t.user_id && /^j[eé]ssica/i.test(t.nome || '')); if (!nova || !j || f.querySelector('[name=formato]:checked').value === 'reels') return; if (!el.responsavel_id.value) el.responsavel_id.value = j.user_id; if (!el.postagem_por.value) el.postagem_por.value = j.user_id; };
+  f.querySelectorAll('[name=formato]').forEach(r => r.addEventListener('change', daJessica));
   let fmtAnt = p.formato;
   const vidSel = () => (f.querySelector('[name=video]:checked') || {}).value === '1';
   const marcarVid = (on) => { const r = f.querySelector(`[name=video][value="${on ? 1 : 0}"]`); if (r) r.checked = true; };
@@ -1116,8 +1210,8 @@ function formEst(P) {
 /* ---------- ações ---------- */
 async function mudar(id, campos, ok) {
   const { data, error } = await X.sb.from('marketing_posts').update(campos).eq('id', id).select().single();
-  if (error) { X.aviso(/aprovação/.test(error.message) ? error.message : 'Não salvou: ' + error.message); return; }
-  LISTA[LISTA.findIndex(x => x.id === id)] = data; X.aviso(ok); rerender();
+  if (error) { X.aviso(/aprovação/.test(error.message) ? error.message : 'Não salvou: ' + error.message); return false; }
+  LISTA[LISTA.findIndex(x => x.id === id)] = data; X.aviso(ok); rerender(); return true;
 }
 async function guardarEst(chave, tipo, valores, titulo) {
   const atual = EST.find(e => e.chave === chave);
@@ -1218,6 +1312,11 @@ function ligar(P) {
   q('[name=sofalta]').forEach(r => r.onchange = () => { SO_FALTA = !!r.value; rerender(); });
   q('[data-tf]').forEach(i => i.onchange = () => { const c = i.dataset.campo, v = i.value || null, nome = primeiro(nomeT(v)); escalar(i.dataset.tf, { [c]: v }, c === 'gravacao_data' ? 'Prazo de gravação salvo.' : v ? `Salvo: ${nome} ${{ responsavel_id: 'faz essa parte', edicao_por: 'edita', postagem_por: 'posta' }[c]}.` : 'Salvo: ninguém escalado.'); });
   q('[data-tfg]').forEach(i => i.onchange = () => { const id = i.dataset.tfg, L = [...P.querySelectorAll(`[data-tfg="${id}"]:checked`)].map(x => x.value); escalar(id, { gravacao_equipe: L, gravacao_por: L[0] || null }, L.length ? `Salvo: grava ${L.map(u => primeiro(nomeT(u))).join(' e ')}.` : 'Salvo: ninguém grava.'); });
+  q('[data-okrap]').forEach(b => b.onclick = () => { b.disabled = true; aprovarRapido(b.dataset.okrap).finally(() => { b.disabled = false; }); });
+  q('[data-desfaz]').forEach(b => b.onclick = () => { const u = ULT; ULT = null; if (u) mudar(u.id, { status: 'aprovacao' }, 'Voltou para aprovação.'); });
+  q('[data-depois]').forEach(b => b.onclick = () => depois(b.dataset.depois));
+  q('[data-vermais]').forEach(b => b.onclick = () => { VER_MAIS = !VER_MAIS; rerender(); });
+  q('[data-rot]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); abrirPost(b.dataset.p); const t = document.querySelector('#mkAbasF [data-aba="briefing"]'); if (t) t.click(); });
   q('[data-aprovar]').forEach(b => b.onclick = () => passar(b.dataset.aprovar));
   q('[data-passar]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); passar(b.dataset.passar); });
   q('[data-aj]').forEach(b => b.onclick = () => { AJ = b.dataset.aj; rerender(); const t = by('mkAjTxt'); if (t) t.focus(); });
