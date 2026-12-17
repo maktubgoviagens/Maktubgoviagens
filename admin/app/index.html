@@ -2785,7 +2785,7 @@ function telaEmissoes(P) {
         <button type="button" data-ck-cli="${e.id}" class="${e.pago ? 'ok' : ''}" ${e.pago ? 'disabled' : ''}><span class="cx">${e.pago ? '✓' : ''}</span><span>Recebido do cliente</span></button>
         ${devePagar(e) ? `<button type="button" data-ck-forn="${e.id}" class="${e.pago_fornecedor ? 'ok' : ''}"><span class="cx">${e.pago_fornecedor ? '✓' : ''}</span><span>Pago ao fornecedor</span></button>` : ''}
         <button type="button" data-ck-nota="${e.id}" class="${e.nota_gerada ? 'ok' : ''}"><span class="cx">${e.nota_gerada ? '✓' : ''}</span><span>Nota emitida</span></button>
-        <button type="button" data-nota-pdf="${e.id}" class="${e.nota_arquivo ? 'ok' : ''}"><span class="cx">${e.nota_arquivo ? '↓' : '+'}</span><span>${e.nota_arquivo ? 'Baixar nota' : 'Anexar PDF da nota'}</span></button></div>` : ''}`).join('') : (CANC ? '<div class="vazio">Nenhum cancelamento ou no-show nos últimos 12 meses.</div>' : '<div class="vazio">Nenhuma emissão neste mês.</div>')}</div>`;
+        <button type="button" data-nota-pdf="${e.id}" class="${e.nota_arquivo ? 'ok' : ''}"><span class="cx">${e.nota_arquivo ? '↓' : '+'}</span><span>${e.nota_arquivo ? 'Ver nota' : 'Colar print da nota'}</span></button></div>` : ''}`).join('') : (CANC ? '<div class="vazio">Nenhum cancelamento ou no-show nos últimos 12 meses.</div>' : '<div class="vazio">Nenhuma emissão neste mês.</div>')}</div>`;
   if ($('emFiltrar')) $('emFiltrar').onclick = () => { EM_FILT = !EM_FILT; $('emFiltros').hidden = !EM_FILT; };
   P.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { const k = b.dataset.fx; if (k === 'vend') EM_VEND = 'todos'; if (k === 'serv') EM_SERV = 'todos'; if (k === 'pend') EM_PEND = 'todas'; if (k === 'sit') EM_SIT = 'todas'; telaEmissoes(P); });
   if ($('emSit')) $('emSit').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { EM_SIT = b.dataset.s; telaEmissoes(P); } };
@@ -2836,34 +2836,66 @@ function telaEmissoes(P) {
   });
   P.querySelectorAll('[data-nota-pdf]').forEach(b => b.onclick = () => {
     const e = D.emissoes.find(x => x.id === b.dataset.notaPdf);
-    if (e.nota_arquivo) notaBaixar(e); else notaAnexar(e, () => telaEmissoes(P));
+    if (e.nota_arquivo) notaVer(e); else notaColar(e, () => telaEmissoes(P));
   });
 }
 
-/* ---------- PDF da nota fiscal (bucket privado "notas") ---------- */
-async function notaBaixar(e) {
-  const { data, error } = await sb.storage.from('notas').createSignedUrl(e.nota_arquivo, 300, { download: 'Nota fiscal - ' + (e.comprador || 'venda') + '.' + (String(e.nota_arquivo).split('.').pop() || 'pdf') });
-  if (error) { aviso('Não abriu a nota: ' + error.message); return; }
-  location.href = data.signedUrl;
+/* ---------- nota fiscal: print colado ou arquivo (bucket privado "notas") ---------- */
+const NOTA_IMG = /\.(jpe?g|png|webp)$/i;
+// print abre na tela; PDF e XML baixam
+async function notaVer(e) {
+  const img = NOTA_IMG.test(e.nota_arquivo), w = img ? window.open('', '_blank') : null;
+  const { data, error } = await sb.storage.from('notas').createSignedUrl(e.nota_arquivo, 300, img ? {} : { download: 'Nota fiscal - ' + (e.comprador || 'venda') + '.' + (String(e.nota_arquivo).split('.').pop() || 'pdf') });
+  if (error) { if (w) w.close(); aviso('Não abriu a nota: ' + error.message); return; }
+  if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
 }
-function notaAnexar(e, depois) {
-  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,.pdf,.xml';
-  inp.onchange = async () => {
-    const file = inp.files && inp.files[0]; if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { aviso('Arquivo acima de 10 MB.'); return; }
+// o print vai sempre reduzido (lado maior 2200 px, JPEG): fica leve e a letra miúda da nota continua legível
+async function notaReduzir(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((ok, erro) => c.toBlob(b => b ? ok(b) : erro(new Error('imagem')), 'image/jpeg', 0.82));
+}
+let notaEnviando = false;
+async function notaEnviar(e, file, depois) {
+  if (!file || notaEnviando) return;
+  if (file.size > 10 * 1024 * 1024) { aviso('Arquivo acima de 10 MB.'); return; }
+  notaEnviando = true;
+  try {
     aviso('Enviando a nota...');
-    const ext = /\.xml$/i.test(file.name) ? 'xml' : 'pdf';
+    let ext = /\.xml$/i.test(file.name || '') ? 'xml' : 'pdf', corpo = file;
+    if (/^image\//.test(file.type)) {
+      try { corpo = await notaReduzir(file); ext = 'jpg'; } catch (_) { aviso('Não consegui ler essa imagem. Tire o print de novo.'); return; }
+    }
     const path = e.id + '/' + Date.now() + '.' + ext;
-    const up = await sb.storage.from('notas').upload(path, file, { contentType: ext === 'xml' ? 'text/xml' : 'application/pdf', upsert: false });
-    if (up.error) { aviso('Não enviou: ' + up.error.message + (/bucket/i.test(up.error.message) ? ' (rode o notas-e-datas.sql)' : '')); return; }
+    const up = await sb.storage.from('notas').upload(path, corpo, { contentType: { xml: 'text/xml', pdf: 'application/pdf', jpg: 'image/jpeg' }[ext], upsert: false });
+    if (up.error) { aviso('Não enviou: ' + up.error.message); return; }
     const antigo = e.nota_arquivo;
     const { error } = await sb.from('emissoes').update({ nota_arquivo: path, nota_gerada: true }).eq('id', e.id);
-    if (error) { await sb.storage.from('notas').remove([path]); aviso('Não salvou: ' + error.message + (/nota_arquivo/.test(error.message) ? ' (rode o notas-e-datas.sql)' : '')); return; }
+    if (error) { await sb.storage.from('notas').remove([path]); aviso('Não salvou: ' + error.message); return; }
     if (antigo) await sb.storage.from('notas').remove([antigo]);
     e.nota_arquivo = path; e.nota_gerada = true; aviso('Nota anexada e marcada como emitida.'); if (depois) depois();
-  };
+  } finally { notaEnviando = false; }
+}
+function notaAnexar(e, depois) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf,.pdf,.xml';
+  inp.onchange = () => notaEnviar(e, inp.files && inp.files[0], depois);
   inp.click();
 }
+async function notaColar(e, depois) {
+  if (!navigator.clipboard || !navigator.clipboard.read) { aviso('Este navegador não deixa colar direto. Abra a venda e use Escolher arquivo.'); return; }
+  let f = null;
+  try {
+    for (const it of await navigator.clipboard.read()) { const t = it.types.find(x => /^image\//.test(x)); if (t) { f = new File([await it.getType(t)], 'nota', { type: t }); break; } }
+  } catch (_) { aviso('A colagem não foi liberada. Toque de novo e escolha Colar.'); return; }
+  if (!f) { aviso('Não há print copiado. Tire o print da nota, copie e toque aqui.'); return; }
+  return notaEnviar(e, f, depois);
+}
+const notaBotoes = (e, troca) => {
+  const b = (id, ic, t, ok) => `<button type="button" id="${id}" class="${ok ? 'ok' : ''}"><span class="cx">${ic}</span><span>${t}</span></button>`;
+  return e.nota_arquivo ? b('notaAbrir', '↓', 'Ver a nota fiscal', true) + (troca ? b('notaColarB', '↺', 'Colar outro print') + b('notaArq', '↺', 'Trocar o arquivo') : '')
+    : b('notaColarB', '+', 'Colar print da nota') + b('notaArq', '+', 'Escolher arquivo');
+};
 
 /* ---------- formulário de emissão ---------- */
 function campo(nome, rotulo, valor, tipo = 'text', extra = '') {
@@ -2947,7 +2979,7 @@ function telaFormEmissao(P) {
 
       <div class="grupo">Acompanhamento</div>
       <div class="caixas">${caixa('pago', 'Pago pelo cliente', e.pago)}${caixa('nota_gerada', 'Nota fiscal emitida', e.nota_gerada)}${caixa('checkin_ida', 'Check-in da ida feito', e.checkin_ida)}${caixa('checkin_volta', 'Check-in da volta feito', e.checkin_volta)}${caixa('monitorado', 'Voo monitorado', e.monitorado)}${caixa('voado', 'Voado', e.voado)}${caixa('feito_pos', 'Pós-venda feito', e.feito_pos)}</div>
-      ${!nova ? `<div class="emchk" style="margin:4px 0 12px;border-top:1px solid var(--linha)"><button type="button" id="notaPdf" class="${e.nota_arquivo ? 'ok' : ''}"><span class="cx">${e.nota_arquivo ? '↓' : '+'}</span><span>${e.nota_arquivo ? 'Baixar a nota fiscal' : 'Anexar PDF da nota fiscal'}</span></button>${e.nota_arquivo && (ADMIN || e.vendedor_id === D.meuId) ? `<button type="button" id="notaTroca"><span class="cx">↺</span><span>Trocar o arquivo</span></button>` : ''}</div>` : ''}
+      ${!nova ? `<div class="emchk" id="notaBloco" style="margin:4px 0 12px;border-top:1px solid var(--linha)">${notaBotoes(e, ADMIN || e.vendedor_id === D.meuId)}</div>` : ''}
       <label class="fl"><span>Observações</span><textarea name="observacoes" rows="3">${esc(e.observacoes || '')}</textarea></label>
 
       ${podeEditar ? `<button class="zap grande" type="submit" id="salvar">${nova ? 'Registrar emissão' : 'Salvar alterações'}</button>` : ''}
@@ -2978,9 +3010,25 @@ function telaFormEmissao(P) {
   };
   P.querySelectorAll('[data-vprint]').forEach(b => b.onclick = () => VENDA.verArquivo(ctxVenda(), b.dataset.vprint));
   P.querySelectorAll('section [data-r]').forEach(b => b.onclick = () => abrirAtendimento(b.dataset.r));
-  const reabrir = () => telaEmissoes(P);
-  if ($('notaPdf')) $('notaPdf').onclick = () => e.nota_arquivo ? notaBaixar(e) : notaAnexar(e, reabrir);
-  if ($('notaTroca')) $('notaTroca').onclick = () => notaAnexar(e, reabrir);
+  // só o bloco da nota é redesenhado depois de anexar: o que estava sendo digitado na tela não se perde
+  const ligarNota = () => {
+    const pronto = () => { if (!f.isConnected) return; $('notaBloco').innerHTML = notaBotoes(e, ADMIN || e.vendedor_id === D.meuId); if (f.elements.nota_gerada) f.elements.nota_gerada.checked = true; ligarNota(); };
+    if ($('notaAbrir')) $('notaAbrir').onclick = () => notaVer(e);
+    if ($('notaColarB')) $('notaColarB').onclick = () => notaColar(e, pronto);
+    if ($('notaArq')) $('notaArq').onclick = () => notaAnexar(e, pronto);
+    return pronto;
+  };
+  if ($('notaBloco')) {
+    const pronto = ligarNota();
+    // Ctrl+V no computador, só enquanto a venda ainda não tem nota (nunca troca uma nota sem querer)
+    const colarTecla = (ev) => {
+      if (!f.isConnected) { document.removeEventListener('paste', colarTecla); return; }
+      const it = [...((ev.clipboardData && ev.clipboardData.items) || [])].find(x => x.kind === 'file' && /^image\//.test(x.type));
+      if (!it || e.nota_arquivo || !$('notaColarB') || $('notaColarB').disabled) return;
+      ev.preventDefault(); notaEnviar(e, it.getAsFile(), pronto);
+    };
+    document.addEventListener('paste', colarTecla);
+  }
   if (f.elements.comprador) f.elements.comprador.addEventListener('change', () => {
     const p = pessoaPorNome(f.elements.comprador.value);
     f.elements.pessoa_id.value = p ? p.id : '';
@@ -2992,7 +3040,7 @@ function telaFormEmissao(P) {
   if (travado || !podeEditar) financeiros.forEach(n => { if (f.elements[n]) f.elements[n].disabled = true; });
   const MARCAS = ['pago', 'nota_gerada', 'checkin_ida', 'checkin_volta', 'monitorado', 'voado', 'feito_pos'];
   const podeMarcar = daPlanilha && (ADMIN || e.vendedor_id === D.meuId);
-  if (!podeEditar) [...f.elements].forEach(x => { if (!(daPlanilha && (/^checkin_/.test(x.name) || (podeMarcar && MARCAS.includes(x.name))))) x.disabled = true; });
+  if (!podeEditar) [...f.elements].forEach(x => { if (!(daPlanilha && (/^checkin_/.test(x.name) || (podeMarcar && (MARCAS.includes(x.name) || /^nota(Abrir|ColarB|Arq)$/.test(x.id)))))) x.disabled = true; });
   if (!pode('checkin')) ['checkin_ida', 'checkin_volta'].forEach(n => { if (f.elements[n]) f.elements[n].disabled = true; });
   if (!daPlanilha) ['checkin_ida', 'checkin_volta'].forEach(n => { const cx = f.elements[n]; if (cx && !cx.disabled) cx.addEventListener('change', async () => { if (cx.checked && !(await perguntarBilhete(n.slice(8), refEmissao(e.id)))) cx.checked = false; }); });
   if (daPlanilha) MARCAS.forEach(n => {
