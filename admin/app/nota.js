@@ -41,9 +41,31 @@ const espera = (ms) => new Promise(ok => setTimeout(ok, ms));
 export const descricaoDe = (e) => /gest[aã]o/i.test(e.servico || '') ? ''
   : [e.origem && e.destino ? `Passagem: ${e.origem} x ${e.destino}` : (e.produto && !/@/.test(e.produto) ? `${e.servico}: ${e.produto}` : e.servico), e.localizador ? 'Localizador: ' + e.localizador : ''].filter(Boolean).join(' ');
 
+const dig = (x) => String(x || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+const fmtDoc = (x) => { const d = dig(x); return d.length === 11 ? d.replace(/(...)(...)(...)(..)/, '$1.$2.$3-$4') : d.length === 14 ? d.replace(/(..)(...)(...)(....)(..)/, '$1.$2.$3/$4-$5') : d; };
+const hoje = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+
+// de quem pode ser a nota: ficha do cliente, documento da venda, passageiros e quem já recebeu nota deste cliente (inclusive empresa)
+export function sugestoes(e, D, notas = Object.values(NOTAS || {})) {
+  const L = [], docs = D.docs || [], pes = new Map((D.pessoas || []).map(p => [p.id, p])), docDe = (id) => dig((docs.find(d => d.pessoa_id === id) || {}).cpf);
+  const por = (doc, nome, de) => { doc = dig(doc); if ((doc.length === 11 || doc.length === 14) && nome && !L.some(x => x.doc === doc)) L.push({ doc, nome, de }); };
+  const dono = (doc) => { const d = docs.find(x => dig(x.cpf) === dig(doc)); return d && (pes.get(d.pessoa_id) || {}).nome; };
+  const vendasDele = new Set(e.pessoa_id ? D.emissoes.filter(x => x.pessoa_id === e.pessoa_id).map(x => x.id) : []);
+  por(e.cpf_nf, dono(e.cpf_nf) || e.comprador, 'da venda');
+  por(docDe(e.pessoa_id), (pes.get(e.pessoa_id) || {}).nome, 'da ficha');
+  (D.passageiros || []).filter(x => x.emissao_id === e.id).forEach(x => por(docDe(x.pessoa_id), (pes.get(x.pessoa_id) || {}).nome, 'passageiro'));
+  notas.filter(n => vendasDele.has(n.emissao_id)).forEach(n => por(n.tomador_doc, n.tomador_nome, dig(n.tomador_doc).length === 14 ? 'empresa' : 'nota anterior'));
+  return L;
+}
+
 // folha: confere os dados, valida na Notaas e só então emite
 function folha(e, pagoEm, ctx) {
-  const { sb, esc } = ctx, n = NOTAS[e.id], gestao = /gest[aã]o/i.test(e.servico || ''), custo = gestao ? 0 : +e.custo || 0, sim = MODO === 'simulacao';
+  const { sb, esc, D, aviso } = ctx, n = NOTAS[e.id], S = sugestoes(e, D), s0 = n ? { doc: n.tomador_doc, nome: n.tomador_nome } : S[0] || { doc: '', nome: ((D.pessoas || []).find(p => p.id === e.pessoa_id) || {}).nome || e.comprador };
+  // o CPF digitado vai para a ficha do cliente quando ela ainda não tem nenhum
+  const semCpf = e.pessoa_id && !(D.docs || []).some(d => d.pessoa_id === e.pessoa_id && dig(d.cpf));
+  // a data do pagamento, se foi neste mês; senão, hoje
+  const data0 = pagoEm && pagoEm.slice(0, 7) === hoje().slice(0, 7) ? pagoEm : hoje();
+  const gestao = /gest[aã]o/i.test(e.servico || ''), custo = gestao ? 0 : +e.custo || 0, sim = MODO === 'simulacao';
   return new Promise((ok) => {
     const el = document.createElement('div'); el.className = 'folha';
     const cp = (nome, txt, v, extra = '') => `<label class="fl"><span>${txt}</span><input name="${nome}" value="${esc(v || '')}" required ${extra}></label>`;
@@ -52,9 +74,14 @@ function folha(e, pagoEm, ctx) {
       ${n && n.status === 'error' ? `<p class="ac-fl"><span class="menos">Recusada antes: ${esc(n.erro || 'sem detalhe')}</span></p>` : ''}
       <p class="ac-fl">Venda ${brl(e.valor_receber)} · custo ${brl(custo)} · <b>base da nota ${brl((+e.valor_receber || 0) - custo)}</b></p>
       <form autocomplete="off">
-        ${cp('documento', 'CPF ou CNPJ de quem recebe a nota', n ? n.tomador_doc : e.cpf_nf, 'maxlength="18"')}
-        ${cp('nome', 'Nome completo ou razão social', n ? n.tomador_nome : e.comprador, 'maxlength="150"')}
-        ${cp('competencia', 'Dia em que o cliente pagou', n ? n.competencia : pagoEm, 'type="date"')}
+        <div class="sub" style="margin-top:10px">Nota para</div>
+        <div class="chips" data-sug style="flex-wrap:wrap;margin-top:6px">${S.map((x, i) => `<button type="button" data-i="${i}" class="${x.doc === dig(s0.doc) ? 'on' : ''}">${esc(x.nome)} · ${x.doc.length === 14 ? 'CNPJ' : 'CPF'} ${x.de}</button>`).join('')}<button type="button" data-i="outro" class="${s0.doc ? '' : 'on'}">Outro CPF ou CNPJ</button></div>
+        ${S.length ? '' : '<p class="ac-fl"><span class="menos">A ficha deste cliente está sem CPF.</span> Digite uma vez e ele fica guardado.</p>'}
+        ${cp('documento', 'CPF ou CNPJ', fmtDoc(s0.doc), 'maxlength="18"')}
+        ${cp('nome', 'Nome completo ou razão social', s0.nome, 'maxlength="150" list="nfPes"')}
+        <datalist id="nfPes">${(D.pessoas || []).filter(p => (D.docs || []).some(d => d.pessoa_id === p.id && dig(d.cpf))).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
+        ${semCpf ? `<label class="fc" data-guardar><input type="checkbox" name="guardar" checked><span>Guardar este CPF na ficha de ${esc(((D.pessoas || []).find(p => p.id === e.pessoa_id) || {}).nome || e.comprador)}</span></label>` : ''}
+        ${cp('competencia', 'Data da nota', n ? n.competencia : data0, `type="date" max="${hoje()}"`)}
         ${cp('descricao', 'Descrição na nota', n ? (n.corpo.servico || {}).descricao : descricaoDe(e), 'maxlength="500"')}
         <p class="ac-fl" data-res role="status"></p>
         <button type="submit" class="ac-prim">Conferir</button><button type="button" class="ac-sec">Fechar</button></form></div>`;
@@ -62,13 +89,26 @@ function folha(e, pagoEm, ctx) {
     let conferido = false, ocupado = false;
     const fim = (v) => { if (ocupado) return; el.remove(); ok(v); };
     el.querySelector('.folha-fundo').onclick = () => fim(null); f.querySelector('.ac-sec').onclick = () => fim(null);
-    f.oninput = () => { conferido = false; ir.textContent = 'Conferir'; res.textContent = ''; };
+    const marcar = () => { const d = dig(f.elements.documento.value); let achou = false; el.querySelectorAll('[data-sug] button').forEach(b => { const on = b.dataset.i === 'outro' ? !achou : S[+b.dataset.i].doc === d; if (on) achou = true; b.classList.toggle('on', on); }); const g = el.querySelector('[data-guardar]'); if (g) g.hidden = d.length === 14 || (D.docs || []).some(x => dig(x.cpf) === d && d); };
+    marcar();
+    el.querySelector('[data-sug]').onclick = (ev) => {
+      const b = ev.target.closest('button'); if (!b || ocupado) return;
+      const x = S[+b.dataset.i] || { doc: '', nome: '' }; f.elements.documento.value = fmtDoc(x.doc); f.elements.nome.value = x.nome; f.oninput(); if (!x.doc) f.elements.documento.focus();
+    };
+    // escolheu outra pessoa cadastrada pelo nome: o CPF dela entra sozinho
+    f.elements.nome.onchange = () => { const p = (D.pessoas || []).filter(o => o.nome === f.elements.nome.value), d = p.length === 1 && (D.docs || []).find(o => o.pessoa_id === p[0].id && dig(o.cpf)); if (d && dig(f.elements.documento.value).length !== 14) { f.elements.documento.value = fmtDoc(d.cpf); f.oninput(); } };
+    f.oninput = () => { marcar(); conferido = false; ir.textContent = 'Conferir'; res.textContent = ''; };
     f.onsubmit = async (ev) => {
       ev.preventDefault(); if (ocupado) return;
       const d = Object.fromEntries(new FormData(f)); ocupado = true; ir.disabled = true; [...f.elements].forEach(x => x.readOnly = true);
       res.textContent = conferido ? 'Emitindo...' : 'Conferindo na Notaas...';
       try {
         const r = await chamar(sb, { acao: conferido ? 'emitir' : 'previa', emissao_id: e.id, ...d });
+        const cpf = dig(d.documento), g = el.querySelector('[data-guardar]');
+        if (g && !g.hidden && d.guardar && cpf.length === 11) {
+          const u = await sb.from('pessoas_documentos').upsert({ pessoa_id: e.pessoa_id, cpf: fmtDoc(cpf) }).select().single();
+          if (u.error) aviso('A nota foi conferida, mas o CPF não ficou guardado na ficha.'); else { D.docs = (D.docs || []).filter(o => o.pessoa_id !== e.pessoa_id).concat(u.data); g.hidden = true; }
+        }
         ocupado = false;
         if (conferido) return fim(r.nota);
         if (r.modo === 'emitir') { conferido = true; ir.textContent = 'Emitir a nota'; }
