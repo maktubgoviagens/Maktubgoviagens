@@ -578,7 +578,7 @@ function htmlTrechos(X, x, i, trava, ctx) {
 
 // quem viaja com o cliente: a ficha do cliente do card e as fichas ligadas a ela (família, quem viaja junto)
 const nrmNome = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-function familiaDe(X, ctx) {
+export function familiaDe(X, ctx) {
   const P = (X.D && X.D.pessoas) || [];
   const cli = (ctx && ctx.pessoaId && P.find(o => o.id === ctx.pessoaId)) || (ctx && ctx.cliente ? P.find(o => nrmNome(o.nome) === nrmNome(ctx.cliente)) : null);
   if (!cli) return [];
@@ -600,6 +600,28 @@ function htmlPax(X, x, i, trava, ctx) {
   }).join('')}`;
 }
 
+// nomes de quem viaja digitados na cotação (viagem.nomes do card): no Fechou entram nas vagas vazias dos passageiros dos voos.
+// Quem já está na emissão fica como está (a emissão vale mais). Só entra no voo em que cabem todos os nomes, para não pôr
+// alguém no trecho errado; CPF e nascimento vêm da ficha, como no toque em quem viaja. Nunca trava nada. Devolve quantos entraram.
+export function nomesDoCard(X, IT, nomes) {
+  const L = (nomes || []).filter(p => p && String(p.nome || '').trim()); if (!L.length) return 0;
+  const P = (X.D && X.D.pessoas) || [], docs = (X.D && X.D.docs) || [];
+  let n = 0;
+  (IT || []).forEach(x => {
+    if (!ehVoo(x) || ehCliente(x) || x.cancelado_em || enviado(x) || nPax(x) < L.length) return;
+    paxAjustado(x);
+    const ja = (p) => x.pax.some(q => q && ((p.pessoa_id && q.pessoa_id === p.pessoa_id) || (q.nome && nrmNome(q.nome) === nrmNome(p.nome))));
+    L.forEach(p => {
+      if (ja(p)) return;
+      const k = x.pax.findIndex((q, i) => i < nPax(x) && !String((q || {}).nome || '').trim()); if (k < 0) return;
+      const f = (p.pessoa_id && P.find(o => o.id === p.pessoa_id)) || P.find(o => nrmNome(o.nome) === nrmNome(p.nome)) || null;
+      const d = f ? docs.find(o => o.pessoa_id === f.id) : null;
+      x.pax[k] = { nome: f ? f.nome : String(p.nome).trim(), cpf: d && d.cpf ? fmtCpf(d.cpf) : '', nasc: (f && f.nascimento) || '', ...(f ? { pessoa_id: f.id } : {}) };
+      n++;
+    });
+  });
+  return n;
+}
 // voo sem a quantidade de passageiros: vale o maior número dos trechos (os blocos de nome, CPF e nascimento aparecem)
 export function paxPelosTrechos(IT) {
   (IT || []).forEach(x => {

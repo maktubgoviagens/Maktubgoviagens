@@ -37,7 +37,9 @@ const norm = (v) => ({
   tipo: ['iv', 'ida', 'multi'].includes(v.tipo) ? v.tipo : 'iv',
   trechos: Array.isArray(v.trechos) ? v.trechos.map(t => ({ o: txt(t && t.o).toUpperCase(), d: txt(t && t.d).toUpperCase(), data: txt(t && t.data) })) : [],
   pax: +v.pax > 0 ? Math.round(+v.pax) : null, bagagem: ['0', '1', '2', '3'].includes(String(v.bagagem ?? '')) ? String(v.bagagem) : '',
-  ida: txt(v.ida).slice(0, 10), volta: txt(v.volta).slice(0, 10)
+  ida: txt(v.ida).slice(0, 10), volta: txt(v.volta).slice(0, 10),
+  // nomes de quem viaja, digitados já na cotação (opcional; no Fechou vão para os passageiros da emissão)
+  nomes: Array.isArray(v.nomes) ? v.nomes.map(p => ({ nome: txt(p && p.nome), ...(p && p.pessoa_id ? { pessoa_id: p.pessoa_id } : {}) })).filter(p => p.nome) : []
 });
 
 // a viagem que vale para o card: a gravada; no card antigo, a do diagnóstico e, faltando, o trecho antigo
@@ -53,7 +55,8 @@ export function viagemDe(r, resp) {
 export function paraGravar(v) {
   const n = norm(v);
   return { origem: iata(n, 'origem') || null, origem_cod: codDe(n.origem, n.origem_cod) || null, destino: iata(n, 'destino') || null, destino_cod: codDe(n.destino, n.destino_cod) || null,
-    tipo: n.tipo, trechos: n.tipo === 'multi' ? n.trechos.filter(t => t.o || t.d || t.data) : [], pax: n.pax, bagagem: n.bagagem || null };
+    tipo: n.tipo, trechos: n.tipo === 'multi' ? n.trechos.filter(t => t.o || t.d || t.data) : [], pax: n.pax, bagagem: n.bagagem || null,
+    ...(n.nomes.length ? { nomes: n.nomes } : {}) };
 }
 // datas do card: no multitrecho, a do primeiro e a do último trecho
 export function datasDe(v) {

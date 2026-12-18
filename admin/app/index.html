@@ -1035,6 +1035,64 @@ body.sem-valores .cb-valor{color:transparent!important;text-shadow:0 0 9px rgba(
 body.cb-leitura #assumirAt.zap{display:none}
 body.cb-leitura #montarCot{margin-top:8px}
 
+/* ===== Card de viagem simples (17/12/2026): a frente responde sem rolar ===== */
+.cbf-topo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:8px 0 10px}
+.cbf-topo .cb-etapa{margin:0}
+.cbf-prods{font-size:16px;color:var(--tinta-2)}
+.cbf{background:var(--branco);border:1px solid var(--linha);border-radius:12px;padding:2px 14px}
+.cbf-s{padding:12px 0;border-top:1px solid var(--linha)}
+.cbf-s:first-child{border-top:0}
+.cbf-r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px}
+.cbf-rot{font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:var(--dourado);font-weight:500}
+.cbf-ed{flex:none;background:none;border:0;padding:4px 0;font:inherit;font-size:14px;color:var(--verde);text-decoration:underline;cursor:pointer}
+.cbf-c{font-size:16px;color:var(--tinta)}
+.cbf-trb{display:flex;width:100%;flex-wrap:wrap;align-items:baseline;gap:2px 12px;background:none;border:0;padding:6px 0;font:inherit;font-size:16px;color:var(--tinta);text-align:left}
+button.cbf-trb{cursor:pointer}
+.cbf-rota{font-weight:500;color:var(--verde)}
+.cbf-q{color:var(--tinta-2)}
+.cbf-lin .cbf-q{margin-left:10px}
+.cbf-mais{margin-left:auto;color:var(--tinta-3);transition:transform .15s}
+.cbf-trb.aberto .cbf-mais{transform:rotate(90deg)}
+.cbf-det{margin:0 0 8px;padding:10px 12px;background:var(--creme);border-radius:12px;font-size:16px;line-height:1.6;color:var(--tinta-2)}
+.cbf-zap{display:inline-flex;vertical-align:middle;width:28px;height:28px;margin-left:4px;align-items:center;justify-content:center;border-radius:999px;background:var(--verde)}
+.cbf-zap svg{width:16px;height:16px;fill:var(--creme)}
+.cbf-pax{padding:4px 0}
+.cbf-pax small{display:block;font-size:14px;color:var(--tinta-3)}
+.cbf-pax-l{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.cbf-copia{background:none;border:0;padding:4px 0;font:inherit;font-size:14px;color:var(--dourado);text-decoration:underline;text-underline-offset:3px;cursor:pointer;flex:0 0 auto}
+.cbf-doc{display:flex;flex-wrap:wrap;column-gap:16px;font-size:16px;color:var(--tinta);user-select:text;-webkit-user-select:text;font-variant-numeric:tabular-nums}
+.cbf-doc .cbf-doc-falta{color:var(--alerta);font-size:14px;align-self:center}
+.cbf-nome{background:none;border:0;padding:0;font:inherit;font-size:16px;color:var(--verde);text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
+.cbf-falta,.cbf-passo{display:block;width:100%;background:none;border:0;padding:4px 0;font:inherit;font-size:16px;color:var(--tinta);text-align:left;cursor:pointer}
+.cbf-falta{color:var(--alerta);text-decoration:underline;text-underline-offset:3px}
+.cbf-passo.alerta{color:var(--alerta);font-weight:500}
+.cbf-lin{padding:4px 0}
+.cbf-link{background:none;border:0;padding:0;font:inherit;color:var(--verde);font-weight:600;text-decoration:underline;cursor:pointer}
+.cbf-notas .notas{display:flex;flex-direction:column}
+.cbf-notas #notaNova{order:2;align-self:flex-start;width:auto!important;justify-content:flex-start;min-height:0;border:0;background:none;padding:6px 0 0;font-size:16px;letter-spacing:0;text-transform:none;color:var(--verde);text-decoration:underline}
+.cbf-notas #notaForm{order:3;margin-top:8px}
+.cbf-notas .notas-l{order:1;margin-top:0}
+.cbf-notas .nota{padding:4px 0 8px}
+.cbf-notas .nota+.nota{padding-top:10px}
+.cbf-notas:not(.todas) .notas-l .nota:nth-child(n+2){display:none}
+.cbf-notas .vazio{display:none}
+.cbf .cb.cb-inline{margin:0 0 4px;border:0;background:none}
+.cb.cb-inline>.cb-h{display:none}
+.cb.cb-inline .cb-corpo{padding:12px 14px 14px;background:#fffdf7;border:1px solid var(--linha);border-radius:12px}
+.cbmais{margin-top:18px;border-top:1px solid var(--linha)}
+.cbmais>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;padding:14px 0;font-size:18px;color:var(--verde);cursor:pointer}
+.cbmais>summary::-webkit-details-marker{display:none}
+.cbmais>summary::after{content:'›';color:var(--tinta-3);transition:transform .15s}
+.cbmais[open]>summary::after{transform:rotate(90deg)}
+.cbmais-adm{margin-top:12px}
+@media(min-width:700px){
+  .cbf-s{display:grid;grid-template-columns:170px 1fr;gap:0 16px;align-items:start}
+  .cbf-r{display:block;margin:6px 0 0}
+  .cbf-r .cbf-ed{display:block;margin-top:2px}
+  .cbf-s>.cb.cb-inline,.cbf-s+.cb.cb-inline{grid-column:1 / -1}
+}
+@media(prefers-reduced-motion:reduce){.cbf-mais,.cbmais>summary::after{transition:none}}
+
 /* ===== Funil do Comercial (13/11/2026) ===== */
 .flista .chips{margin:6px 0 10px}
 .fl-row b small.fl-n{display:inline;margin:0;font-family:'Cormorant Garamond',serif;color:var(--dourado);font-size:16px;font-weight:600}
@@ -1047,6 +1105,7 @@ body.cb-leitura #montarCot{margin-top:8px}
 .kc3{display:flex;align-items:center;gap:6px;cursor:pointer}
 .kc3-t{flex:1 1 auto;min-width:0}
 .kc3-t .ki{display:block;font-size:14px;color:var(--tinta-3);line-height:1.35;margin:-2px 0 6px}
+.kc3-t .ki.kconf{color:var(--dourado);font-weight:500}
 .tit-zap{display:flex;align-items:center;gap:12px}
 .tit-zap .titulo{flex:0 1 auto;min-width:0}
 .zapico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:var(--verde);color:var(--creme);margin-top:6px}
@@ -1356,7 +1415,7 @@ import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
 import * as COT from '/admin/app/cotador.js?v=63';
 import { ligarBuscaAero } from '/admin/app/cot-colar.js?v=6';
-import * as VENDA from '/admin/app/venda.js?v=40';
+import * as VENDA from '/admin/app/venda.js?v=41';
 import * as FCH from '/admin/app/fechou.js?v=4';
 import * as CONF from '/admin/app/conferencia.js?v=4';
 import * as ATV from '/admin/app/atividades.js?v=3';
@@ -1368,7 +1427,7 @@ import * as NOTA from '/admin/app/nota.js?v=2';
 import * as IND from '/admin/app/indicacoes.js?v=11';
 import * as AFI from '/admin/app/afiliados.js?v=2';
 import * as DG from '/admin/app/diagnostico.js?v=3';
-import * as VG from '/admin/app/viagem.js?v=1';
+import * as VG from '/admin/app/viagem.js?v=2';
 import * as PER from '/admin/app/periodo.js?v=1';
 const EXIGIR_CODIGO = true;
 // gravação que deu certo no servidor (inserir, alterar, excluir ou uma função que salva): o que estava preenchido na tela já foi guardado
@@ -4638,10 +4697,13 @@ function alertaKC(r) {
   if (r.resultado !== 'Em andamento') return null;
   const e = estadoKC(r); return e ? e[0] : null;
 }
+// card fechado no funil (card simples, 17/12/2026): nome do cliente, trecho e data de ida, igual no celular e no computador.
+// O destaque de atraso, o menu de ações e o "A conferir" dos fechados continuam.
+const infoKC = (r) => [r.trecho ? prodTxt(r.trecho) : '', r.data_viagem ? ddmm(String(r.data_viagem).slice(0, 10)) : ''].filter(Boolean).join(' · ');
+const confKC = (r) => r.resultado === 'Fechou' && r.conferencia_status === 'a_conferir' ? '<span class="ki kconf">A conferir</span>' : '';
 function htmlKCardC(r) {
-  const al = alertaKC(r), fim = r.resultado !== 'Em andamento';
-  const p = passoDe(r), info = [prodTxt(r.trecho || r.produto), !fim && p.data ? 'retorno ' + dataCurta(dia(p.data)) : '', r.resultado === 'Fechou' && r.conferencia_status === 'a_conferir' ? 'A conferir' : ''].filter(Boolean).join(' · ');
-  return `<div class="kc kc2 kc3${al ? ' kal' : ''}" ${fim ? '' : `data-kid="${r.id}"`} data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info ? `<span class="ki">${esc(info)}</span>` : ''}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`;
+  const al = alertaKC(r), fim = r.resultado !== 'Em andamento', info = infoKC(r);
+  return `<div class="kc kc2 kc3${al ? ' kal' : ''}" ${fim ? '' : `data-kid="${r.id}"`} data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info ? `<span class="ki">${esc(info)}</span>` : ''}${confKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`;
 }
 // colunas finais do funil do Comercial: Fechou (os que ainda esperam emissão e os fechados no mês escolhido) e Não fechou (do mês escolhido)
 const quandoNaoFechou = (r) => ((r.marcos || {})['Não fechou'] || {}).em || r.etapa_desde || r.data;
@@ -4658,7 +4720,8 @@ function htmlFunilCel(abertos) {
   const cols = etapasDe(false).map(et => [et, abertos.filter(r => etapaDe(r) === et || (et === etapasDe(false)[0] && !etapasDe(false).includes(etapaDe(r))))]).concat(colunasFinais());
   if (!RE_ETC || !cols.some(c => c[0] === RE_ETC)) RE_ETC = (cols.find(c => c[1].length) || cols[0])[0];
   const lin = (r) => { const al = alertaKC(r);
-    return `<div class="ac-pes fl-row kc3${al ? ' kal' : ''}" data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}${r.resultado === 'Fechou' && r.conferencia_status === 'a_conferir' ? ' <small class="fl-conf">A conferir</small>' : ''}</button><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`; };
+    const info = infoKC(r);
+    return `<div class="ac-pes fl-row kc3${al ? ' kal' : ''}" data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info ? `<span class="ki">${esc(info)}</span>` : ''}${confKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`; };
   const fin = (et) => et === 'Fechou' || et === 'Não fechou';
   return `<div class="flista"><div class="chips" id="flChips">${cols.map(([et, L]) => `<button type="button" data-fl="${esc(et)}" class="${et === RE_ETC ? 'on' : ''}">${esc(et)} ${L.length}</button>`).join('')}</div>
     ${cols.map(([et, L]) => `<div class="fl-col" data-flc="${esc(et)}" ${et === RE_ETC ? '' : 'hidden'}>${fin(et) ? `<div class="sub" style="margin:0 0 8px">${et === 'Fechou' ? 'Esperando emissão e fechados' : 'Encerrados'} em ${esc(mesCurtoKC())}</div>` : ''}${L.length ? `<div class="ac-lista">${L.map(lin).join('')}</div>` : '<div class="vazio">Nenhum card nesta etapa.</div>'}</div>`).join('')}</div>`;
@@ -5285,6 +5348,8 @@ function htmlViagemCard(r, V) {
     <div class="sub" id="vgDur" style="margin:-2px 0 8px"></div>
     <div class="vg-2"><label class="fl"><span>Passageiros</span><div class="vg-pax"><button type="button" data-vgpax="-1" aria-label="Um passageiro a menos">−</button><input name="vg_pax" type="number" min="1" max="99" inputmode="numeric" value="${esc(V.pax || '')}" placeholder="Quantos"><button type="button" data-vgpax="1" aria-label="Um passageiro a mais">+</button></div></label>
       <div class="fl"><span>Bagagem despachada</span><div class="chips vg-bag" id="vgBag">${VG.BAGAGEM.map(([v, l]) => `<button type="button" data-vgbag="${v}" class="${V.bagagem === v ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+    <div id="vgNomes"></div>
+    <label class="fl" hidden><span>Nomes de quem viaja</span><input type="hidden" name="vg_nomes" value="${esc(JSON.stringify(V.nomes || []))}"></label>
     <label class="fl" hidden><span>Bagagem despachada</span><input type="hidden" name="vg_bag" value="${esc(V.bagagem || '')}"></label>
     <label class="fl" hidden><span>Trechos do multitrecho</span><input type="hidden" name="vg_trechos" value="${esc(JSON.stringify(V.trechos || []))}"></label>
     ${!V.novo && r.trecho && VG.trechoTexto(V) !== r.trecho ? `<div class="sub" style="margin:0 0 8px">Anotado antes no card: ${esc(r.trecho)}. Fica assim até alguém mudar a origem ou o destino.</div>` : ''}
@@ -5319,13 +5384,13 @@ function telaFormReuniao(P) {
   const cbRes = CB ? (() => {
     const prods = [...new Set(String(r.produto || '').split(' + ').filter(Boolean).map(rotProd))].join(', ');
     const rt = reunioesDe(base.id).length, nota = ultimaNota(r);
-    return { atend: prods || 'Nenhum produto marcado', cliente: r.cliente || '',
+    return { atend: prods, cliente: r.cliente || '',
       viagem: VG.resumo(V0) || 'Sem origem e destino',
       etapa: etapaDe(r),
       resp: r.responsavel_id ? (nomeTime(r.responsavel_id) || 'Outra pessoa') : 'Sem responsável',
       acomp: r.resultado === 'Em andamento' ? (r.proximo_passo_data ? 'Retorno ' + dataCurta(dia(r.proximo_passo_data)) : 'Sem próximo passo') : 'Valores e responsável',
-      reun: rt ? rt + (rt === 1 ? ' reunião' : ' reuniões') : 'Nenhuma reunião', notas: nota ? nota.slice(0, 70) + (nota.length > 70 ? '…' : '') : 'Sem anotações',
-      cots: (n => n ? n + (n === 1 ? ' cotação' : ' cotações') : 'Nenhuma ligada ao card')(cotsDe(base.id).length) };
+      reun: rt ? rt + (rt === 1 ? ' reunião' : ' reuniões') : '', notas: nota ? nota.slice(0, 70) + (nota.length > 70 ? '…' : '') : '',
+      cots: (n => n ? n + (n === 1 ? ' cotação' : ' cotações') : '')(cotsDe(base.id).length) };
   })() : {};
   const dl = (ts) => { if (!ts) return agora; if (String(ts).length === 16) return ts; const d = new Date(ts); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
   // campos de cada etapa da Gestão: quando aconteceu e o que precisa para avançar
@@ -5365,28 +5430,27 @@ function telaFormReuniao(P) {
   P.innerHTML = `
     <button class="voltar" id="voltar">‹ ${ABA === 'gestao' ? 'Funil da Gestão' : 'Comercial'}</button>
     <div class="tit-zap"><h1 class="titulo" style="margin-top:6px">${nova ? (G ? 'Lead da <em>Gestão</em>' : 'Novo <em>atendimento</em>') : `${VENDA.numCard(r) ? `<small style="font-size:.55em;color:var(--dourado)">${VENDA.numCard(r)}</small> ` : ''}${esc(r.cliente)}`}</h1>${!nova && zapNum(r.contato) && !/@/.test(r.contato || '') ? `<a class="zapico" id="cbZap" href="${esc(zapLink(r.contato, r.cliente, `Olá, ${String(r.cliente || '').split(' ')[0]}! Aqui é da Maktub Go.`))}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(r.cliente)}">${ZAP}</a>` : ''}</div>
-    ${!nova && !G ? (r.assumido_por ? `<div class="sub" style="margin-top:4px">Com ${esc(nomeTime(r.assumido_por) || '')}${r.assumido_por !== D.meuId ? ' · <button type="button" id="assumirAt" style="text-decoration:underline;color:var(--verde)">assumir</button>' : ''}</div>` : '<button class="zap grande" type="button" id="assumirAt" style="width:100%;margin-top:10px">Assumir este atendimento</button>') : ''}
-    ${htmlLigacaoCard(r, nova)}
-    ${CB ? htmlCardLeitura(r, base) : ''}
-    ${CB ? '<div class="secao">O card</div>' : ''}
-    ${CB && podeAba('cotador') ? cbAbre('cots', 'Cotações', cbRes.cots, 'Abrir') : ''}
+    ${!nova && !G ? (r.assumido_por ? `<div class="sub" id="cbCom" style="margin-top:4px">Com ${esc(nomeTime(r.assumido_por) || '')}${r.assumido_por !== D.meuId ? ' · <button type="button" id="assumirAt" style="text-decoration:underline;color:var(--verde)">assumir</button>' : ''}</div>` : '<button class="zap grande" type="button" id="assumirAt" style="width:100%;margin-top:10px">Assumir este atendimento</button>') : ''}
+    ${CB ? `<div id="cbLig">${htmlLigacaoCard(r, nova, true)}</div>` : htmlLigacaoCard(r, nova)}
+    ${CB && podeAba('cotador') ? cbAbre('cots', 'Cotações', cbRes.cots, 'Abrir') + htmlCotsResumo(r, base) : ''}
     ${!nova && !G && podeAba('cotador') ? `${cotsDe(base.id).length ? `<div class="bloco" style="margin-top:10px;padding:10px 12px"><div class="sub" style="margin:0 0 4px"><b>Cotações deste card</b></div>${cotsDe(base.id).map(c => `<button type="button" class="cli" data-cotab="${c.id}" style="width:100%"><div><div class="nome">${esc(c.titulo || 'Cotação')}</div><div class="meta">${c.modelo === 'corp' ? 'Corporativo' : c.modelo === 'rapida' ? 'Rápida' : 'Maktub Go'} · ${resumoEnvios(c)}</div></div><div class="val"><span>abrir ›</span></div></button>`).join('')}</div>` : ''}<button class="${cotsDe(base.id).length ? 'sec' : 'zap'} grande" type="button" id="montarCot" style="width:100%;margin-top:10px">${cotsDe(base.id).length ? '+ Nova cotação para este cliente' : 'Montar cotação para este cliente ›'}</button>` : ''}
     ${CB && podeAba('cotador') ? cbFecha : ''}
     ${!nova && G ? htmlTopoGestao(base) + htmlPropostaIA(base) : ''}
     ${!nova && G && ADMIN ? (lt => lt ? `<details class="gsec"><summary><span>Linha do tempo<small>Cada passo com data, hora e quem fez</small></span></summary>${lt}</details>` : '')(htmlLinhaTempo(base)) : ''}
     <form id="fRe" class="form" autocomplete="off" ${G ? 'novalidate' : ''} style="${G ? 'display:flex;flex-direction:column' : ''}">
-      ${G ? `${G ? `<details class="gsec" style="order:-3" ${nova ? 'open' : ''}><summary><span>Contato e ficha<small>Cliente, contato, origem e responsável</small></span></summary>` : ''}<div class="grupo">Atendimento</div><input type="hidden" name="data" value="${esc(dl(r.data))}">${sel('tipo', 'Tipo', RE_TIPOS, r.tipo)}${G ? '<input type="hidden" name="produto" value="Gestão de Milhas">' : `<div id="reServicos"><label class="fl" style="margin-bottom:4px"><span>Produtos (marque todos que entram)</span></label><div class="chips" id="reProd" style="flex-wrap:wrap">${RE_PRODUTOS.map(o => `<button type="button" data-p="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="reItens"></div></div>`}${ADMIN || GER() ? `<label class="fl"><span>Responsável</span><select name="responsavel_id"><option value="" ${!r.responsavel_id || !D.time.some(t => t.user_id === r.responsavel_id) ? 'selected' : ''}>Sem responsável</option>${D.time.map(t => `<option value="${t.user_id}" ${t.user_id === r.responsavel_id ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label>` : ''}<div class="grupo">Cliente</div>${campo('cliente', 'Nome do cliente ou empresa', r.cliente, 'text', 'required list="dlCli"')}<datalist id="dlCli">${(D.pessoas || []).slice(0, 3000).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist><input type="hidden" name="pessoa_id" value="${esc(r.pessoa_id || '')}"><div class="sub" id="fichaRe">${r.pessoa_id && podeAba('crm') ? `<button type="button" id="abrirFichaRe" style="color:var(--verde);font-weight:600;text-decoration:underline">Abrir a ficha do cliente ›</button>` : ''}</div>${campo('contato', 'WhatsApp ou e-mail', r.contato)}<div id="cliResumo"></div><div id="cliNovo" hidden><div class="config" style="margin:6px 0">Cliente novo: a ficha é criada ao salvar. Já preencha o que tiver.</div><div class="duas-col">${campo('cn_nasc', 'Nascimento', '', 'date')}${campo('cn_email', 'E-mail', '', 'email')}</div></div>${temOrigemCol() ? `<div class="fl" style="margin-bottom:4px"><span>Como chegou</span></div><div id="reOrigem"></div><input type="hidden" name="origem" value="${esc(r.origem || '')}">` : `<label class="fl"><span>Como chegou</span><select name="origem"><option value="">-</option>${RE_ORIGENS.map(o => `<option ${o === r.origem ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`}${G ? '</details><div style="order:-4">' + (GB ? cbAbre('quem', 'Quem conduz', gbRes.quem) : '') + htmlGestaoSdr(r) + (GB ? cbFecha : '') + '</div><div style="order:-5">' + (GB ? cbAbre('etapa', 'Etapa e próximo passo', gbRes.etapa) : '') : ''}<div class="grupo">Etapa</div><div class="etapas" id="reRes">${[...etapasDe(G), ...FINAIS].map(x => `<button type="button" data-v="${x}" class="${x === etapaDe(r) ? 'on' : ''}">${x}</button>`).join('')}</div>` : `${CB ? cbAbre('cliente', 'Cliente', cbRes.cliente) : '<div class="grupo">Cliente</div>'}<div class="cli-lado">${campo('cliente', 'Nome do cliente ou empresa', r.cliente, 'text', 'required list="dlCli"')}${campo('contato', 'WhatsApp ou e-mail', r.contato)}</div><datalist id="dlCli">${(D.pessoas || []).slice(0, 3000).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist><input type="hidden" name="pessoa_id" value="${esc(r.pessoa_id || '')}"><div class="sub" id="fichaRe">${r.pessoa_id && podeAba('crm') ? `<button type="button" id="abrirFichaRe" style="color:var(--verde);font-weight:600;text-decoration:underline">Abrir a ficha do cliente ›</button>` : ''}</div><div id="cliResumo"></div><div id="cliNovo" hidden><div class="config" style="margin:6px 0">Cliente novo: a ficha é criada ao salvar. Já preencha o que tiver.</div><div class="duas-col">${campo('cn_nasc', 'Nascimento', '', 'date')}${campo('cn_email', 'E-mail', '', 'email')}</div></div>${temOrigemCol() ? `<div class="fl" style="margin-bottom:4px"><span>Como chegou</span></div><div id="reOrigem"></div><input type="hidden" name="origem" value="${esc(r.origem || '')}">` : `<label class="fl"><span>Como chegou</span><select name="origem"><option value="">-</option>${RE_ORIGENS.map(o => `<option ${o === r.origem ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`}${CB ? cbFecha + cbAbre('etapa', 'Etapa', cbRes.etapa) : ''}<label class="fl"><span>Etapa</span><select id="reEtapaSel">${[...etapasDe(false), ...FINAIS].map(x => `<option value="${esc(x)}" ${x === etapaDe(r) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label><div class="etapas" id="reRes" hidden>${[...etapasDe(G), ...FINAIS].map(x => `<button type="button" data-v="${x}" class="${x === etapaDe(r) ? 'on' : ''}">${x}</button>`).join('')}</div>${sel('tipo', 'Tipo', RE_TIPOS, r.tipo)}<input type="hidden" name="data" value="${esc(dl(r.data))}">`}
+      ${CB ? htmlCardLeitura(r, base, V0) : ''}
+      ${G ? `${G ? `<details class="gsec" style="order:-3" ${nova ? 'open' : ''}><summary><span>Contato e ficha<small>Cliente, contato, origem e responsável</small></span></summary>` : ''}<div class="grupo">Atendimento</div><input type="hidden" name="data" value="${esc(dl(r.data))}">${sel('tipo', 'Tipo', RE_TIPOS, r.tipo)}${G ? '<input type="hidden" name="produto" value="Gestão de Milhas">' : `<div id="reServicos"><label class="fl" style="margin-bottom:4px"><span>Produtos (marque todos que entram)</span></label><div class="chips" id="reProd" style="flex-wrap:wrap">${RE_PRODUTOS.map(o => `<button type="button" data-p="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="reItens"></div></div>`}${ADMIN || GER() ? `<label class="fl"><span>Responsável</span><select name="responsavel_id"><option value="" ${!r.responsavel_id || !D.time.some(t => t.user_id === r.responsavel_id) ? 'selected' : ''}>Sem responsável</option>${D.time.map(t => `<option value="${t.user_id}" ${t.user_id === r.responsavel_id ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label>` : ''}<div class="grupo">Cliente</div>${campo('cliente', 'Nome do cliente ou empresa', r.cliente, 'text', 'required list="dlCli"')}<datalist id="dlCli">${(D.pessoas || []).slice(0, 3000).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist><input type="hidden" name="pessoa_id" value="${esc(r.pessoa_id || '')}"><div class="sub" id="fichaRe">${r.pessoa_id && podeAba('crm') ? `<button type="button" id="abrirFichaRe" style="color:var(--verde);font-weight:600;text-decoration:underline">Abrir a ficha do cliente ›</button>` : ''}</div>${campo('contato', 'WhatsApp ou e-mail', r.contato)}<div id="cliResumo"></div><div id="cliNovo" hidden><div class="config" style="margin:6px 0">Cliente novo: a ficha é criada ao salvar. Já preencha o que tiver.</div><div class="duas-col">${campo('cn_nasc', 'Nascimento', '', 'date')}${campo('cn_email', 'E-mail', '', 'email')}</div></div>${temOrigemCol() ? `<div class="fl" style="margin-bottom:4px"><span>Como chegou</span></div><div id="reOrigem"></div><input type="hidden" name="origem" value="${esc(r.origem || '')}">` : `<label class="fl"><span>Como chegou</span><select name="origem"><option value="">-</option>${RE_ORIGENS.map(o => `<option ${o === r.origem ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`}${G ? '</details><div style="order:-4">' + (GB ? cbAbre('quem', 'Quem conduz', gbRes.quem) : '') + htmlGestaoSdr(r) + (GB ? cbFecha : '') + '</div><div style="order:-5">' + (GB ? cbAbre('etapa', 'Etapa e próximo passo', gbRes.etapa) : '') : ''}<div class="grupo">Etapa</div><div class="etapas" id="reRes">${[...etapasDe(G), ...FINAIS].map(x => `<button type="button" data-v="${x}" class="${x === etapaDe(r) ? 'on' : ''}">${x}</button>`).join('')}</div>` : `${CB ? cbAbre('cliente', 'Contato e ficha', cbRes.cliente) : '<div class="grupo">Cliente</div>'}<div class="cli-lado">${campo('cliente', 'Nome do cliente ou empresa', r.cliente, 'text', 'required list="dlCli"')}${campo('contato', 'WhatsApp ou e-mail', r.contato)}</div><datalist id="dlCli">${(D.pessoas || []).slice(0, 3000).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist><input type="hidden" name="pessoa_id" value="${esc(r.pessoa_id || '')}"><div class="sub" id="fichaRe">${r.pessoa_id && podeAba('crm') ? `<button type="button" id="abrirFichaRe" style="color:var(--verde);font-weight:600;text-decoration:underline">Abrir a ficha do cliente ›</button>` : ''}</div><div id="cliResumo"></div><div id="cliNovo" hidden><div class="config" style="margin:6px 0">Cliente novo: a ficha é criada ao salvar. Já preencha o que tiver.</div><div class="duas-col">${campo('cn_nasc', 'Nascimento', '', 'date')}${campo('cn_email', 'E-mail', '', 'email')}</div></div>${temOrigemCol() ? `<div class="fl" style="margin-bottom:4px"><span>Como chegou</span></div><div id="reOrigem"></div><input type="hidden" name="origem" value="${esc(r.origem || '')}">` : `<label class="fl"><span>Como chegou</span><select name="origem"><option value="">-</option>${RE_ORIGENS.map(o => `<option ${o === r.origem ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`}${CB ? cbFecha + cbAbre('etapa', 'Etapa', cbRes.etapa) : ''}<label class="fl"><span>Etapa</span><select id="reEtapaSel">${[...etapasDe(false), ...FINAIS].map(x => `<option value="${esc(x)}" ${x === etapaDe(r) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label><div class="etapas" id="reRes" hidden>${[...etapasDe(G), ...FINAIS].map(x => `<button type="button" data-v="${x}" class="${x === etapaDe(r) ? 'on' : ''}">${x}</button>`).join('')}</div>${sel('tipo', 'Tipo', RE_TIPOS, r.tipo)}<input type="hidden" name="data" value="${esc(dl(r.data))}">`}
       <input type="hidden" name="etapa" value="${esc(etapaDe(r))}">
       ${G ? `<div id="blEtapaG">${ETG(etapaDe(r))}</div>` : ''}
       <div id="blFechou">${G ? (vf => campo('valor_fechado', 'Valor fechado (R$)', r.valor_fechado ?? (vf ? vf.v : ''), 'number') + (r.valor_fechado == null && vf ? `<div class="sub" style="margin:-4px 0 8px">Preenchido com o valor ${vf.de}. Dá para mudar.</div>` : ''))(valorFechouGestao(r)) : `<div class="grupo">Como o cliente fechou</div><div id="reDaCot"></div><div id="reResumoFech"></div><div id="reFech"></div>${campo('valor_fechado', 'Valor fechado (R$)', r.valor_fechado, 'number')}<div class="sub" id="reFechPend">${r.resultado === 'Fechou' && VENDA.concluida(r) ? 'Venda lançada na planilha.' + (r.conferencia_status === 'a_conferir' ? ' Está em Vendas a conferir.' : r.conferencia_status === 'conferida' ? ` Conferida${r.conferida_por && nomeTime(r.conferida_por) ? ' por ' + esc(nomeTime(r.conferida_por)) : ''}${r.conferida_em ? ' em ' + dataBR(String(r.conferida_em).slice(0, 10)) : ''}.` : '') : 'Ao salvar como Fechou, a venda vai sozinha para a planilha. Se faltar algo do mínimo (valor, custo, pagamento, comprovante, localizador ou horário dos voos), o app mostra só o que falta.'}</div>${!nova && r.resultado === 'Fechou' && !VENDA.concluida(r) ? '<button class="sec grande" type="button" id="reLancar" style="width:100%;margin-top:8px">Fechar venda</button>' : ''}`}</div>
       <div id="blPerdeu"><div class="fl" style="margin-bottom:4px"><span>Motivo principal</span></div><div class="chips" id="motivoChips" style="flex-wrap:wrap">${RE_MOTIVOS.map(o => `<button type="button" data-motivo="${esc(o)}" class="${o === r.motivo_perda ? 'on' : ''}">${esc(o)}</button>`).join('')}</div><label class="fl" hidden><span>Motivo principal</span><input type="hidden" name="motivo_perda" value="${esc(r.motivo_perda || '')}"></label><div class="chips" id="frasesPerda" style="margin:2px 0 8px"></div><input type="hidden" name="motivo_frase" value=""><label class="fl"><span id="rotObsPerda">Observação (opcional)</span><textarea name="motivo_detalhe" rows="2" placeholder="Algo a mais que o cliente disse ou que podemos melhorar.">${esc(r.motivo_detalhe || '')}</textarea></label><div class="fl" style="margin:6px 0 4px"><span>Agendar retorno em (opcional)</span></div>${htmlPrazosRetorno('perdRet', 'ret_data', r.resultado === 'Não fechou' && r.proximo_passo_data ? String(r.proximo_passo_data).slice(0, 10) : '', 'Data do retorno')}<div class="sub" style="margin:0 0 8px">O card fica como Não fechou. No dia, o retorno aparece em Coisas do dia com o botão Retomar.</div></div>
       ${G ? blAnd : ''}
       ${G ? (GB ? cbFecha : '') + '</div>' : ''}
-      ${G ? '' : (CB ? cbFecha + cbAbre('atend', 'Serviços', cbRes.atend) : '<div class="grupo">Serviços</div>') + `<div id="reServicos"><label class="fl" style="margin-bottom:4px"><span>Produtos (marque todos que entram)</span></label><div class="chips" id="reProd" style="flex-wrap:wrap">${RE_PRODUTOS.map(o => `<button type="button" data-p="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="reItens"></div></div>`
+      ${G ? '' : (CB ? cbFecha + cbAbre('atend', 'Serviços e dados da emissão', cbRes.atend) + htmlComprasLista(r) : '<div class="grupo">Serviços</div>') + `<div id="reServicos"><label class="fl" style="margin-bottom:4px"><span>Produtos (marque todos que entram)</span></label><div class="chips" id="reProd" style="flex-wrap:wrap">${RE_PRODUTOS.map(o => `<button type="button" data-p="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="reItens"></div></div>`
         + (CB ? cbFecha + cbAbre('viagem', 'Viagem', cbRes.viagem) : '') + htmlViagemCard(r, V0)
         + (CB ? cbFecha + cbAbre('diag', 'Diagnóstico', '', 'Abrir') + '<div id="reDiag" data-livre></div>' : '')
-        + (CB ? cbFecha + cbAbre('notas', 'Anotações', cbRes.notas, 'Abrir') : '<div class="grupo">Anotações</div>') + htmlNotas(r, nova)
-        + (CB ? cbFecha + cbAbre('acomp', 'Valores e próximo passo', cbRes.acomp, 'Abrir') + htmlAcompLeitura(r, base) : '<div class="grupo">Valores e próximo passo</div>') + blAnd
+        + (CB ? (D.notas === null ? cbFecha + cbAbre('notas', 'Anotações', cbRes.notas, 'Abrir') + htmlNotas(r, nova) : '') : '<div class="grupo">Anotações</div>' + htmlNotas(r, nova))
+        + (CB ? cbFecha + (htmlCustoLucro(r, base) ? cbAbre('custo', 'Custo e lucro', '', 'Abrir') + htmlCustoLucro(r, base) + cbFecha : '') + cbAbre('acomp', 'Valor e próximo passo', cbRes.acomp, 'Abrir') : '<div class="grupo">Valores e próximo passo</div>') + blAnd
         + (CB ? cbFecha + cbAbre('resp', 'Responsável', cbRes.resp, ADMIN || GER() ? 'Trocar' : 'Abrir') + `<div class="sub" style="margin:0 0 8px">${esc(r.responsavel_id ? nomeTime(r.responsavel_id) || 'Outra pessoa' : 'Sem responsável')}${r.responsavel_id ? '' : ': o card fica com quem assumir.'}</div>${ADMIN || GER() ? `<label class="fl"><span>Trocar responsável</span><select name="responsavel_id"><option value="" ${!r.responsavel_id || !D.time.some(t => t.user_id === r.responsavel_id) ? 'selected' : ''}>Sem responsável</option>${D.time.map(t => `<option value="${t.user_id}" ${t.user_id === r.responsavel_id ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label>` : ''}` : '')}
       ${CB ? cbFecha + cbAbre('reun', 'Reuniões', cbRes.reun, 'Acrescentar reunião') : ''}
       ${!G ? '<button type="button" id="reunMostra" hidden style="background:none;border:0;color:var(--tinta-2);text-decoration:underline;font:inherit;font-size:13px;padding:10px 0;margin-top:2px">+ registrar uma reunião</button>' : ''}
@@ -5404,7 +5468,7 @@ function telaFormReuniao(P) {
       ${G ? '</details>' : ''}
       ${GB ? '<div style="order:-1">' + cbAbre('notas', 'Anotações', gbRes.notas, 'Abrir') : ''}${G ? `<div style="${GB ? '' : 'order:-1'}">${htmlNotas(r, nova)}</div>` : ''}
       ${CB ? cbFecha : ''}${GB ? cbFecha + '</div>' : ''}
-      ${CB && ADMIN ? cbAbre('linha', 'Linha do tempo', 'Cada passo com data, hora e quem fez', 'Abrir') + htmlLinhaTempo(base) + cbFecha : ''}
+      ${CB && ADMIN ? cbAbre('linha', 'Linha do tempo e histórico', 'Cada passo com data, hora e quem fez', 'Abrir') + htmlLinhaTempo(base) + cbFecha : ''}
       <button class="zap grande${CB || GB ? ' cb-oculto' : ''}" type="submit" id="salvarRe" style="margin-top:14px;width:100%">${nova ? 'Registrar' : 'Salvar'}</button>
       ${nova ? '' : '<div class="sub" id="rascInfo" style="margin-top:4px;text-align:center"></div>'}
       ${ADMIN && !nova ? '<button class="sec grande" type="button" id="arquivarRe" style="margin-top:8px;width:100%">Arquivar card</button><button class="sec grande" type="button" id="excluirRe" style="margin-top:8px;width:100%;color:var(--alerta)">Excluir card</button>' : ''}
@@ -5413,7 +5477,23 @@ function telaFormReuniao(P) {
     ${CB || GB ? '<div class="ac-barra" id="cbBarra" hidden><small id="cbConta"></small><button type="button" class="ac-prim" id="cbRevisar">Revisar e salvar</button></div>' : ''}`;
   if (CB || GB) document.body.classList.add('cb-leitura');
   const f = $('fRe');
-  if (CB) { const ref = $('salvarRe'); ['cliente', 'viagem', 'diag', 'atend', 'cots', 'notas', 'etapa', 'acomp', 'resp', 'reun', 'linha'].forEach(k => { const c = P.querySelector(`.cb[data-cb="${k}"]`); if (c) f.insertBefore(c, ref); }); }
+  // card de viagem simples: a frente (htmlCardLeitura) fica no topo do formulário; os blocos que editam a frente abrem logo abaixo
+  // do que editam (viagem, valor e próximo passo, etapa); o resto vai para "Mais detalhes". Campos, ids e o salvar não mudam.
+  if (CB) {
+    const ref = $('salvarRe'), cbk = (k) => P.querySelector(`.cb[data-cb="${k}"]`);
+    const mais = document.createElement('details'); mais.className = 'cbmais'; mais.id = 'cbMais'; mais.innerHTML = '<summary>Mais detalhes</summary>';
+    f.insertBefore(mais, ref);
+    ['cots', 'atend', 'custo', 'cliente', 'notas', 'diag', 'reun', 'resp', 'linha'].forEach(k => { const c = cbk(k); if (c) mais.appendChild(c); });
+    if ($('arquivarRe')) { const d = document.createElement('div'); d.className = 'cbmais-adm'; d.append($('arquivarRe'), $('excluirRe')); mais.appendChild(d); }
+    const junto = (k, ...secs) => { const c = cbk(k); if (!c) return; c.classList.add('cb-inline'); const alvo = secs.map(q => P.querySelector(q)).find(Boolean); if (alvo) alvo.after(c); else f.insertBefore(c, mais); };
+    junto('viagem', '.cbf-s[data-cbs="quem"]', '.cbf-s[data-cbs="passagem"]', '.cbf-s[data-cbs="outros"]');
+    junto('acomp', '.cbf-s[data-cbs="passo"]', '.cbf-s[data-cbs="valor"]');
+    junto('etapa', '.cb-txts');
+    // "Com Fulano · assumir" vai para Responsável; "Veio do card" e "Retomado no card" vão para Contato e ficha
+    const corpo = (k) => { const c = cbk(k); return c && c.querySelector('.cb-corpo'); };
+    if ($('cbCom') && corpo('resp')) corpo('resp').prepend($('cbCom'));
+    if ($('cbLig') && corpo('cliente')) corpo('cliente').prepend($('cbLig'));
+  }
   const mostrar = () => { const v = f.elements.etapa.value; $('blFechou').hidden = v !== 'Fechou'; $('blPerdeu').hidden = v !== 'Não fechou'; $('blAndamento').hidden = FINAIS.includes(v); if (f._modoFech) f._modoFech();
     if (G && f.elements.valor_estimado) f.elements.valor_estimado.closest('label').hidden = ETAPAS_PROP.includes(v); };
   // proposta da Gestão: Pix ou Cartão com um toque; no cartão, parcelas e a conta de cada uma (o bloco é redesenhado ao trocar de etapa)
@@ -5462,10 +5542,12 @@ function telaFormReuniao(P) {
   if (f.elements.nr_feita) f.elements.nr_feita.onchange = () => { $('nrResumo').hidden = !f.elements.nr_feita.checked; $('nrDica').hidden = f.elements.nr_feita.checked; };
   f.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => abrirReuniao(b.dataset.ag));
   // histórico de alterações do card: só os sócios
-  if (!nova && ADMIN) { P.insertAdjacentHTML('beforeend', '<div id="histAlt"></div>'); historico('atendimentos', base.id); }
+  if (!nova && ADMIN) { const lt = CB && P.querySelector('.cb[data-cb="linha"] .cb-corpo'); (lt || P).insertAdjacentHTML('beforeend', '<div id="histAlt"></div>'); historico('atendimentos', base.id); }
   if (!nova && (CB || G)) montarDiag(P, base, G, f);
-  if (CB || GB) ligarCardLeitura(P, f, r, base);
-  if (!nova) ligarNotas(P, base, () => { const s = P.querySelector('.cb[data-cb="notas"] .cb-h small'); if (s) { const n = ultimaNota(base); s.textContent = n ? n.slice(0, 70) + (n.length > 70 ? '…' : '') : 'Sem anotações'; } });
+  if (CB || GB) ligarCardLeitura(P, f, r, base, V0);
+  if (!nova) ligarNotas(P, base, () => { const s = P.querySelector('.cb[data-cb="notas"] .cb-h small'); if (s) { const n = ultimaNota(base); s.textContent = n ? n.slice(0, 70) + (n.length > 70 ? '…' : '') : 'Sem anotações'; }
+    // frente do card de viagem: o "Ver todas (N)" acompanha a anotação nova
+    const t = $('cbNotasTodas'), n = notasDe(base.id).length; if (CB && n > 1 && !t) { const r0 = P.querySelector('.cbf-s[data-cbs="notas"] .cbf-r'); if (r0) { r0.insertAdjacentHTML('beforeend', `<button type="button" class="cbf-ed" id="cbNotasTodas">Ver todas (${n})</button>`); ligarNotasTodas(); } } else if (t && !t.closest('.cbf-s').querySelector('.cbf-notas.todas')) t.textContent = `Ver todas (${n})`; });
   if (CB) { const b = P.querySelector('[data-cbed="reun"]'); if (b) b.addEventListener('click', () => { reunAberta = true; f._reunVis(); }); }
   if (GB) ligarGestaoLeitura(P);
   // perguntas do SDR pelo WhatsApp: conta como 1º contato
@@ -5538,7 +5620,18 @@ function telaFormReuniao(P) {
     let TR = (V0.trechos || []).map(t => ({ ...t })), mexeuTrecho = false, vgAnt = null;
     fe.vg_origem._cod = V0.origem_cod || ''; fe.vg_destino._cod = V0.destino_cod || '';
     f._vgAtual = () => ({ origem: fe.vg_origem.value, origem_cod: fe.vg_origem._cod || '', destino: fe.vg_destino.value, destino_cod: fe.vg_destino._cod || '', tipo: tipoAt(),
-      trechos: TR, pax: fe.vg_pax.value, bagagem: fe.vg_bag.value, ida: fe.data_viagem.value, volta: fe.data_volta.value });
+      trechos: TR, pax: fe.vg_pax.value, bagagem: fe.vg_bag.value, ida: fe.data_viagem.value, volta: fe.data_volta.value, nomes: nomesVg() });
+    // nome de quem viaja: opcional, um campo por passageiro; sugere o cliente e as pessoas ligadas à ficha dele (CPF e nascimento ficam para o Fechou)
+    let NM = (V0.nomes || []).map(p => ({ ...p }));
+    const nomesVg = () => NM.filter(p => String(p.nome || '').trim()).map(p => ({ nome: String(p.nome).trim(), ...(p.pessoa_id ? { pessoa_id: p.pessoa_id } : {}) }));
+    const gravaNomes = () => { fe.vg_nomes.value = JSON.stringify(nomesVg()); };
+    const desenhaNomes = () => {
+      const n = Math.max(+fe.vg_pax.value || 0, nomesVg().length);
+      NM = NM.filter((p, i) => i < n || String(p.nome || '').trim()); while (NM.length < n) NM.push({ nome: '' });
+      const S = VENDA.familiaDe({ D }, { pessoaId: fe.pessoa_id.value || r.pessoa_id, cliente: fe.cliente.value || r.cliente }), usados = new Set(NM.map(p => p.pessoa_id).filter(Boolean));
+      $('vgNomes').innerHTML = n ? `<div class="fl" style="margin-bottom:4px"><span>Quem viaja (opcional)</span></div>${S.length ? `<div class="chips vg-sug">${S.map(o => `<button type="button" data-vgnm="${esc(o.id)}" class="${usados.has(o.id) ? 'on' : ''}">${esc(o.nome)}</button>`).join('')}</div>` : ''}<div class="vg-nomes">${NM.map((p, i) => `<label class="fl"><span>Passageiro ${i + 1}</span><input data-vgn="${i}" value="${esc(p.nome || '')}" list="dlCli" autocomplete="off" placeholder="Nome completo"></label>`).join('')}</div>` : '';
+    };
+    f._vgNomes = desenhaNomes;
     const vgServ = () => VG.paraServicos(f._vgAtual());
     const desenhaTrechos = () => {
       if (!TR.length) TR = [{ o: '', d: '', data: '' }, { o: '', d: '', data: '' }];
@@ -5570,8 +5663,17 @@ function telaFormReuniao(P) {
     $('vgTrechos').addEventListener('change', sincroniza);
     $('vgTrechos').addEventListener('click', (e) => { const b = e.target.closest('[data-vtx]'); if (!b) return; TR.splice(+b.dataset.vtx, 1); mexeuTrecho = true; desenhaTrechos(); sincroniza(); });
     $('vgMais').onclick = () => { const u = TR[TR.length - 1] || {}; TR.push({ o: u.d || '', d: '', data: '' }); desenhaTrechos(); sincroniza(); const ins = $('vgTrechos').querySelectorAll('input[data-vt="d"]'); if (ins.length) ins[ins.length - 1].focus(); };
-    P.querySelectorAll('[data-vgpax]').forEach(b => b.onclick = () => { const n = Math.max(1, Math.min(99, (+fe.vg_pax.value || 0) + +b.dataset.vgpax)); fe.vg_pax.value = n; sincroniza(); });
-    fe.vg_pax.addEventListener('change', sincroniza);
+    P.querySelectorAll('[data-vgpax]').forEach(b => b.onclick = () => { const n = Math.max(1, Math.min(99, (+fe.vg_pax.value || 0) + +b.dataset.vgpax)); fe.vg_pax.value = n; desenhaNomes(); sincroniza(); });
+    fe.vg_pax.addEventListener('change', () => { desenhaNomes(); sincroniza(); });
+    $('vgNomes').addEventListener('input', (e) => { const i = e.target.closest('[data-vgn]'); if (!i) return; const p = NM[+i.dataset.vgn]; if (!p) return;
+      p.nome = i.value; const fi = pessoaPorNome(i.value); if (fi) p.pessoa_id = fi.id; else delete p.pessoa_id; gravaNomes(); });
+    $('vgNomes').addEventListener('change', (e) => { if (e.target.closest('[data-vgn]')) desenhaNomes(); });
+    $('vgNomes').addEventListener('click', (e) => { const b = e.target.closest('[data-vgnm]'); if (!b) return; const o = (D.pessoas || []).find(x => x.id === b.dataset.vgnm); if (!o) return;
+      const ja = NM.findIndex(p => p.pessoa_id === o.id);
+      if (ja >= 0) NM[ja] = { nome: '' };
+      else { let k = NM.findIndex(p => !String(p.nome || '').trim()); if (k < 0) { NM.push({ nome: '' }); k = NM.length - 1; fe.vg_pax.value = NM.length; } NM[k] = { nome: o.nome, pessoa_id: o.id }; }
+      gravaNomes(); desenhaNomes(); sincroniza(); });
+    desenhaNomes();
     $('vgBag').querySelectorAll('[data-vgbag]').forEach(b => b.onclick = () => { const v = fe.vg_bag.value === b.dataset.vgbag ? '' : b.dataset.vgbag; fe.vg_bag.value = v; $('vgBag').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.vgbag === v)); sincroniza(); });
     $('segIV').querySelectorAll('button').forEach(b => b.onclick = () => {
       const antes = tipoAt(); $('segIV').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
@@ -5610,7 +5712,8 @@ function telaFormReuniao(P) {
         // primeiro serviço com valor: o início da cotação (KPI) é gravado junto, se ainda estiver vazio
         const ini = f.elements.cotacao_inicio && !f.elements.cotacao_inicio.value && !f._tinhaValor && servicoComValor(IT2) ? (f.elements.cotacao_inicio.value = hojeISO()) : null; const agora = snap(); if (f._ultRasc !== null && agora === f._ultRasc) return; const sI = JSON.stringify(IT2), sF = JSON.stringify(f._fech()); GRAVA_FUNDO++; const { data, error } = await Promise.resolve(sb.from('atendimentos').update({ itens: IT2, fech: f._fech(), ...(ini ? { cotacao_inicio: ini } : {}) }).eq('id', base.id).select().single()).finally(() => { GRAVA_FUNDO--; }); if (error) { if ($('msgRe')) $('msgRe').textContent = 'O rascunho dos serviços não salvou (' + limparTec(error.message) + '). Toque em Salvar antes de sair.'; return; } f._ultRasc = agora; if (f._rascSalvo) f._rascSalvo(sI, sF); const k = D.reunioes.findIndex(x => x.id === base.id); if (k >= 0) D.reunioes[k] = data; const el = $('rascInfo'); if (el) el.textContent = 'Rascunho salvo às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
       XV.rascunho = (ja) => { clearTimeout(tm); tm = setTimeout(gravar, ja ? 0 : 1500); };
-      ['input', 'change', 'click'].forEach(ev => f.addEventListener(ev, () => XV.rascunho()));
+      // os botões de ação da frente do card (Fechou, Fechar venda, Adicionar compra...) gravam por conta própria: não disparam o rascunho
+      ['input', 'change', 'click'].forEach(ev => f.addEventListener(ev, (e) => { if (e.target && e.target.closest && e.target.closest('#cbPrim, #cbCompra, .cb-txts')) return; XV.rascunho(); }));
       // retrato do card assim que termina de desenhar (com os padrões já preenchidos): é a base para saber se mudou
       setTimeout(() => { f._ultRasc = snap(); }, 0);
     }
@@ -5721,6 +5824,7 @@ function telaFormReuniao(P) {
       const z = COT.aplicarCotacao(IT, F, c.dados, k, { manterVenda: !!auto });
       if (!z) { aviso('Essa cotação não tem voos nem hotéis para trazer. Preencha os serviços abaixo.'); return; }
       VENDA.paxPelosTrechos(IT);
+      VENDA.nomesDoCard(XV, IT, nomesCard());
       marcar(); EDIT.desenha(); if (f._modoFech) f._modoFech();
       if (z.valor && f.elements.valor_fechado) f.elements.valor_fechado.value = z.valor;
       if (f._ratear) f._ratear();
@@ -5734,11 +5838,15 @@ function telaFormReuniao(P) {
     // uma preparação por vez: o botão Fechou espera a cotação entrar antes de conferir o mínimo
     let prepP = null;
     f._prepFechou = () => prepP || (prepP = prepFechou().finally(() => { prepP = null; }));
+    // nomes de quem viaja digitados na cotação (bloco Viagem): no Fechou vão para as vagas vazias dos passageiros dos voos
+    const nomesCard = () => (f._vgAtual ? f._vgAtual().nomes : (V0 && V0.nomes)) || [];
     const prepFechou = async () => {
+      if (f.elements.etapa.value === 'Fechou' && VENDA.nomesDoCard(XV, IT, nomesCard())) EDIT.desenha();
       if (!CD.length || f.elements.etapa.value !== 'Fechou') return;
       await COT.prepararAero();
       // a primeira é a última cotação enviada ao cliente (pelo histórico de envios); a escolha do cliente no link vem marcada
-      if (!RCOT) { RCOT = await COT.cotacoesDoCard(sb, CD.map(c => c.id)).catch(() => ({ L: [], ops: [], esc: null })); CDADOS = RCOT.L; ESC = RCOT.esc; }
+      // a frente do card já leu as cotações (horários da passagem): o Fechou usa a mesma leitura
+      if (!RCOT) { RCOT = await (f._rcot || COT.cotacoesDoCard(sb, CD.map(c => c.id))).catch(() => null) || { L: [], ops: [], esc: null }; CDADOS = RCOT.L; ESC = RCOT.esc; }
       // sem dado da emissão nos serviços, a cotação preenche (valor digitado no card não impede mais)
       const ini = COT.opcaoInicial(RCOT);
       if (!SEL && ini && !COT.temEmissao(IT, VENDA.enviado)) aplicarCot(ini.c, ini.k, true); else desenhaCot();
@@ -6385,10 +6493,9 @@ function cbAcao(r, base) {
   if (r.resultado === 'Fechou' && IT.length && !VENDA.concluida(r)) return ['lancar', 'Fechar venda'];
   return null;
 }
-// topo do card: só a etapa, a ação principal e os atalhos. Valores, responsável e próximo passo ficam no Acompanhamento, no fim do card.
-// topo do card: a etapa, o resumo do que importa (viagem, serviços, próximo passo, valor e última anotação), a ação principal e os atalhos
 // item 6: ligação entre o card Não fechou e o card novo que o retomou (card_anterior_id); cada um abre o outro
-function htmlLigacaoCard(r, nova) {
+// no card de viagem em leitura (semRetorno), o "Retorno marcado · Retomar" fica no Próximo passo da frente
+function htmlLigacaoCard(r, nova, semRetorno) {
   const L = [], bt = (x, t) => `<button type="button" data-cblig="${x.id}" style="color:var(--verde);font-weight:600;text-decoration:underline">${esc(t)}</button>`;
   if (r.card_anterior_id) {
     const a = D.reunioes.find(x => String(x.id) === String(r.card_anterior_id)), q = a ? `${VENDA.numCard(a) ? 'card ' + VENDA.numCard(a) : 'card de ' + (a.cliente || 'cliente')} (Não fechou em ${diaNaoFechou(a)})` : 'um card anterior';
@@ -6397,48 +6504,209 @@ function htmlLigacaoCard(r, nova) {
   if (!nova) {
     const R = cardsQueRetomaram(r);
     if (R.length) L.push('Retomado no ' + R.map(x => bt(x, VENDA.numCard(x) ? 'card ' + VENDA.numCard(x) : 'card de ' + (x.cliente || 'cliente'))).join(' e no '));
-    else if (retornoPendente(r)) L.push(`Retorno marcado para ${ddmm(String(r.proximo_passo_data).slice(0, 10))} · <button type="button" id="cbRetomar" style="color:var(--verde);font-weight:600;text-decoration:underline">Retomar ou remarcar</button>`);
+    else if (retornoPendente(r) && !semRetorno) L.push(`Retorno marcado para ${ddmm(String(r.proximo_passo_data).slice(0, 10))} · <button type="button" id="cbRetomar" style="color:var(--verde);font-weight:600;text-decoration:underline">Retomar ou remarcar</button>`);
   }
   return L.length ? `<div class="sub" style="margin-top:6px">${L.join('<br>')}</div>` : '';
 }
-function htmlCardLeitura(r, base) {
-  const et = etapaDe(r), ativo = r.resultado === 'Em andamento', hoje = hojeISO();
-  const acao = cbAcao(r, base);
-  const lin = (rot, val, cls) => `<div class="cbr-l"><span>${rot}</span><span class="${cls || ''}">${val}</span></div>`;
-  const IT = (r.itens || []).filter(x => !x.cancelado_em);
-  const prods = [...new Set((IT.length ? IT.map(x => x.produto) : String(r.produto || '').split(' + ')).filter(Boolean).map(rotProd))].join(', ');
-  const datas = r.data_viagem ? dataCurta(dia(r.data_viagem)) + (r.data_volta ? ' a ' + dataCurta(dia(r.data_volta)) : '') : '';
-  const atras = ativo && r.proximo_passo_data && String(r.proximo_passo_data).slice(0, 10) < hoje;
-  const venda = IT.reduce((a, x) => a + VENDA.vendaDe(x), 0) || +r.valor_fechado || 0, nota = ultimaNota(r);
-  return `<span class="cb-etapa">${esc(et)}</span>
-    <div class="cbr">
-      ${lin('Viagem', esc([r.trecho || 'Sem trecho', datas].filter(Boolean).join(' · ')))}
-      ${lin('Serviços', esc(prods || 'Nenhum marcado'))}
-      ${ativo ? lin('Próximo passo', esc([r.proximo_passo, r.proximo_passo_data ? 'retorno ' + dataCurta(dia(r.proximo_passo_data)) : ''].filter(Boolean).join(' · ') || 'Sem próximo passo'), atras || (!r.proximo_passo && !r.proximo_passo_data) ? 'alerta' : '') : ''}
-      ${venda ? lin(r.resultado === 'Fechou' ? (!ehGestao(r) && comprasDoCard(r).length > 1 ? 'Total das compras' : 'Venda') : 'Valor cotado', `<span class="cb-valor">${brl2(venda)}</span>`) : (+r.valor_estimado ? lin('Valor cotado', `<span class="cb-valor">${brl2(+r.valor_estimado)}</span>`) : '')}
-      ${nota ? lin('Última anotação', esc(nota.length > 110 ? nota.slice(0, 110) + '…' : nota)) : ''}
-      ${(C => C.length > 1 ? C.map(c => lin(esc(c.rot + (c.data ? ' · ' + dataCurta(dia(c.data)) : '')), esc(c.prods.join(', ')) + ' · <span class="cb-valor">' + brl2(c.v) + '</span>')).join('') : '')(r.resultado === 'Fechou' && !ehGestao(r) ? comprasDoCard(r) : [])}
-      ${venda || +r.valor_estimado ? `<button type="button" class="cb-olho" id="cbOlho">${cbOlho() ? 'Mostrar valores' : 'Esconder valores'}</button>` : ''}
+
+/* ---------- card de viagem simples (aprovado em 17/12/2026) ----------
+   A frente responde, sem rolar: quem é o cliente, para onde vai, quando, quem viaja, quanto é e o que falta.
+   Regra das fontes: emissão (itens do card) > cotação > card. Nada é gravado aqui: a frente só lê. */
+const cbItens = (r) => (r.itens || []).filter(x => !x.cancelado_em);
+const cbNrm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const cbRota = (l) => [l.o, l.d].filter(Boolean).join(' → ');
+const cbBag = (b) => b === '0' || b === 0 ? 'Sem bagagem despachada' : b ? `${b} ${+b === 1 ? 'mala despachada' : 'malas despachadas'} por pessoa` : '';
+// voos do card com rota: são a emissão (ou a cotação já aplicada no Fechou)
+const cbVoosEmissao = (r) => cbItens(r).filter(x => VENDA.ehVoo(x) && (x.origem || x.destino || (Array.isArray(x.ct) && x.ct.some(l => l.o || l.d))));
+// trechos da passagem, em ordem: da emissão; sem emissão, da viagem do card, com horário e companhia da cotação quando rota e data batem
+function cbTrechos(r, V, cot) {
+  const E = cbVoosEmissao(r);
+  if (E.length) return { emissao: true, L: E.flatMap(x => VENDA.voosDaEmissao(x).filter(l => l.o || l.d).map(l => ({ ...l, x }))).sort((a, b) => (a.data || '9999').localeCompare(b.data || '9999') || String(a.hora || '').localeCompare(String(b.hora || ''))) };
+  let L = [];
+  if (V && V.tipo === 'multi') L = (V.trechos || []).filter(t => t.o || t.d).map(t => ({ o: t.o, d: t.d, data: t.data || '' }));
+  else if (V) { const dt = VG.datasDe(V), o = VG.iata(V, 'origem'), d = VG.iata(V, 'destino');
+    if (o || d) { L.push({ o, d, data: dt.ida || '' }); if (V.tipo === 'iv' && o && d) L.push({ o: d, d: o, data: dt.volta || '' }); } }
+  if (cot && cot.length) {
+    if (!L.length) L = cot.map(c => ({ ...c }));
+    else L.forEach(l => { const c = cot.find(q => q.o === l.o && q.d === l.d && (!l.data || !q.data || q.data === l.data)); if (c) Object.assign(l, { hora: c.hora || '', chegada: c.chegada || '', cia: c.cia || '', data: l.data || c.data || '' }); });
+  }
+  return { emissao: false, L };
+}
+// trechos da cotação (a que o Fechou usaria: a escolhida pelo cliente no link ou a última enviada)
+function cbTrechosCot(R) {
+  const z = R && COT.opcaoInicial(R); if (!z) return [];
+  try { return COT.itensDaCotacao(z.c.dados, z.k).itens.filter(VENDA.ehVoo).flatMap(x => VENDA.voosDaEmissao(x).filter(l => l.o || l.d).map(l => ({ ...l, cia: x.cia_emissora || '' }))); } catch (_) { return []; }
+}
+function htmlCbPassagem(r, V, cot) {
+  const T = cbTrechos(r, V, cot), ativo = r.resultado === 'Em andamento';
+  if (!T.L.length && !ativo) return '';
+  const linhas = T.L.map((l, i) => {
+    const so1 = !l.o || !l.d, rota = so1 ? esc(VG.cidadeDe(l.o || l.d) || l.o || l.d) : esc(cbRota(l));
+    const q = [ddmm(l.data), l.hora ? esc(String(l.hora).slice(0, 5)) + (l.chegada ? ' → ' + esc(String(l.chegada).slice(0, 5)) : '') : ''].filter(Boolean).join(' · ');
+    const x = l.x, det = [];
+    if (x) {
+      const cia = x.cia_voo || x.cia_emissora; if (cia) det.push(esc(cia));
+      const c = VENDA.compraDe(x), fn = c === 'maktub' ? '' : VENDA.fornecedorDe(x);
+      if (c === 'maktub') det.push('Milhas da Maktub');
+      else if (fn) { const fp = fichaFornecedor(fn), zl = fp && fp.celular ? zapLink(fp.celular, fp.nome, `Oi, ${String(fp.nome).split(' ')[0]}! Aqui é da Maktub Go.`) : '';
+        det.push('Fornecedor ' + esc(fn) + (zl ? ` <a class="cbf-zap" href="${esc(zl)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(fn)}">${ZAP}</a>` : '')); }
+      if (x.localizador) det.push('Localizador ' + esc(String(x.localizador).toUpperCase()));
+      const bg = cbBag(x.bagagem != null && x.bagagem !== '' ? String(x.bagagem) : V && V.bagagem); if (bg) det.push(bg);
+    } else { if (l.cia) det.push(esc(l.cia)); const bg = cbBag(V && V.bagagem); if (bg) det.push(bg); }
+    const cab = `<span class="cbf-rota">${rota}</span>${q ? `<span class="cbf-q">${q}</span>` : ''}`;
+    return det.length ? `<div class="cbf-tr"><button type="button" class="cbf-trb" data-cbtr="${i}" aria-expanded="false">${cab}<span class="cbf-mais" aria-hidden="true">›</span></button><div class="cbf-det" hidden>${det.join('<br>')}</div></div>`
+      : `<div class="cbf-tr"><div class="cbf-trb">${cab}</div></div>`;
+  }).join('');
+  return `<div class="cbf-r"><span class="cbf-rot">Passagem</span><button type="button" class="cbf-ed" data-cbir="${T.emissao ? 'atend' : 'viagem'}">${T.L.length ? 'Editar' : 'Preencher'}</button></div><div class="cbf-c">${linhas}</div>`;
+}
+// quem viaja: nomes da emissão, depois os da cotação (viagem.nomes) e, no card antigo, os passageiros da emissão ligada
+function cbViajantes(r, V) {
+  const voos = cbItens(r).filter(VENDA.ehVoo), trs = (x) => VENDA.voosDaEmissao(x).map(cbRota).filter(Boolean);
+  const todos = [...new Set(voos.flatMap(trs))], L = [];
+  const add = (p, T) => {
+    if (!p || !String(p.nome || '').trim()) return;
+    const q = L.find(o => (p.pessoa_id && o.pessoa_id === p.pessoa_id) || cbNrm(o.nome) === cbNrm(p.nome));
+    if (q) { if (T) T.forEach(t => q.trs.add(t)); else q.todos = true; if (!q.pessoa_id && p.pessoa_id) q.pessoa_id = p.pessoa_id; if (!q.cpf && p.cpf) q.cpf = p.cpf; if (!q.nasc && p.nasc) q.nasc = p.nasc; return; }
+    L.push({ nome: String(p.nome).trim(), pessoa_id: p.pessoa_id || null, cpf: p.cpf || '', nasc: p.nasc || '', trs: new Set(T || []), todos: !T });
+  };
+  voos.forEach(x => { const n = +x.passageiros || 0; (Array.isArray(x.pax) ? (n ? x.pax.slice(0, n) : x.pax) : []).forEach(p => add(p, trs(x))); });
+  ((V && V.nomes) || []).forEach(p => add(p, null));
+  voos.forEach(x => { if (!x.planilha_id) return; (D.passageiros || []).filter(q => q.emissao_id === x.planilha_id).forEach(q => { const f = (D.pessoas || []).find(o => o.id === q.pessoa_id); if (f) add({ nome: f.nome, pessoa_id: f.id }, trs(x)); }); });
+  L.forEach(p => { const f = p.pessoa_id ? (D.pessoas || []).find(o => o.id === p.pessoa_id) : null, d = f ? (D.docs || []).find(o => o.pessoa_id === f.id) : null;
+    if (f && !p.cpf && d && d.cpf) p.cpf = d.cpf; if (f && !p.nasc && f.nascimento) p.nasc = f.nascimento;
+    p.cpf = p.cpf ? VENDA.fmtCpf(String(p.cpf)) : ''; p.nasc = /^\d{4}-\d\d-\d\d/.test(String(p.nasc)) ? dataBR(String(p.nasc).slice(0, 10)) : String(p.nasc || ''); });
+  L.forEach(p => { p.vai = !p.todos && todos.length > 1 && p.trs.size && p.trs.size < todos.length ? todos.filter(t => p.trs.has(t)) : null; });
+  const N = Math.max(+(V && V.pax) || 0, ...voos.map(x => +x.passageiros || 0), L.length);
+  return { L, N, falta: Math.max(0, N - L.length), emissao: cbVoosEmissao(r).length > 0 };
+}
+function htmlCbViajantes(r, V) {
+  const Q = cbViajantes(r, V); if (!Q.N) return '';
+  const k = Q.emissao ? 'atend' : 'viagem', ficha = podeAba('crm');
+  return `<div class="cbf-r"><span class="cbf-rot">Quem viaja (${Q.N})</span><button type="button" class="cbf-ed" data-cbir="${k}">Editar</button></div><div class="cbf-c">
+    ${Q.L.map((p, i) => `<div class="cbf-pax"><div class="cbf-pax-l">${p.pessoa_id && ficha ? `<button type="button" class="cbf-nome" data-cbficha="${esc(p.pessoa_id)}">${esc(p.nome)}</button>` : `<span class="cbf-nome-t">${esc(p.nome)}</span>`}<button type="button" class="cbf-copia" data-cbcopia="${i}" aria-label="Copiar nome${p.cpf ? ', CPF' : ''}${p.nasc ? ' e nascimento' : ''} de ${esc(p.nome)}">Copiar</button></div><div class="cbf-doc">${p.cpf ? `<span>CPF ${esc(p.cpf)}</span>` : ''}${p.nasc ? `<span>Nasc. ${esc(p.nasc)}</span>` : ''}${!p.cpf || !p.nasc ? `<span class="cbf-doc-falta">Falta ${!p.cpf && !p.nasc ? 'CPF e nascimento' : !p.cpf ? 'CPF' : 'nascimento'}</span>` : ''}</div>${p.vai ? `<small>vai em ${esc(p.vai.join(', '))}</small>` : ''}</div>`).join('')}
+    ${Q.falta ? `<button type="button" class="cbf-falta" data-cbir="${k}" data-cbnome="1">Falta o nome de ${Q.falta === 1 ? '1 passageiro' : Q.falta + ' passageiros'}</button>` : ''}</div>`;
+}
+// hotel, seguro, carro, transfer e o que mais não for voo: uma linha cada, com nome e datas
+function htmlCbOutros(r) {
+  const L = cbItens(r).filter(x => !VENDA.ehVoo(x)); if (!L.length) return '';
+  return `<div class="cbf-r"><span class="cbf-rot">Outros serviços</span></div><div class="cbf-c">${L.map(x => {
+    const nome = x.nome && (VENDA.ehHotel(x) || cbNrm(x.nome).includes(cbNrm(rotProd(x.produto)))) ? x.nome : rotProd(x.produto) + (x.nome && cbNrm(x.nome) !== cbNrm(x.produto) ? ' · ' + x.nome : '');
+    const dt = x.data_ida ? ddmm(String(x.data_ida).slice(0, 10)) + (x.data_volta && x.data_volta !== x.data_ida ? ' a ' + ddmm(String(x.data_volta).slice(0, 10)) : '') : '';
+    return `<div class="cbf-lin">${esc(nome)}${dt ? `<span class="cbf-q">${dt}</span>` : ''}</div>`; }).join('')}</div>`;
+}
+// próximo voo para o check-in (card fechado): de hoje em diante, pulando o que a emissão marca como check-in feito
+function cbProxVoo(r) {
+  const hoje = hojeISO(), L = [];
+  cbVoosEmissao(r).forEach(x => {
+    const e = x.planilha_id ? (D.emissoes || []).find(y => y.id === x.planilha_id) : null, R = e && D.trechos ? (D.trechos[String(e.id)] || []).slice().sort((a, b) => a.n - b.n) : [];
+    const V = VENDA.voosDaEmissao(x);
+    V.forEach((l, k) => { if (!l.data || l.data < hoje) return;
+      const feito = R.length ? !!(R[k] && R[k].checkin) : e ? (k === 0 ? !!e.checkin_ida : k === V.length - 1 ? !!e.checkin_volta : false) : false;
+      if (!feito) L.push(l); });
+  });
+  return L.sort((a, b) => a.data.localeCompare(b.data) || String(a.hora || '').localeCompare(String(b.hora || '')))[0] || null;
+}
+function htmlCbPasso(r) {
+  const et = etapaDe(r), hoje = hojeISO();
+  if (r.resultado === 'Em andamento') {
+    const p = passoDe(r), atras = p.data && p.data < hoje, falta = !p.txt && !p.data;
+    return `<div class="cbf-r"><span class="cbf-rot">Próximo passo</span></div><div class="cbf-c"><button type="button" class="cbf-passo${atras || falta ? ' alerta' : ''}" data-cbir="acomp">${falta ? 'Falta definir o próximo passo' : esc([p.txt, p.data ? ddmm(p.data) + (atras ? ' (atrasado)' : '') : ''].filter(Boolean).join(' · '))}</button></div>`;
+  }
+  if (r.resultado === 'Fechou') { const v = cbProxVoo(r); if (!v) return '';
+    return `<div class="cbf-r"><span class="cbf-rot">Próximo passo</span></div><div class="cbf-c"><div class="cbf-lin">Check-in ${esc(cbRota(v))} · voo ${ddmm(v.data)}${v.hora ? ' às ' + esc(String(v.hora).slice(0, 5)) : ''}</div></div>`; }
+  if (et === 'Não fechou' && retornoPendente(r)) return `<div class="cbf-r"><span class="cbf-rot">Próximo passo</span></div><div class="cbf-c"><div class="cbf-lin">Retorno marcado para ${ddmm(String(r.proximo_passo_data).slice(0, 10))} · <button type="button" id="cbRetomar" class="cbf-link">Retomar ou remarcar</button></div></div>`;
+  return '';
+}
+function htmlCbValor(r) {
+  const IT = cbItens(r), fech = r.resultado === 'Fechou';
+  const v = IT.reduce((a, x) => a + VENDA.vendaDe(x), 0) || +r.valor_fechado || (!fech ? +r.valor_estimado || 0 : 0); if (!v) return '';
+  const nC = fech && !ehGestao(r) ? comprasDoCard(r).length : 0;
+  return `<div class="cbf-r"><span class="cbf-rot">${fech ? 'Valor' : 'Valor cotado'}</span><button type="button" class="cbf-ed" id="cbOlho">${cbOlho() ? 'Mostrar valores' : 'Esconder valores'}</button></div><div class="cbf-c">${fech ? `<div class="cbf-lin">` : `<button type="button" class="cbf-passo" data-cbir="acomp">`}<span class="cb-valor">${brl2(v)}</span>${nC > 1 ? ` · ${nC} compras` : ''}${fech ? '</div>' : '</button>'}</div>`;
+}
+function htmlCbNotas(r) {
+  if (D.notas === null) { const n = ultimaNota(r); return n ? `<div class="cbf-r"><span class="cbf-rot">Anotações</span></div><div class="cbf-c"><div class="cbf-lin">${esc(n)}</div></div>` : ''; }
+  const n = notasDe(r.id).length;
+  return `<div class="cbf-r"><span class="cbf-rot">Anotações</span>${n > 1 ? `<button type="button" class="cbf-ed" id="cbNotasTodas" data-n="${n}">Ver todas (${n})</button>` : ''}</div><div class="cbf-c cbf-notas">${htmlNotas(r, false)}</div>`;
+}
+function htmlCardLeitura(r, base, V) {
+  const et = etapaDe(r), ativo = r.resultado === 'Em andamento';
+  const acao = cbAcao(r, base), IT = cbItens(r);
+  const prods = [...new Set((IT.length ? IT.map(x => x.produto) : String(r.produto || '').split(' + ')).filter(Boolean).map(rotProd))].join(' + ');
+  const sec = (k, h) => h ? `<section class="cbf-s" data-cbs="${k}">${h}</section>` : '';
+  return `<div class="cbf-topo">${prods ? `<span class="cbf-prods">${esc(prods)}</span>` : ''}<span class="cb-etapa">${esc(et)}</span></div>
+    <div class="cbf">
+      ${sec('passagem', htmlCbPassagem(r, V))}
+      ${sec('quem', htmlCbViajantes(r, V))}
+      ${sec('outros', htmlCbOutros(r))}
+      ${sec('valor', htmlCbValor(r))}
+      ${sec('passo', htmlCbPasso(r))}
+      ${sec('notas', htmlCbNotas(r))}
     </div>
     ${acao ? `<button type="button" class="ac-prim" id="cbPrim" data-acao="${acao[0]}">${acao[1]}</button>` : ''}
     ${podeAdicionarCompra(r) ? '<button type="button" class="ac-sec" id="cbCompra" style="width:100%;margin-top:8px">Adicionar compra</button>' : ''}
     <div class="cb-txts">${ativo && et !== 'Não fechou' ? '<button type="button" data-cbt="perdeu">Não fechou</button>' : ''}<button type="button" data-cbt="etapa">Mudar etapa</button></div>`;
 }
-function htmlAcompLeitura(r, base) {
-  const et = etapaDe(r);
-  const IT = (r.itens || []).filter(x => !x.cancelado_em);
-  const venda = IT.reduce((a, x) => a + VENDA.vendaDe(x), 0) || +r.valor_fechado || 0, custo = IT.reduce((a, x) => a + VENDA.custoDe(x), 0);
-  const verMg = (ADMIN || VER_MARGEM() || base.responsavel_id === D.meuId) && r.resultado === 'Fechou';
-  const nc = cotsDe(base.id).length, ult = nc ? cotsDe(base.id)[0] : null;
-  const lin = (rot, val, cls) => `<div class="cbr-l"><span>${rot}</span><span class="${cls || ''}">${val}</span></div>`;
-  return `<div class="cbr" style="margin:0 0 12px">
-      ${podeAba('cotador') ? lin('Cotação', nc ? esc(nc + (nc === 1 ? ' ligada ao card' : ' ligadas ao card')) + (ult ? ' · ' + esc(resumoEnvios(ult)) : '') : 'Nenhuma ligada ao card', nc ? '' : (et === 'Cotação enviada' || et === 'Follow-up' ? 'alerta' : '')) : ''}
-      ${venda && custo && verMg ? lin('Lucro bruto', `<span class="cb-valor">${brl2(venda - custo)}</span>`) : ''}
-    </div>`;
+// Mais detalhes > Cotações: quantas e o último envio
+function htmlCotsResumo(r, base) {
+  const et = etapaDe(r), nc = cotsDe(base.id).length, ult = nc ? cotsDe(base.id)[0] : null;
+  if (!nc && !(et === 'Cotação enviada' || et === 'Follow-up')) return '';
+  return `<div class="sub" style="margin:0 0 8px">${nc ? esc(nc + (nc === 1 ? ' ligada ao card' : ' ligadas ao card')) + (ult ? ' · ' + esc(resumoEnvios(ult)) : '') : '<span style="color:var(--alerta)">Nenhuma cotação ligada ao card</span>'}</div>`;
 }
-function ligarCardLeitura(P, f, r, base) {
+// Mais detalhes > Custo e lucro: só para quem já via o lucro (administração, quem vê margem ou o responsável), no card fechado
+const cbVerMargem = (r, base) => (ADMIN || VER_MARGEM() || base.responsavel_id === D.meuId) && r.resultado === 'Fechou';
+function htmlCustoLucro(r, base) {
+  const IT = cbItens(r);
+  const venda = IT.reduce((a, x) => a + VENDA.vendaDe(x), 0) || +r.valor_fechado || 0, custo = IT.reduce((a, x) => a + VENDA.custoDe(x), 0);
+  if (!cbVerMargem(r, base) || !venda || !custo) return '';
+  const lin = (rot, val) => `<div class="cbr-l"><span>${rot}</span><span>${val}</span></div>`;
+  return `<div class="cbr" style="margin:0 0 4px">${lin('Venda', `<span class="cb-valor">${brl2(venda)}</span>`)}${lin('Custo', `<span class="cb-valor">${brl2(custo)}</span>`)}${lin('Lucro bruto', `<span class="cb-valor">${brl2(venda - custo)}</span>`)}</div>`;
+}
+// Mais detalhes > Serviços e dados da emissão: a lista das compras, quando há mais de uma
+function htmlComprasLista(r) {
+  const C = r.resultado === 'Fechou' && !ehGestao(r) ? comprasDoCard(r) : []; if (C.length < 2) return '';
+  return `<div class="cbr" style="margin:0 0 10px">${C.map(c => `<div class="cbr-l"><span>${esc(c.rot + (c.data ? ' · ' + ddmm(c.data) : ''))}</span><span>${esc(c.prods.join(', '))} · <span class="cb-valor">${brl2(c.v)}</span></span></div>`).join('')}</div>`;
+}
+// frente do card de viagem: "Ver todas (N)" mostra a lista inteira de anotações; tocar de novo volta para só a última
+function ligarNotasTodas() {
+  const t = $('cbNotasTodas'); if (!t) return;
+  t.onclick = () => { const b = document.querySelector('.cbf-notas'); if (!b) return; const on = b.classList.toggle('todas'); t.textContent = on ? 'Ver só a última' : `Ver todas (${b.querySelectorAll('.notas-l .nota').length})`; };
+}
+function ligarCardLeitura(P, f, r, base, V) {
   document.body.classList.toggle('sem-valores', cbOlho());
-  const abrir = (k, on = true) => { const c = P.querySelector(`.cb[data-cb="${k}"]`); if (!c) return null; c.classList.toggle('aberto', on); const b = c.querySelector('.cb-ed'); if (b) b.textContent = on ? 'Fechar' : b.dataset.rot; return c; };
+  const abrir = (k, on = true) => { const c = P.querySelector(`.cb[data-cb="${k}"]`); if (!c) return null; c.classList.toggle('aberto', on); const b = c.querySelector('.cb-ed'); if (b) b.textContent = on ? 'Fechar' : b.dataset.rot;
+    // bloco dentro de "Mais detalhes": abre a seção junto; o botão da frente que abriu o bloco mostra "Fechar"
+    const m = c.closest('details'); if (m && on) m.open = true;
+    P.querySelectorAll(`.cbf-ed[data-cbir="${k}"]`).forEach(x => { x.dataset.rot = x.dataset.rot || x.textContent; x.textContent = on ? 'Fechar' : x.dataset.rot; });
+    return c; };
+  // frente: trecho abre companhia, fornecedor, localizador e bagagem ali mesmo; Editar, falta de nome, valor e próximo passo abrem o bloco que editam
+  P.querySelectorAll('[data-cbtr]').forEach(b => b.onclick = () => { const d = b.nextElementSibling; if (!d) return; d.hidden = !d.hidden; b.setAttribute('aria-expanded', String(!d.hidden)); b.classList.toggle('aberto', !d.hidden); });
+  P.querySelectorAll('[data-cbir]').forEach(b => b.onclick = () => {
+    const k = b.dataset.cbir, c = P.querySelector(`.cb[data-cb="${k}"]`); if (!c) return;
+    const on = b.dataset.cbnome ? true : !c.classList.contains('aberto'); abrir(k, on); if (!on) return;
+    if (b.dataset.cbnome) { const e = [...c.querySelectorAll(k === 'viagem' ? 'input[data-vgn]' : 'input[data-pax$="|nome"]')].find(i => !i.value.trim() && !i.disabled); if (e) { setTimeout(() => e.focus({ preventScroll: true }), 60); ver(e.closest('label') || c); return; } }
+    ver(c);
+  });
+  P.querySelectorAll('[data-cbficha]').forEach(b => b.onclick = () => { const id = b.dataset.cbficha; ir('crm', () => CRM.abrir(id)); });
+  // copiar nome completo, CPF e nascimento de quem viaja, um por linha, para colar no site da companhia ou no fornecedor
+  P.querySelectorAll('[data-cbcopia]').forEach(b => b.onclick = () => {
+    const p = cbViajantes(r, V).L[+b.dataset.cbcopia]; if (!p) return;
+    const t = [p.nome, p.cpf, p.nasc].filter(Boolean).join('\n');
+    const ok = () => aviso('Dados de ' + p.nome.split(' ')[0] + ' copiados.');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, () => prompt('Copie os dados:', t)); else prompt('Copie os dados:', t);
+  });
+  ligarNotasTodas();
+  // horários da passagem antes do Fechou: da cotação ligada ao card (a mesma que o Fechou usaria), carregada em segundo plano.
+  // Só o bloco Passagem da frente é redesenhado; o formulário não é tocado.
+  if (f && !ehGestao(r) && !cbVoosEmissao(r).length && r.resultado === 'Em andamento' && podeAba('cotador') && cotsDe(base.id).length) {
+    f._rcot = COT.cotacoesDoCard(sb, cotsDe(base.id).map(c => c.id));
+    Promise.all([COT.prepararAero().catch(() => {}), f._rcot]).then(([, R]) => {
+      const cot = cbTrechosCot(R), s = P.querySelector('.cbf-s[data-cbs="passagem"]'); if (!cot.length || !s || !document.body.contains(s)) return;
+      const ab = [...s.querySelectorAll('[data-cbtr]')].map(b => b.classList.contains('aberto'));
+      s.innerHTML = htmlCbPassagem(r, V, cot);
+      s.querySelectorAll('[data-cbtr]').forEach((b, i) => { b.onclick = () => { const d = b.nextElementSibling; d.hidden = !d.hidden; b.setAttribute('aria-expanded', String(!d.hidden)); b.classList.toggle('aberto', !d.hidden); }; if (ab[i]) b.click(); });
+      s.querySelectorAll('[data-cbir]').forEach(b => b.onclick = () => { const k = b.dataset.cbir, c = P.querySelector(`.cb[data-cb="${k}"]`); if (c) { const on = !c.classList.contains('aberto'); abrir(k, on); if (on) ver(c); } });
+    }).catch(() => {});
+  }
   P.querySelectorAll('[data-cbed]').forEach(b => { b.dataset.rot = b.textContent; b.onclick = () => abrir(b.dataset.cbed, !b.closest('.cb').classList.contains('aberto')); });
   const ver = (el) => el && setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
   const etapa = (v) => { const c = abrir('etapa'); const b = v && $('reRes') && $('reRes').querySelector(`[data-v="${v}"]`); if (b) b.click(); ver(v === 'Fechou' && $('blFechou') ? $('blFechou') : c); };
