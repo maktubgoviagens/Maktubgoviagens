@@ -3,13 +3,13 @@
 // Em simulação, só a administração vê o botão e nenhuma nota sai de verdade.
 const brl = (x) => (+x || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const br = (s) => String(s || '').slice(0, 10).split('-').reverse().join('/');
-let NOTAS = null, MODO = null, PEDIDO = null; // NOTAS: emissao_id -> nota mais recente
+let NOTAS = null, MODO = null, AUTO = null, FILA = {}, PEDIDO = null; // NOTAS: emissao_id -> nota mais recente
 
 export function carregar(sb) {
   return PEDIDO = PEDIDO || (async () => {
-    const [c, n] = await Promise.all([sb.from('nota_config').select('modo').eq('id', 1).maybeSingle(), sb.from('notas_fiscais').select('*').order('criado_em')]);
+    const [c, n, q] = await Promise.all([sb.from('nota_config').select('*').eq('id', 1).maybeSingle(), sb.from('notas_fiscais').select('*').order('criado_em'), sb.from('nota_fila').select('*')]);
     if (c.error || n.error || !c.data) return false;
-    MODO = c.data.modo; NOTAS = {}; n.data.forEach(x => { NOTAS[x.emissao_id] = x; });
+    MODO = c.data.modo; AUTO = c.data.auto_desde || null; FILA = {}; (q.data || []).forEach(x => { FILA[x.emissao_id] = x; }); NOTAS = {}; n.data.forEach(x => { NOTAS[x.emissao_id] = x; });
     return true;
   })();
 }
@@ -27,6 +27,10 @@ export function botao(e, { esc, admin, deveForn }) {
   if (cancelada && !admin) return '';
   if ((e.nota_gerada && !cancelada) || !e.pago || (deveForn && !e.pago_fornecedor)) return '';
   if (MODO === 'simulacao') return b('emitir', '+', 'Simular nota fiscal');
+  if (AUTO && (!n || teste) && String(e.data_negociacao || '') >= AUTO) { // sem o 99-nota-automatica.sql, AUTO é vazio
+    const m = (FILA[e.id] || {}).motivo;
+    return m ? b('emitir', '!', 'Nota parada: ' + esc(m), 'conf') : b('emitir', '+', 'Nota sai sozinha em minutos · emitir agora');
+  }
   return b('emitir', n && n.status === 'error' ? '!' : '+', n && n.status === 'error' ? 'Nota recusada: corrigir' : cancelada ? 'Emitir nota nova' : teste ? 'Emitir de novo (a anterior foi teste)' : 'Emitir nota fiscal', n && n.status === 'error' ? 'conf' : '');
 }
 
