@@ -38,8 +38,9 @@ const norm = (v) => ({
   trechos: Array.isArray(v.trechos) ? v.trechos.map(t => ({ o: txt(t && t.o).toUpperCase(), d: txt(t && t.d).toUpperCase(), data: txt(t && t.data) })) : [],
   pax: +v.pax > 0 ? Math.round(+v.pax) : null, bagagem: ['0', '1', '2', '3'].includes(String(v.bagagem ?? '')) ? String(v.bagagem) : '',
   ida: txt(v.ida).slice(0, 10), volta: txt(v.volta).slice(0, 10),
-  // nomes de quem viaja, digitados já na cotação (opcional; no Fechou vão para os passageiros da emissão)
-  nomes: Array.isArray(v.nomes) ? v.nomes.map(p => ({ nome: txt(p && p.nome), ...(p && p.pessoa_id ? { pessoa_id: p.pessoa_id } : {}) })).filter(p => p.nome) : []
+  // nomes de quem viaja, digitados já na cotação, com CPF e nascimento quando houver (opcional; no Fechou vão para os passageiros da emissão)
+  nomes: Array.isArray(v.nomes) ? v.nomes.map(p => ({ nome: txt(p && p.nome), ...(p && p.pessoa_id ? { pessoa_id: p.pessoa_id } : {}),
+    ...(p && txt(p.cpf) ? { cpf: txt(p.cpf).slice(0, 18) } : {}), ...(p && /^\d{4}-\d\d-\d\d$/.test(txt(p.nasc)) ? { nasc: txt(p.nasc) } : {}) })).filter(p => p.nome) : []
 });
 
 // a viagem que vale para o card: a gravada; no card antigo, a do diagnóstico e, faltando, o trecho antigo
