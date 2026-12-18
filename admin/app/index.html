@@ -1109,6 +1109,13 @@ button.cbf-trb{cursor:pointer}
 .kc3-t{flex:1 1 auto;min-width:0}
 .kc3-t .ki{display:block;font-size:14px;color:var(--tinta-3);line-height:1.35;margin:-2px 0 6px}
 .kc3-t .ki.kconf{color:var(--dourado);font-weight:500}
+.ki-tr .ki-d{white-space:nowrap}
+.kc .ki-tr .ki-d{display:block}
+.kc .ki-tr .ki-sep{display:none}
+/* funil (colunas): o ⋯ fica no canto e o nome e o trecho usam a largura inteira do card */
+.kc.kc3{position:relative}
+.kc.kc3 .kmais{position:absolute;top:2px;right:2px}
+.kc.kc3 .n{padding-right:40px}
 .tit-zap{display:flex;align-items:center;gap:12px}
 .tit-zap .titulo{flex:0 1 auto;min-width:0}
 .zapico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:var(--verde);color:var(--creme);margin-top:6px}
@@ -4702,11 +4709,15 @@ function alertaKC(r) {
 }
 // card fechado no funil (card simples, 17/12/2026): nome do cliente, trecho e data de ida, igual no celular e no computador.
 // O destaque de atraso, o menu de ações e o "A conferir" dos fechados continuam.
-const infoKC = (r) => [r.trecho ? prodTxt(r.trecho) : '', r.data_viagem ? ddmm(String(r.data_viagem).slice(0, 10)) : ''].filter(Boolean).join(' · ');
+// trecho e data de ida do card no funil: a rota só quebra antes de uma seta (a seta vai junto do aeroporto seguinte), nunca no meio;
+// nas colunas a data fica na linha de baixo, na lista do celular fica na mesma linha
+const infoKC = (r) => { const t = r.trecho ? prodTxt(r.trecho) : '', d = r.data_viagem ? ddmm(String(r.data_viagem).slice(0, 10)) : ''; if (!t && !d) return '';
+  const rota = t ? t.split(' → ').map(esc).join(' →&nbsp;') : '';
+  return `<span class="ki ki-tr">${rota ? `<span class="ki-r">${rota}</span>` : ''}${d ? `<span class="ki-d">${rota ? '<span class="ki-sep"> · </span>' : ''}${esc(d)}</span>` : ''}</span>`; };
 const confKC = (r) => r.resultado === 'Fechou' && r.conferencia_status === 'a_conferir' ? '<span class="ki kconf">A conferir</span>' : '';
 function htmlKCardC(r) {
   const al = alertaKC(r), fim = r.resultado !== 'Em andamento', info = infoKC(r);
-  return `<div class="kc kc2 kc3${al ? ' kal' : ''}" ${fim ? '' : `data-kid="${r.id}"`} data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info ? `<span class="ki">${esc(info)}</span>` : ''}${confKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`;
+  return `<div class="kc kc2 kc3${al ? ' kal' : ''}" ${fim ? '' : `data-kid="${r.id}"`} data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info}${confKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`;
 }
 // colunas finais do funil do Comercial: Fechou (os que ainda esperam emissão e os fechados no mês escolhido) e Não fechou (do mês escolhido)
 const quandoNaoFechou = (r) => ((r.marcos || {})['Não fechou'] || {}).em || r.etapa_desde || r.data;
@@ -4724,7 +4735,7 @@ function htmlFunilCel(abertos) {
   if (!RE_ETC || !cols.some(c => c[0] === RE_ETC)) RE_ETC = (cols.find(c => c[1].length) || cols[0])[0];
   const lin = (r) => { const al = alertaKC(r);
     const info = infoKC(r);
-    return `<div class="ac-pes fl-row kc3${al ? ' kal' : ''}" data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info ? `<span class="ki">${esc(info)}</span>` : ''}${confKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`; };
+    return `<div class="ac-pes fl-row kc3${al ? ' kal' : ''}" data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info}${confKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`; };
   const fin = (et) => et === 'Fechou' || et === 'Não fechou';
   return `<div class="flista"><div class="chips" id="flChips">${cols.map(([et, L]) => `<button type="button" data-fl="${esc(et)}" class="${et === RE_ETC ? 'on' : ''}">${esc(et)} ${L.length}</button>`).join('')}</div>
     ${cols.map(([et, L]) => `<div class="fl-col" data-flc="${esc(et)}" ${et === RE_ETC ? '' : 'hidden'}>${fin(et) ? `<div class="sub" style="margin:0 0 8px">${et === 'Fechou' ? 'Esperando emissão e fechados' : 'Encerrados'} em ${esc(mesCurtoKC())}</div>` : ''}${L.length ? `<div class="ac-lista">${L.map(lin).join('')}</div>` : '<div class="vazio">Nenhum card nesta etapa.</div>'}</div>`).join('')}</div>`;
