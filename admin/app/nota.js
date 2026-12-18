@@ -58,9 +58,17 @@ export function sugestoes(e, D, notas = Object.values(NOTAS || {})) {
   return L;
 }
 
+// nome de ficha que não é o do documento: anotação, apelido entre parênteses ou um nome só
+export const nomeRuim = (nome, doc) => dig(doc).length !== 14 && (/[\/()\d#@]/.test(nome || '') || /(^|\s)(espos[ao]|marido|filh[ao]|irm[ãa]o?|sr|sra)\.?(\s|$)/i.test(nome || '') || String(nome || '').trim().split(/\s+/).length < 2);
+const curto = (nome) => { const p = String(nome || '').trim().split(/\s+/); return p.length > 2 ? p[0] + ' ' + p[p.length - 1] : p.join(' '); };
+// razão social pelo CNPJ, na base pública (sem resposta, a pessoa digita)
+async function razaoSocial(cnpj) {
+  try { const r = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + cnpj, { signal: AbortSignal.timeout(8000) }); return r.ok ? String((await r.json()).razao_social || '') : ''; } catch (_) { return ''; }
+}
+
 // folha: confere os dados, valida na Notaas e só então emite
 function folha(e, pagoEm, ctx) {
-  const { sb, esc, D, aviso } = ctx, n = NOTAS[e.id], S = sugestoes(e, D), s0 = n ? { doc: n.tomador_doc, nome: n.tomador_nome } : S[0] || { doc: '', nome: ((D.pessoas || []).find(p => p.id === e.pessoa_id) || {}).nome || e.comprador };
+  const { sb, esc, D, aviso } = ctx, n = NOTAS[e.id], S = sugestoes(e, D), donoDe = (doc) => { const d = dig(doc) && (D.docs || []).find(x => dig(x.cpf) === dig(doc)); return d ? (D.pessoas || []).find(p => p.id === d.pessoa_id) : null; }, s0 = n ? { doc: n.tomador_doc, nome: (donoDe(n.tomador_doc) || {}).nome || n.tomador_nome } : S[0] || { doc: '', nome: ((D.pessoas || []).find(p => p.id === e.pessoa_id) || {}).nome || e.comprador };
   // o CPF digitado vai para a ficha do cliente quando ela ainda não tem nenhum
   const semCpf = e.pessoa_id && !(D.docs || []).some(d => d.pessoa_id === e.pessoa_id && dig(d.cpf));
   // a data do pagamento, se foi neste mês; senão, hoje
@@ -75,10 +83,12 @@ function folha(e, pagoEm, ctx) {
       <p class="ac-fl">Venda ${brl(e.valor_receber)} · custo ${brl(custo)} · <b>base da nota ${brl((+e.valor_receber || 0) - custo)}</b></p>
       <form autocomplete="off">
         <div class="sub" style="margin-top:10px">Nota para</div>
-        <div class="chips" data-sug style="flex-wrap:wrap;margin-top:6px">${S.map((x, i) => `<button type="button" data-i="${i}" class="${x.doc === dig(s0.doc) ? 'on' : ''}">${esc(x.nome)} · ${x.doc.length === 14 ? 'CNPJ' : 'CPF'} ${x.de}</button>`).join('')}<button type="button" data-i="outro" class="${s0.doc ? '' : 'on'}">Outro CPF ou CNPJ</button></div>
+        <div class="chips" data-sug style="flex-wrap:wrap;margin-top:6px">${S.map((x, i) => `<button type="button" data-i="${i}" class="${x.doc === dig(s0.doc) ? 'on' : ''}">${esc(curto(x.nome))} · ${x.doc.length === 14 ? 'CNPJ' : 'CPF'} ${x.de}</button>`).join('')}<button type="button" data-i="outro" class="${s0.doc ? '' : 'on'}">Outro CPF ou CNPJ</button></div>
         ${S.length ? '' : '<p class="ac-fl"><span class="menos">A ficha deste cliente está sem CPF.</span> Digite uma vez e ele fica guardado.</p>'}
         ${cp('documento', 'CPF ou CNPJ', fmtDoc(s0.doc), 'maxlength="18"')}
-        ${cp('nome', 'Nome completo ou razão social', s0.nome, 'maxlength="150" list="nfPes"')}
+        ${cp('nome', 'Nome (vem do CPF ou CNPJ)', nomeRuim(s0.nome, s0.doc) ? '' : s0.nome, 'maxlength="150" list="nfPes"')}
+        <p class="ac-fl" data-nome></p>
+        <label class="fc" data-corrigir hidden><input type="checkbox" name="corrigir" checked><span>Corrigir também o nome na ficha</span></label>
         <datalist id="nfPes">${(D.pessoas || []).filter(p => (D.docs || []).some(d => d.pessoa_id === p.id && dig(d.cpf))).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
         ${semCpf ? `<label class="fc" data-guardar><input type="checkbox" name="guardar" checked><span>Guardar este CPF na ficha de ${esc(((D.pessoas || []).find(p => p.id === e.pessoa_id) || {}).nome || e.comprador)}</span></label>` : ''}
         ${cp('competencia', 'Data da nota', n ? n.competencia : data0, `type="date" max="${hoje()}"`)}
@@ -90,17 +100,33 @@ function folha(e, pagoEm, ctx) {
     const fim = (v) => { if (ocupado) return; el.remove(); ok(v); };
     el.querySelector('.folha-fundo').onclick = () => fim(null); f.querySelector('.ac-sec').onclick = () => fim(null);
     const marcar = () => { const d = dig(f.elements.documento.value); let achou = false; el.querySelectorAll('[data-sug] button').forEach(b => { const on = b.dataset.i === 'outro' ? !achou : S[+b.dataset.i].doc === d; if (on) achou = true; b.classList.toggle('on', on); }); const g = el.querySelector('[data-guardar]'); if (g) g.hidden = d.length === 14 || (D.docs || []).some(x => dig(x.cpf) === d && d); };
-    marcar();
+    const dica = el.querySelector('[data-nome]'), corr = el.querySelector('[data-corrigir]');
+    // o documento manda: CPF de ficha traz o nome dela; CNPJ traz a razão social
+    const avisarNome = () => {
+      const p = donoDe(f.elements.documento.value), v = f.elements.nome.value.trim().replace(/\s+/g, ' ');
+      corr.hidden = !(p && v && v !== p.nome);
+      dica.innerHTML = p && !v && nomeRuim(p.nome, f.elements.documento.value) ? `<span class="menos">Na ficha está "${esc(p.nome)}".</span> Digite o nome completo, como no documento.` : '';
+    };
+    let ultimo = dig(s0.doc);
+    const trazerNome = async () => {
+      const d = dig(f.elements.documento.value), antes = ultimo; if (d === ultimo || (d.length !== 11 && d.length !== 14)) return; ultimo = d;
+      const s = S.find(x => x.doc === d), p = donoDe(d), nome = (p && p.nome) || (s && s.nome) || (d.length === 11 && !antes ? f.elements.nome.value : ''); // cliente sem CPF na ficha: o nome dele fica
+      f.elements.nome.value = nomeRuim(nome, d) ? '' : nome; avisarNome();
+      if (d.length === 14 && !nome) { dica.textContent = 'Buscando a razão social...'; const r = await razaoSocial(d); if (ultimo !== d) return; if (r && !f.elements.nome.value) f.elements.nome.value = r; dica.textContent = r ? '' : 'Não achei a razão social. Digite como está no cartão CNPJ.'; }
+    };
+    marcar(); avisarNome();
     el.querySelector('[data-sug]').onclick = (ev) => {
       const b = ev.target.closest('button'); if (!b || ocupado) return;
-      const x = S[+b.dataset.i] || { doc: '', nome: '' }; f.elements.documento.value = fmtDoc(x.doc); f.elements.nome.value = x.nome; f.oninput(); if (!x.doc) f.elements.documento.focus();
+      const x = S[+b.dataset.i] || { doc: '', nome: '' }; f.elements.documento.value = fmtDoc(x.doc); f.elements.nome.value = ''; ultimo = ''; f.oninput(); if (!x.doc) f.elements.documento.focus();
     };
     // escolheu outra pessoa cadastrada pelo nome: o CPF dela entra sozinho
-    f.elements.nome.onchange = () => { const p = (D.pessoas || []).filter(o => o.nome === f.elements.nome.value), d = p.length === 1 && (D.docs || []).find(o => o.pessoa_id === p[0].id && dig(o.cpf)); if (d && dig(f.elements.documento.value).length !== 14) { f.elements.documento.value = fmtDoc(d.cpf); f.oninput(); } };
-    f.oninput = () => { marcar(); conferido = false; ir.textContent = 'Conferir'; res.textContent = ''; };
+    f.elements.nome.onchange = () => { const p = (D.pessoas || []).filter(o => o.nome === f.elements.nome.value), d = p.length === 1 && (D.docs || []).find(o => o.pessoa_id === p[0].id && dig(o.cpf)); if (d && dig(f.elements.documento.value).length !== 14) { f.elements.documento.value = fmtDoc(d.cpf); ultimo = dig(d.cpf); f.oninput(); } };
+    f.oninput = () => { marcar(); trazerNome(); avisarNome(); conferido = false; ir.textContent = 'Conferir'; res.textContent = ''; };
     f.onsubmit = async (ev) => {
       ev.preventDefault(); if (ocupado) return;
-      const d = Object.fromEntries(new FormData(f)); ocupado = true; ir.disabled = true; [...f.elements].forEach(x => x.readOnly = true);
+      const d = Object.fromEntries(new FormData(f)); d.nome = d.nome.trim().replace(/\s+/g, ' ');
+      if (nomeRuim(d.nome, d.documento)) { res.innerHTML = '<span class="menos">Use o nome completo, como no documento, sem apelido nem anotação.</span>'; f.elements.nome.focus(); return; }
+      ocupado = true; ir.disabled = true; [...f.elements].forEach(x => x.readOnly = true);
       res.textContent = conferido ? 'Emitindo...' : 'Conferindo na Notaas...';
       try {
         const r = await chamar(sb, { acao: conferido ? 'emitir' : 'previa', emissao_id: e.id, ...d });
@@ -108,6 +134,11 @@ function folha(e, pagoEm, ctx) {
         if (g && !g.hidden && d.guardar && cpf.length === 11) {
           const u = await sb.from('pessoas_documentos').upsert({ pessoa_id: e.pessoa_id, cpf: fmtDoc(cpf) }).select().single();
           if (u.error) aviso('A nota foi conferida, mas o CPF não ficou guardado na ficha.'); else { D.docs = (D.docs || []).filter(o => o.pessoa_id !== e.pessoa_id).concat(u.data); g.hidden = true; }
+        }
+        const dono = donoDe(cpf);
+        if (!corr.hidden && d.corrigir && dono && dono.nome !== d.nome) {
+          const u = await sb.from('pessoas').update({ nome: d.nome }).eq('id', dono.id).select().single();
+          if (u.error) aviso('Os dados foram conferidos, mas o nome não mudou na ficha.'); else { Object.assign(dono, u.data); corr.hidden = true; }
         }
         ocupado = false;
         if (conferido) return fim(r.nota);
