@@ -610,13 +610,15 @@ export function nomesDoCard(X, IT, nomes) {
   (IT || []).forEach(x => {
     if (!ehVoo(x) || ehCliente(x) || x.cancelado_em || enviado(x) || nPax(x) < L.length) return;
     paxAjustado(x);
-    const ja = (p) => x.pax.some(q => q && ((p.pessoa_id && q.pessoa_id === p.pessoa_id) || (q.nome && nrmNome(q.nome) === nrmNome(p.nome))));
+    const ja = (p) => x.pax.find(q => q && ((p.pessoa_id && q.pessoa_id === p.pessoa_id) || (q.nome && nrmNome(q.nome) === nrmNome(p.nome))));
     L.forEach(p => {
-      if (ja(p)) return;
+      // já está na emissão: a emissão vence; só completa CPF ou nascimento vazios com o que foi digitado no card
+      const q = ja(p);
+      if (q) { if (!String(q.cpf || '').trim() && p.cpf) { q.cpf = fmtCpf(p.cpf); n++; } if (!String(q.nasc || '').trim() && p.nasc) { q.nasc = p.nasc; n++; } return; }
       const k = x.pax.findIndex((q, i) => i < nPax(x) && !String((q || {}).nome || '').trim()); if (k < 0) return;
       const f = (p.pessoa_id && P.find(o => o.id === p.pessoa_id)) || P.find(o => nrmNome(o.nome) === nrmNome(p.nome)) || null;
       const d = f ? docs.find(o => o.pessoa_id === f.id) : null;
-      x.pax[k] = { nome: f ? f.nome : String(p.nome).trim(), cpf: d && d.cpf ? fmtCpf(d.cpf) : '', nasc: (f && f.nascimento) || '', ...(f ? { pessoa_id: f.id } : {}) };
+      x.pax[k] = { nome: f ? f.nome : String(p.nome).trim(), cpf: p.cpf ? fmtCpf(p.cpf) : d && d.cpf ? fmtCpf(d.cpf) : '', nasc: p.nasc || (f && f.nascimento) || '', ...(f ? { pessoa_id: f.id } : {}) };
       n++;
     });
   });

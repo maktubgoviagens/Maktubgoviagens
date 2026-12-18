@@ -1057,11 +1057,14 @@ button.cbf-trb{cursor:pointer}
 .cbf-zap{display:inline-flex;vertical-align:middle;width:28px;height:28px;margin-left:4px;align-items:center;justify-content:center;border-radius:999px;background:var(--verde)}
 .cbf-zap svg{width:16px;height:16px;fill:var(--creme)}
 .cbf-pax{padding:4px 0}
+.vg-quem{margin-bottom:12px}
+.vg-aviso{color:var(--alerta);font-size:14px}
+.vg-aviso:empty{display:none}
 .cbf-pax small{display:block;font-size:14px;color:var(--tinta-3)}
 .cbf-pax-l{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .cbf-copia{background:none;border:0;padding:4px 0;font:inherit;font-size:14px;color:var(--dourado);text-decoration:underline;text-underline-offset:3px;cursor:pointer;flex:0 0 auto}
 .cbf-doc{display:flex;flex-wrap:wrap;column-gap:16px;font-size:16px;color:var(--tinta);user-select:text;-webkit-user-select:text;font-variant-numeric:tabular-nums}
-.cbf-doc .cbf-doc-falta{color:var(--alerta);font-size:14px;align-self:center}
+.cbf-doc .cbf-doc-falta{color:var(--alerta);font-size:14px;align-self:center;background:none;border:0;padding:4px 0;font-family:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .cbf-nome{background:none;border:0;padding:0;font:inherit;font-size:16px;color:var(--verde);text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
 .cbf-falta,.cbf-passo{display:block;width:100%;background:none;border:0;padding:4px 0;font:inherit;font-size:16px;color:var(--tinta);text-align:left;cursor:pointer}
 .cbf-falta{color:var(--alerta);text-decoration:underline;text-underline-offset:3px}
@@ -1415,7 +1418,7 @@ import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
 import * as COT from '/admin/app/cotador.js?v=63';
 import { ligarBuscaAero } from '/admin/app/cot-colar.js?v=6';
-import * as VENDA from '/admin/app/venda.js?v=41';
+import * as VENDA from '/admin/app/venda.js?v=42';
 import * as FCH from '/admin/app/fechou.js?v=4';
 import * as CONF from '/admin/app/conferencia.js?v=4';
 import * as ATV from '/admin/app/atividades.js?v=3';
@@ -1427,7 +1430,7 @@ import * as NOTA from '/admin/app/nota.js?v=2';
 import * as IND from '/admin/app/indicacoes.js?v=11';
 import * as AFI from '/admin/app/afiliados.js?v=2';
 import * as DG from '/admin/app/diagnostico.js?v=3';
-import * as VG from '/admin/app/viagem.js?v=2';
+import * as VG from '/admin/app/viagem.js?v=3';
 import * as PER from '/admin/app/periodo.js?v=1';
 const EXIGIR_CODIGO = true;
 // gravação que deu certo no servidor (inserir, alterar, excluir ou uma função que salva): o que estava preenchido na tela já foi guardado
@@ -5621,15 +5624,28 @@ function telaFormReuniao(P) {
     fe.vg_origem._cod = V0.origem_cod || ''; fe.vg_destino._cod = V0.destino_cod || '';
     f._vgAtual = () => ({ origem: fe.vg_origem.value, origem_cod: fe.vg_origem._cod || '', destino: fe.vg_destino.value, destino_cod: fe.vg_destino._cod || '', tipo: tipoAt(),
       trechos: TR, pax: fe.vg_pax.value, bagagem: fe.vg_bag.value, ida: fe.data_viagem.value, volta: fe.data_volta.value, nomes: nomesVg() });
-    // nome de quem viaja: opcional, um campo por passageiro; sugere o cliente e as pessoas ligadas à ficha dele (CPF e nascimento ficam para o Fechou)
+    // quem viaja: opcional, nome, CPF e nascimento por passageiro; sugere o cliente e as pessoas ligadas à ficha dele.
+    // Ficam no card; no Fechou vão para os passageiros da emissão e completam a ficha só onde ela está vazia.
     let NM = (V0.nomes || []).map(p => ({ ...p }));
-    const nomesVg = () => NM.filter(p => String(p.nome || '').trim()).map(p => ({ nome: String(p.nome).trim(), ...(p.pessoa_id ? { pessoa_id: p.pessoa_id } : {}) }));
+    const nomesVg = () => NM.filter(p => String(p.nome || '').trim()).map(p => ({ nome: String(p.nome).trim(), ...(p.pessoa_id ? { pessoa_id: p.pessoa_id } : {}),
+      ...(String(p.cpf || '').trim() ? { cpf: String(p.cpf).trim() } : {}), ...(p.nasc ? { nasc: p.nasc } : {}) }));
+    // pessoa da ficha escolhida: CPF e nascimento da ficha entram nos campos vazios; trocando a pessoa, saem os que vieram da ficha anterior
+    const daFicha = (p, fi) => {
+      const a = p._auto || {}; if (a.cpf && p.cpf === a.cpf) p.cpf = ''; if (a.nasc && p.nasc === a.nasc) p.nasc = ''; p._auto = {};
+      if (!fi) { delete p.pessoa_id; return; }
+      p.pessoa_id = fi.id; const d = (D.docs || []).find(o => o.pessoa_id === fi.id);
+      if (!String(p.cpf || '').trim() && d && d.cpf) p.cpf = p._auto.cpf = VENDA.fmtCpf(String(d.cpf));
+      if (!p.nasc && fi.nascimento) p.nasc = p._auto.nasc = String(fi.nascimento).slice(0, 10);
+    };
+    const cpfAviso = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.length === 11 && !VENDA.cpfValido(d) ? 'CPF não confere' : d.length && d.length !== 11 ? 'CPF incompleto' : ''; };
     const gravaNomes = () => { fe.vg_nomes.value = JSON.stringify(nomesVg()); };
     const desenhaNomes = () => {
       const n = Math.max(+fe.vg_pax.value || 0, nomesVg().length);
       NM = NM.filter((p, i) => i < n || String(p.nome || '').trim()); while (NM.length < n) NM.push({ nome: '' });
       const S = VENDA.familiaDe({ D }, { pessoaId: fe.pessoa_id.value || r.pessoa_id, cliente: fe.cliente.value || r.cliente }), usados = new Set(NM.map(p => p.pessoa_id).filter(Boolean));
-      $('vgNomes').innerHTML = n ? `<div class="fl" style="margin-bottom:4px"><span>Quem viaja (opcional)</span></div>${S.length ? `<div class="chips vg-sug">${S.map(o => `<button type="button" data-vgnm="${esc(o.id)}" class="${usados.has(o.id) ? 'on' : ''}">${esc(o.nome)}</button>`).join('')}</div>` : ''}<div class="vg-nomes">${NM.map((p, i) => `<label class="fl"><span>Passageiro ${i + 1}</span><input data-vgn="${i}" value="${esc(p.nome || '')}" list="dlCli" autocomplete="off" placeholder="Nome completo"></label>`).join('')}</div>` : '';
+      $('vgNomes').innerHTML = n ? `<div class="fl" style="margin-bottom:4px"><span>Quem viaja (opcional)</span></div>${S.length ? `<div class="chips vg-sug">${S.map(o => `<button type="button" data-vgnm="${esc(o.id)}" class="${usados.has(o.id) ? 'on' : ''}">${esc(o.nome)}</button>`).join('')}</div>` : ''}<div class="vg-nomes">${NM.map((p, i) => `<div class="vg-quem"><label class="fl"><span>Passageiro ${i + 1}</span><input data-vgn="${i}" value="${esc(p.nome || '')}" list="dlCli" autocomplete="off" placeholder="Nome completo"></label>
+        <div class="duas-col"><label class="fl"><span>CPF</span><input data-vgc="${i}" value="${esc(p.cpf || '')}" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" aria-label="CPF do passageiro ${i + 1}"></label><label class="fl"><span>Nascimento</span><input type="date" data-vgd="${i}" value="${esc(p.nasc || '')}" max="${hojeISO()}" aria-label="Nascimento do passageiro ${i + 1}"></label></div>
+        <div class="vg-aviso" data-vga="${i}" aria-live="polite">${esc(cpfAviso(p.cpf))}</div></div>`).join('')}</div>` : '';
     };
     f._vgNomes = desenhaNomes;
     const vgServ = () => VG.paraServicos(f._vgAtual());
@@ -5665,13 +5681,19 @@ function telaFormReuniao(P) {
     $('vgMais').onclick = () => { const u = TR[TR.length - 1] || {}; TR.push({ o: u.d || '', d: '', data: '' }); desenhaTrechos(); sincroniza(); const ins = $('vgTrechos').querySelectorAll('input[data-vt="d"]'); if (ins.length) ins[ins.length - 1].focus(); };
     P.querySelectorAll('[data-vgpax]').forEach(b => b.onclick = () => { const n = Math.max(1, Math.min(99, (+fe.vg_pax.value || 0) + +b.dataset.vgpax)); fe.vg_pax.value = n; desenhaNomes(); sincroniza(); });
     fe.vg_pax.addEventListener('change', () => { desenhaNomes(); sincroniza(); });
-    $('vgNomes').addEventListener('input', (e) => { const i = e.target.closest('[data-vgn]'); if (!i) return; const p = NM[+i.dataset.vgn]; if (!p) return;
-      p.nome = i.value; const fi = pessoaPorNome(i.value); if (fi) p.pessoa_id = fi.id; else delete p.pessoa_id; gravaNomes(); });
-    $('vgNomes').addEventListener('change', (e) => { if (e.target.closest('[data-vgn]')) desenhaNomes(); });
+    $('vgNomes').addEventListener('input', (e) => {
+      const c = e.target.closest('[data-vgc],[data-vgd]'); if (c) { const p = NM[+(c.dataset.vgc ?? c.dataset.vgd)]; if (!p) return; if (c.dataset.vgc != null) p.cpf = c.value; else p.nasc = c.value; gravaNomes(); return; }
+      const i = e.target.closest('[data-vgn]'); if (!i) return; const p = NM[+i.dataset.vgn]; if (!p) return;
+      p.nome = i.value; const fi = pessoaPorNome(i.value); if ((fi && fi.id) !== p.pessoa_id) daFicha(p, fi); gravaNomes(); });
+    $('vgNomes').addEventListener('change', (e) => {
+      const c = e.target.closest('[data-vgc]');
+      // CPF: formata ao sair do campo e avisa se não confere (só avisa, não trava nada); sem redesenhar a lista
+      if (c) { const p = NM[+c.dataset.vgc]; if (!p) return; const d = c.value.replace(/\D/g, ''); if (d.length === 11) c.value = p.cpf = VENDA.fmtCpf(d); const a = $('vgNomes').querySelector(`[data-vga="${c.dataset.vgc}"]`); if (a) a.textContent = cpfAviso(c.value); gravaNomes(); return; }
+      if (e.target.closest('[data-vgn]')) desenhaNomes(); });
     $('vgNomes').addEventListener('click', (e) => { const b = e.target.closest('[data-vgnm]'); if (!b) return; const o = (D.pessoas || []).find(x => x.id === b.dataset.vgnm); if (!o) return;
       const ja = NM.findIndex(p => p.pessoa_id === o.id);
       if (ja >= 0) NM[ja] = { nome: '' };
-      else { let k = NM.findIndex(p => !String(p.nome || '').trim()); if (k < 0) { NM.push({ nome: '' }); k = NM.length - 1; fe.vg_pax.value = NM.length; } NM[k] = { nome: o.nome, pessoa_id: o.id }; }
+      else { let k = NM.findIndex(p => !String(p.nome || '').trim()); if (k < 0) { NM.push({ nome: '' }); k = NM.length - 1; fe.vg_pax.value = NM.length; } NM[k] = { nome: o.nome }; daFicha(NM[k], o); }
       gravaNomes(); desenhaNomes(); sincroniza(); });
     desenhaNomes();
     $('vgBag').querySelectorAll('[data-vgbag]').forEach(b => b.onclick = () => { const v = fe.vg_bag.value === b.dataset.vgbag ? '' : b.dataset.vgbag; fe.vg_bag.value = v; $('vgBag').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.vgbag === v)); sincroniza(); });
@@ -6583,7 +6605,7 @@ function htmlCbViajantes(r, V) {
   const Q = cbViajantes(r, V); if (!Q.N) return '';
   const k = Q.emissao ? 'atend' : 'viagem', ficha = podeAba('crm');
   return `<div class="cbf-r"><span class="cbf-rot">Quem viaja (${Q.N})</span><button type="button" class="cbf-ed" data-cbir="${k}">Editar</button></div><div class="cbf-c">
-    ${Q.L.map((p, i) => `<div class="cbf-pax"><div class="cbf-pax-l">${p.pessoa_id && ficha ? `<button type="button" class="cbf-nome" data-cbficha="${esc(p.pessoa_id)}">${esc(p.nome)}</button>` : `<span class="cbf-nome-t">${esc(p.nome)}</span>`}<button type="button" class="cbf-copia" data-cbcopia="${i}" aria-label="Copiar nome${p.cpf ? ', CPF' : ''}${p.nasc ? ' e nascimento' : ''} de ${esc(p.nome)}">Copiar</button></div><div class="cbf-doc">${p.cpf ? `<span>CPF ${esc(p.cpf)}</span>` : ''}${p.nasc ? `<span>Nasc. ${esc(p.nasc)}</span>` : ''}${!p.cpf || !p.nasc ? `<span class="cbf-doc-falta">Falta ${!p.cpf && !p.nasc ? 'CPF e nascimento' : !p.cpf ? 'CPF' : 'nascimento'}</span>` : ''}</div>${p.vai ? `<small>vai em ${esc(p.vai.join(', '))}</small>` : ''}</div>`).join('')}
+    ${Q.L.map((p, i) => `<div class="cbf-pax"><div class="cbf-pax-l">${p.pessoa_id && ficha ? `<button type="button" class="cbf-nome" data-cbficha="${esc(p.pessoa_id)}">${esc(p.nome)}</button>` : `<span class="cbf-nome-t">${esc(p.nome)}</span>`}<button type="button" class="cbf-copia" data-cbcopia="${i}" aria-label="Copiar nome${p.cpf ? ', CPF' : ''}${p.nasc ? ' e nascimento' : ''} de ${esc(p.nome)}">Copiar</button></div><div class="cbf-doc">${p.cpf ? `<span>CPF ${esc(p.cpf)}</span>` : ''}${p.nasc ? `<span>Nasc. ${esc(p.nasc)}</span>` : ''}${!p.cpf || !p.nasc ? `<button type="button" class="cbf-doc-falta" data-cbir="${k}" data-cbdoc="${!p.cpf ? 'cpf' : 'nasc'}" data-cbpax="${esc(p.nome)}"${p.pessoa_id ? ` data-cbpid="${esc(p.pessoa_id)}"` : ''}>Falta ${!p.cpf && !p.nasc ? 'CPF e nascimento' : !p.cpf ? 'CPF' : 'nascimento'}</button>` : ''}</div>${p.vai ? `<small>vai em ${esc(p.vai.join(', '))}</small>` : ''}</div>`).join('')}
     ${Q.falta ? `<button type="button" class="cbf-falta" data-cbir="${k}" data-cbnome="1">Falta o nome de ${Q.falta === 1 ? '1 passageiro' : Q.falta + ' passageiros'}</button>` : ''}</div>`;
 }
 // hotel, seguro, carro, transfer e o que mais não for voo: uma linha cada, com nome e datas
@@ -6682,7 +6704,15 @@ function ligarCardLeitura(P, f, r, base, V) {
   P.querySelectorAll('[data-cbtr]').forEach(b => b.onclick = () => { const d = b.nextElementSibling; if (!d) return; d.hidden = !d.hidden; b.setAttribute('aria-expanded', String(!d.hidden)); b.classList.toggle('aberto', !d.hidden); });
   P.querySelectorAll('[data-cbir]').forEach(b => b.onclick = () => {
     const k = b.dataset.cbir, c = P.querySelector(`.cb[data-cb="${k}"]`); if (!c) return;
-    const on = b.dataset.cbnome ? true : !c.classList.contains('aberto'); abrir(k, on); if (!on) return;
+    // falta CPF ou nascimento: abre no campo desse passageiro (na viagem do card, ou na emissão depois do Fechou);
+    // se a emissão já foi para a planilha e o campo está travado, abre a ficha da pessoa, onde o documento é completado
+    if (b.dataset.cbdoc) {
+      const nm = cbNrm(b.dataset.cbpax), ns = [...c.querySelectorAll(k === 'viagem' ? 'input[data-vgn]' : 'input[data-pax$="|nome"]')].find(i => cbNrm(i.value) === nm);
+      const e = ns && (k === 'viagem' ? c.querySelector(`input[data-vg${b.dataset.cbdoc === 'cpf' ? 'c' : 'd'}="${ns.dataset.vgn}"]`) : c.querySelector(`input[data-pax="${ns.dataset.pax.replace(/\|nome$/, '|' + b.dataset.cbdoc)}"]`));
+      if (e && !e.disabled) { abrir(k, true); setTimeout(() => e.focus({ preventScroll: true }), 60); ver(e.closest('label') || c); return; }
+      if (b.dataset.cbpid && podeAba('crm')) { const id = b.dataset.cbpid; ir('crm', () => CRM.abrir(id)); return; }
+    }
+    const on = b.dataset.cbnome || b.dataset.cbdoc ? true : !c.classList.contains('aberto'); abrir(k, on); if (!on) return;
     if (b.dataset.cbnome) { const e = [...c.querySelectorAll(k === 'viagem' ? 'input[data-vgn]' : 'input[data-pax$="|nome"]')].find(i => !i.value.trim() && !i.disabled); if (e) { setTimeout(() => e.focus({ preventScroll: true }), 60); ver(e.closest('label') || c); return; } }
     ver(c);
   });
