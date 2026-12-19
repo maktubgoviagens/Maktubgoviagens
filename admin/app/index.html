@@ -1290,6 +1290,37 @@ a.cal-ok{text-decoration:none;display:inline-flex;align-items:center}
 /* rótulo do campo e legenda */
 .fl span{font-size:14px;color:var(--tinta-2)}
 .fl small{font-size:14px}
+/* Resultado (topo do DRE, dre-painel.js) */
+#dreTab h2{font-size:14px;letter-spacing:.11em;text-transform:uppercase;color:var(--dourado);font-weight:600;margin-bottom:8px}
+.rs{--rs-ouro:#A88B4A;display:grid;gap:12px;margin-top:12px}
+.rs>*,.rs-kpis>*{min-width:0}
+.rs-card{background:var(--branco);border:1px solid var(--linha);border-radius:12px;padding:18px}
+.rs-h{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:22px;line-height:1.2;color:var(--verde)}
+.rs-kpis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rs-hero{grid-column:1/-1;border-color:var(--rs-ouro)}
+.rs-l{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:16px;color:var(--tinta-2)}
+.rs-var{font-size:14px;color:var(--tinta-2)}.rs-var b{font-weight:600;color:var(--verde);white-space:nowrap}
+.rs-v1{font-size:36px;line-height:1.1;font-weight:600;color:var(--verde);margin-top:8px;white-space:nowrap}
+.rs-v{display:block;font-size:22px;line-height:1.2;font-weight:600;color:var(--verde);margin:6px 0;white-space:nowrap}.rs-v small{font-size:16px;font-weight:400}
+.rs-d{display:block;font-size:14px;line-height:1.4;color:var(--tinta-2)}.rs-d.alerta{color:var(--alerta)}
+.rs-barra{height:8px;border-radius:8px;background:rgba(27,67,50,.14);margin:12px 0 8px;overflow:hidden}.rs-barra i{display:block;height:100%;border-radius:8px;background:var(--rs-ouro)}
+.rs-bt{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;font:inherit;color:inherit;text-align:left;cursor:pointer;padding:16px}.rs-bt:active{background:var(--creme-2)}
+.rs-vend{grid-column:1/-1}
+.rs button:focus-visible{outline:2px solid var(--dourado);outline-offset:2px}
+.rs-leit{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:16px;color:var(--tinta-2)}.rs-leit b{font-weight:600;color:var(--verde)}
+.rs-leit button,.rs-mais{background:none;border:0;min-height:44px;padding:0;font-size:16px;font-weight:500;color:var(--verde);text-decoration:underline;text-decoration-color:var(--rs-ouro);text-underline-offset:4px;cursor:pointer}
+.rs-plot{display:flex;height:214px}.rs-eixo{position:relative;width:54px;flex:none;margin-bottom:34px}.rs-eixo span{position:absolute;left:0;transform:translateY(-50%);font-size:14px;line-height:1;color:var(--tinta-2);white-space:nowrap}
+.rs-area{position:relative;flex:1;min-width:0}.rs-area svg{position:absolute;left:0;top:0;width:100%;height:calc(100% - 34px)}
+.rs-grade{stroke:var(--verde);stroke-opacity:.12;vector-effect:non-scaling-stroke}.rs-fundo{fill:var(--rs-ouro);fill-opacity:.16}.rs-linha{fill:none;stroke:var(--rs-ouro);stroke-width:3;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.rs-guia{position:absolute;top:0;height:calc(100% - 34px);width:1px;background:rgba(27,67,50,.45)}.rs-pt{position:absolute;width:12px;height:12px;margin:-6px 0 0 -5.5px;border:2px solid var(--branco);border-radius:50%;background:var(--verde)}
+.rs-meses{position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}.rs-meses button{background:none;border:0;padding:0 0 6px;display:flex;align-items:flex-end;justify-content:center;font-size:14px;color:var(--tinta-2);cursor:pointer}.rs-meses button.on{font-weight:600;color:var(--verde)}.rs-meses button:disabled{opacity:.5;cursor:default}.rs-mc{display:none}
+.rs-par{display:flex;justify-content:space-between;margin-top:12px;font-size:16px}.rs-par b{font-weight:600;color:var(--verde)}
+.rs-rosca{position:relative;width:190px;height:190px;margin:12px auto}.rs-rosca svg{width:100%;height:100%;transform:rotate(-90deg)}.rs-rosca circle{fill:none;stroke-width:24}.rs-rosca div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;color:var(--tinta-2)}.rs-rosca b{font-size:18px;font-weight:600;color:var(--verde)}
+.rs-it{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 0;background:none;border:0;border-top:1px solid var(--linha);font-size:16px;line-height:1.3;text-align:left;cursor:pointer}.rs-it i{width:12px;height:12px;border-radius:3px;flex:none}.rs-it span:not(.cb-valor){flex:1;min-width:0}.rs-it b{font-weight:600;color:var(--verde);white-space:nowrap}.rs-it small{width:36px;text-align:right;font-size:14px;color:var(--tinta-2)}
+.rs-tot{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--rs-ouro);border-radius:12px;padding:12px 14px;margin-top:10px;font-size:16px;font-weight:600;color:var(--verde)}.rs-tot b{font-size:22px;font-weight:600;white-space:nowrap}.rs-tot.neg b{color:var(--alerta)}
+.rs-movcab{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.rs-filtro{display:flex;gap:8px}.rs-filtro button{min-height:44px;padding:0 16px;border:1px solid rgba(27,67,50,.3);border-radius:999px;background:none;font-size:16px;color:var(--verde);cursor:pointer}.rs-filtro button.on{background:var(--verde);color:var(--creme)}
+.rs-ml{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--linha)}.rs-ml>i{width:36px;height:36px;flex:none;border-radius:50%;background:rgba(27,67,50,.08);display:flex;align-items:center;justify-content:center;font-style:normal;color:var(--verde)}.rs-ml>span{flex:1;min-width:0}.rs-ml b{display:block;font-weight:500;font-size:16px;line-height:1.3;overflow-wrap:anywhere}.rs-ml small{display:block;font-size:14px;line-height:1.35;color:var(--tinta-2)}.rs-ml strong{font-size:16px;font-weight:600;color:var(--verde);white-space:nowrap}.rs-ml.sai strong,.rs-ml.sai>i{color:var(--alerta)}
+@media (min-width:1024px){.rs{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}.rs-kpis,.rs-mov{grid-column:1/-1}.rs-kpis{grid-template-columns:1.3fr 1fr 1fr 1fr}.rs-hero,.rs-vend{grid-column:auto}.rs-v{font-size:28px}.rs-graf{display:flex;flex-direction:column}.rs-plot{flex:1;min-height:300px}.rs-mc{display:inline}.rs-mi{display:none}}
 </style>
 </head>
 <body>
@@ -1431,7 +1462,7 @@ import * as CONF from '/admin/app/conferencia.js?v=4';
 import * as ATV from '/admin/app/atividades.js?v=3';
 import * as CMP from '/admin/app/compromissos.js?v=23';
 import * as CX from '/admin/app/caixa.js?v=8';
-import * as DRE from '/admin/app/dre.js?v=10';
+import * as DRE from '/admin/app/dre.js?v=11';
 import * as B2B from '/admin/app/b2b.js?v=11';
 import * as NOTA from '/admin/app/nota.js?v=4';
 import * as IND from '/admin/app/indicacoes.js?v=11';
@@ -1895,7 +1926,7 @@ const PERMS = [
   ['Operação', [['emissoes', 'Voos e emissões', 'Vê os voos de toda a Maktub e as próprias vendas', 1], ['vendas_todas', 'Ver todas as vendas', 'Vê as vendas de toda a Maktub (cliente, rota, datas, vendedor), sem valores, lucro ou comissão dos outros', 0], ['checkin', 'Marcar check-in', 'Pode marcar check-in feito', 1], ['agenda', 'Agenda e reuniões internas', 'Vê e edita a agenda da equipe', 1]]],
   ['Comercial', [['comercial', 'Cotações e atendimentos', 'Funil de viagens e as próprias cotações', 1], ['leads', 'Leads do site', 'Leads e pedidos da Gestão que chegam pelo site; pode assumir', 0], ['conferir_vendas', 'Conferir vendas', 'Vê "Vendas a conferir" no Início e completa o que falta das vendas lançadas (comprovante, passageiros, CPF, bagagem, print). Correção de valor ou custo vai para a planilha', 0], ['valores_vendas', 'Valores e margem nas vendas', 'Perfil de gerente: vê valor, custo e lucro bruto de todas as vendas e cards, o responsável dos cards, a conversão por pessoa, o histórico dos cards e os acordos com hotéis. Não vê a comissão dos outros, lucro líquido, painel da empresa, DRE nem salários', 0]]],
   ['Gestão de Milhas', [['gestao', 'Carteira da Gestão de Milhas', 'Carteiras, conferência mensal, relatórios, documentos e renovações', 0], ['opmilhas', 'Operação de milhas dos sócios', 'Compras de milhas dos sócios e o resultado do ano', 0]]],
-  ['Financeiro', [['financeiro', 'Financeiro das vendas', 'Vendas e lucro de toda a equipe e pagamentos a receber', 0], ['dre', 'DRE, salários e despesas', 'Resultado da empresa, salário de cada pessoa e despesas', 0], ['metas', 'Metas em reais', 'Valores das metas e o realizado de cada vendedor', 0], ['comissao', 'Própria comissão', 'Vê só a remuneração dela', 1]]],
+  ['Financeiro', [['financeiro', 'Financeiro das vendas', 'Vendas e lucro de toda a equipe e pagamentos a receber', 0], ['dre', 'DRE, salários e despesas', 'Lucro líquido da empresa, salário de cada pessoa e despesas', 0], ['metas', 'Metas em reais', 'Valores das metas e o realizado de cada vendedor', 0], ['comissao', 'Própria comissão', 'Vê só a remuneração dela', 1]]],
   ['Marketing', [['marketing', 'Marketing', 'Calendário de posts, produção, ideias e estratégia. Não vê vendas, clientes nem financeiro', 0], ['mkt_aprovar', 'Coordenação do marketing', 'Acesso total ao marketing: aprova e valida posts e vídeos, marca publicado, vê o painel e o calendário, define metas e quem grava cada vídeo', 0], ['mkt_delegar', 'Distribuir tarefas do marketing', 'Escolhe quem faz o roteiro ou a arte, quem grava, quem edita e quem posta cada post. Não aprova posts', 0]]],
   ['Outros', [['acervo', 'Acervo de viagens', 'Mapa de destinos e roteiros e propostas enviados', 0], ['site', 'Números do site', 'Visitas, cliques no WhatsApp e formulários', 0], ['talentos', 'Banco de talentos', 'Candidatos que se cadastraram no site', 0]]]
 ];
@@ -2255,7 +2286,30 @@ async function carregar(silencioso, manterTela) {
   if (!manterTela) tela(); else calAvisarNovo();
 }
 
-function ctxDRE() { return { D, sb, $, esc, aviso, brl2, pct, campo, ir, aba: () => ABA, mesNome, nomeTime, CAT_DESP, mes: () => EM_MES, setMes: (k) => { EM_MES = k; }, seletorMes, ligarMes, folha: (k) => CMP.folha(ctxCMP(), k), mesCaixa: CMP.MES_CAIXA, irVendas: () => irVendasDoMes() }; }
+// Números de Contas para o topo do Resultado: as mesmas listas e regras de A receber e A pagar, só leitura.
+async function resumoContas() {
+  const verR = podeAba('receber'), verF = podeAba('pagar'), verC = podeAba('compromissos'), K = { pagos: [] };
+  if (verR) {
+    const L = D.emissoes.filter(aReceberCli);
+    await Promise.all([carregarReceb(L.filter(e => !RECEB[e.id]).map(e => e.id)), carregarReembolsos()]);
+    const RB = RB_LISTA || [];
+    K.receber = { valor: r2(L.reduce((t, e) => t + faltaDe(e), 0) + RB.reduce((t, r) => t + (+r.valor || 0), 0)), n: L.length + RB.length };
+  }
+  if (verF || verC) {
+    const V = verC ? await CMP.dadosPagar(ctxCMP()) : null; if (V && V.erro) return K;
+    const hoje = dia(hojeISO()), dd = (d) => Math.round((d - hoje) / 864e5);
+    // fornecedores agrupados como em A pagar: vale o vencimento mais próximo de cada um
+    const G = {}; if (verF) aPagar().forEach(e => { const f = fichaFornecedor(e.fornecedor), k = f ? 'f:' + f.id : 'n:' + nNome(e.fornecedor), ve = e.fornecedor_vence_em ? dia(e.fornecedor_vence_em) : null, g = G[k] = G[k] || { v: 0, venc: null }; g.v += +e.custo || 0; if (ve && (!g.venc || ve < g.venc)) g.venc = ve; });
+    const C = (V ? V.aPagar.filter(x => !V.naoFechou(x)).map(x => ({ v: +x.valor || 0, venc: x.venc })) : []).concat(Object.values(G));
+    const tot = (L) => r2(L.reduce((t, x) => t + x.v, 0));
+    K.pagar = { valor: tot(C), atrasado: tot(C.filter(x => x.venc && dd(x.venc) < 0)), semana: C.filter(x => x.venc && dd(x.venc) >= 0 && dd(x.venc) <= 7).length };
+    if (V) K.pagos = V.pagos;
+  }
+  return K;
+}
+function ctxDRE() { return { verReceber: podeAba('receber'), verPagar: podeAba('pagar') || podeAba('compromissos'), contas: resumoContas,
+  meta: async (k) => { const { data, error } = await sb.rpc('metas_progresso', { p_mes: k + '-01' }); return error || !data ? null : data.empresa; },
+  D, sb, $, esc, aviso, brl, brl2, pct, campo, ir, aba: () => ABA, mesNome, nomeTime, CAT_DESP, mes: () => EM_MES, setMes: (k) => { EM_MES = k; }, seletorMes, ligarMes, folha: (k) => CMP.folha(ctxCMP(), k), mesCaixa: CMP.MES_CAIXA, irVendas: () => irVendasDoMes() }; }
 function ctxCMP() { return { D, sb, $, esc, aviso, brl2, ir, aba: () => ABA, aPagar, nomeTime, fecharMes }; }
 // fecha um mês (trava vendas e comissões dele); usado ao pagar o fechamento do time e no dia 5
 async function fecharMes(k) {
@@ -7618,7 +7672,7 @@ function abaFinanceiro(L, E) {
       <div class="sub">${rec ? pct(ll / rec * 100) + ' de margem líquida. ' : ''}A comissão indireta não existe: só a direta é paga.</div></section>
     <section class="bloco"><h2>A receber dos clientes</h2>
       <button class="lin" data-irrec style="width:100%"><span>${ar.length} ${ar.length === 1 ? 'venda' : 'vendas'} sem pagamento confirmado (todas as datas)</span><span>${brl2(soma(ar, 'valor_receber'))}<b class="seta">›</b></span></button></section>
-    ${ADMIN || pode('dre') ? '<section class="bloco"><button class="lin" data-irdre style="width:100%"><span>Resultado da empresa, depois de salários e despesas</span><span>no DRE<b class="seta">›</b></span></button></section>' : ''}`;
+    ${ADMIN || pode('dre') ? '<section class="bloco"><button class="lin" data-irdre style="width:100%"><span>Lucro líquido, depois de salários e despesas</span><span>no DRE<b class="seta">›</b></span></button></section>' : ''}`;
 }
 
 /* ---------- equipe, parceiros e regras (administradores) ---------- */

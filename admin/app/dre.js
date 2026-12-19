@@ -5,6 +5,7 @@ const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${Strin
 // Quando cada valor sai do caixa fica em Compromissos a pagar.
 
 import * as CX from './caixa.js?v=8';
+import * as PN from './dre-painel.js?v=1';
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
 
 let MODO = 'mes', CONF = null, ABERTOS = new Set(), ROLAR = null;
@@ -19,13 +20,13 @@ const diaMes = (d) => String(d || '').slice(8, 10) + '/' + String(d || '').slice
 const mk = (s) => String(s || '').slice(0, 7);
 
 export async function tela(P, ctx) {
-  const { D, sb, $, esc, aviso, brl2, pct, campo, ir, mesNome, nomeTime, CAT_DESP } = ctx;
+  const { D, sb, $, esc, aviso, brl2, pct, campo, ir, mesNome, nomeTime, CAT_DESP } = ctx, brl = (v) => brlS(ctx.brl, v);
   const mes = ctx.mes(), ano = mes.slice(0, 4), mesModo = MODO === 'mes';
   // data do celular (fuso de quem usa), não UTC: depois das 21h o UTC já é o dia seguinte
   const hojeK = mk(hojeISO());
   const fimAno = ano === hojeK.slice(0, 4) ? hojeK : ano + '-12';
   const ini = mesModo ? mes : ano + '-01', fim = mesModo ? mes : fimAno;
-  const cab = `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">DRE da <em>empresa</em></h1>
+  const cab = `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">Resultado da <em>empresa</em></h1>
     <div class="seg" id="dreModo"><button data-m="mes" class="${mesModo ? 'on' : ''}">Mês</button><button data-m="ano" class="${mesModo ? '' : 'on'}">Ano</button></div>
     ${mesModo ? ctx.seletorMes('dreMes') : `<div class="mesnav" id="dreMes"><button data-n="-12">‹</button><span>${ano}${ano === hojeK.slice(0, 4) ? ' até ' + mesNome(hojeK).split(' ')[0].toLowerCase() : ''}</span><button data-n="12">›</button></div>`}`;
   P.innerHTML = cab + '<div class="vazio">Calculando...</div>';
@@ -103,7 +104,7 @@ export async function tela(P, ctx) {
 
   // ---------- resultado por mês (ano) ----------
   let porMes = '';
-  if (!mesModo) porMes = `<section class="bloco"><h2>Resultado por mês</h2>${C.map(r => {
+  if (!mesModo) porMes = `<section class="bloco"><h2>Lucro líquido por mês</h2>${C.map(r => {
     const k = mk(r.mes), Em = E.filter(e => mk(e.data_negociacao) === k), av = avul.filter(d => mk(d.mes) === k).reduce((t, d) => t + (+d.valor || 0), 0);
     const ju = JU.filter(x => x.comp === k).reduce((t, x) => t + x.juros, 0);
     const rr = s(Em, 'lucro_bruto') - s(Em, 'imposto') - s(Em, 'repasse') - TM[k].sal - TM[k].com - (+r.fixas || 0) - av - ju;
@@ -122,27 +123,53 @@ export async function tela(P, ctx) {
     <div class="bloco" style="margin-top:0">${avul.length ? avul.map(d => { const p = pagoDe(d); return `<div class="lin"><span>${esc(d.descricao)} · ${esc(d.categoria)}<small style="display:block;color:var(--tinta-3);font-size:12px">${p ? 'paga em ' + diaMes(p.pago_em) : d.vencimento ? 'a pagar, vence ' + diaMes(d.vencimento) : 'a pagar'}</small></span><span>${brl2(d.valor)} ${p ? '<span class="tag">paga</span>' : `<button class="mini" data-pgdesp="${d.id}">marcar paga</button>`} <button class="mini" data-rmdesp="${d.id}">${CONF === 'rm' + d.id ? 'confirmar' : 'excluir'}</button></span></div>`; }).join('') : '<div class="vazio">Nenhuma despesa avulsa neste mês.</div>'}
       <div class="sub">Salários e despesas que se repetem todo mês ficam em <a href="#custos" id="irCustos">Salários e despesas fixas</a>. O que falta pagar aparece em <a href="#compromissos" id="irComp">Compromissos a pagar</a>.</div></div>`;
 
+  const SERIE = PN.serieAno(D.emissoes, ano, hojeISO());
   P.innerHTML = cab + `
-    <div class="numeros" style="margin-top:10px">
-      <button class="num destaque" id="dreRes" aria-label="Ver o DRE linha a linha"><div class="l">Resultado da empresa</div><div class="v" style="color:${res < 0 ? 'var(--alerta)' : 'inherit'}">${brlS(brl2, res)}</div><div class="d">${rec ? 'margem final de ' + pct(res / rec * 100) : 'sem vendas no período'}</div></button>
-      <button class="num" id="dreVendas"><div class="l">Vendas</div><div class="v">${brl2(rec)}</div><div class="d">${E.length} ${E.length === 1 ? 'emissão' : 'emissões'}${mesModo ? ', ver a lista' : ', ver por mês'}</div></button>
+    <div class="rs">
+      ${PN.topo({ brl, lb, rec, n: E.length, comp: mesModo ? PN.comparar(D.emissoes, mes, hojeISO()) : null, verReceber: ctx.verReceber, verPagar: ctx.verPagar })}
+      ${PN.grafico(SERIE)}
+      ${PN.liquido({ brl, lb, res, itens: [['Equipe', sal + comPg, 'sal'], ['Despesas fixas e avulsas', fix + avu, 'fix'], ['Imposto', imp, 'imp'], ['Parceiros', rep, 'rep'], ['Juros de empréstimos', jur, 'jur']] })}
+      ${mesModo ? PN.movCaixa(mes) : ''}
     </div>
-    <section class="bloco dre" id="dreTab"><h2>DRE ${mesModo ? 'de ' + mesNome(mes).toLowerCase() : 'de ' + ano}</h2>
+    <details class="gsec" id="dreCompleto" ${ABERTOS.size || ROLAR ? 'open' : ''} style="margin-top:14px"><summary><span>DRE completo<small>Linha a linha, com o detalhe de cada valor</small></span></summary>
+    <section class="dre" id="dreTab"><h2>DRE ${mesModo ? 'de ' + mesNome(mes).toLowerCase() : 'de ' + ano}</h2>
       <div class="sub" style="margin:-4px 0 6px">Toque em cada linha para ver o detalhe.</div>
       ${linha('rec', 'Receita das vendas', rec)}${linha('cus', '(−) Custo das emissões', -cus)}${tot('= Lucro bruto', lb)}
       ${linha('imp', '(−) Imposto', -imp)}${linha('rep', '(−) Parceiros', -rep)}${tot('= Margem de contribuição', margem)}
       ${linha('sal', '(−) Salários fixos', -sal)}${linha('cpg', '(−) Comissões do time', -comPg)}${linha('fix', '(−) Despesas fixas', -fix)}${linha('avu', '(−) Despesas avulsas', -avu)}${jur ? linha('jur', '(−) Juros de empréstimos', -jur) : ''}
-      <div class="lin forte"><span>= Resultado da empresa</span><span style="color:${res < 0 ? 'var(--alerta)' : 'var(--verde)'}">${brlS(brl2, res)}</span></div>
+      <div class="lin forte"><span>= Lucro líquido</span><span style="color:${res < 0 ? 'var(--alerta)' : 'var(--verde)'}">${brlS(brl2, res)}</span></div>
       <div class="sub" style="margin-top:8px">Vendas, custos e impostos contam no mês da venda. O time entra pelo que é pago no mês: o fechamento do mês anterior (salário fixo + comissões 50/50), pago no dia 5. Até setembro/2026, o DRE mostra salário e comissão do próprio mês.</div>
-    </section>
+    </section></details>
     ${porMes}${avulsas}`;
   ligarTopo();
-  $('dreRes').onclick = () => rolarAte($('dreTab'));
+  // meta, a receber, a pagar e movimentações chegam depois, cada um no seu lugar, sem redesenhar a tela
+  const naTela = () => ctx.aba() === 'dre' && ctx.mes() === mes && (MODO === 'mes') === mesModo && P.contains(RS);
+  const RS = P.querySelector('.rs');
+  async function completar() {
+    if (mesModo && ctx.meta) ctx.meta(mes).then(emp => {
+      const m = emp && PN.alvoMeta(emp, lb), h = naTela() && RS.querySelector('.rs-hero');
+      if (m && h) h.insertAdjacentHTML('beforeend', PN.barraMeta(m, lb, brl));
+    }).catch(() => {});
+    const K = await ctx.contas().catch(() => ({})); if (!naTela()) return;
+    const q = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+    PN.preencher($('rsReceber'), K.receber ? brl(K.receber.valor) : null, K.receber ? q(K.receber.n, 'item em aberto', 'itens em aberto') : 'abra Contas para ver');
+    PN.preencher($('rsPagar'), K.pagar ? brl(K.pagar.valor) : null, !K.pagar ? 'abra Contas para ver' : K.pagar.atrasado ? 'Atrasado ' + brl(K.pagar.atrasado) : K.pagar.semana ? q(K.pagar.semana, 'conta vence', 'contas vencem') + ' em 7 dias' : 'nada vence em 7 dias', K.pagar && K.pagar.atrasado);
+    if (!mesModo) return;
+    const { data } = await sb.from('recebimentos_cliente').select('emissao_id,valor,recebido_em,forma').is('arquivado_em', null).limit(5000);
+    if (naTela()) PN.desenharMov($('rsMov'), PN.movimentos({ emissoes: D.emissoes, recebimentos: data || [], pagos: K.pagos || [], mes }), brl2, esc);
+  }
+  PN.ligarGrafico(P, SERIE, mesModo ? +mes.slice(5, 7) - 1 : null, brl, (k) => { MODO = 'mes'; ctx.setMes(k); tela(P, ctx); scrollTo(0, 0); });
+  // tocar num desconto abre o DRE completo na linha dele
+  const abrirLinha = (k) => { const d = P.querySelector(`details.dreDet[data-k="${k}"]`); $('dreCompleto').open = true; if (d) { d.open = true; ABERTOS.add(k); rolarAte(d); } };
+  P.querySelectorAll('[data-rsk]').forEach(b => b.onclick = () => abrirLinha(b.dataset.rsk));
+  if ($('rsReceber')) $('rsReceber').onclick = () => ir('receber');
+  if ($('rsPagar')) $('rsPagar').onclick = () => ir('pagar');
   // vendas do mês: a lista de emissões; no ano, a receita aberta mês a mês
-  $('dreVendas').onclick = () => { if (mesModo && ctx.irVendas) { ctx.irVendas(); return; } const d = P.querySelector('details.dreDet[data-k="rec"]'); if (d) { d.open = true; ABERTOS.add('rec'); rolarAte(d); } };
+  $('dreVendas').onclick = () => { if (mesModo && ctx.irVendas) { ctx.irVendas(); return; } abrirLinha('rec'); };
   if (ROLAR) { const d = P.querySelector(`details.dreDet[data-k="${ROLAR}"]`); ROLAR = null; if (d) setTimeout(() => rolarAte(d), 60); }
   P.querySelectorAll('details.dreDet').forEach(d => d.ontoggle = () => { if (d.open) ABERTOS.add(d.dataset.k); else ABERTOS.delete(d.dataset.k); });
   P.querySelectorAll('[data-mesdre]').forEach(b => b.onclick = () => { MODO = 'mes'; ctx.setMes(b.dataset.mesdre); tela(P, ctx); scrollTo(0, 0); });
+  completar();
   if ($('irCustos')) $('irCustos').onclick = (e) => { e.preventDefault(); ir('custos'); };
   if ($('irComp')) $('irComp').onclick = (e) => { e.preventDefault(); ir('compromissos'); };
   if ($('abrirDesp')) $('abrirDesp').onclick = () => { $('fDesp').hidden = !$('fDesp').hidden; };
