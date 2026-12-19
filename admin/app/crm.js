@@ -81,23 +81,45 @@ export function abrir(id) { PID = id; VISTA = id ? 'ficha' : 'lista'; }
 export function corrigirOrigem(id) { abrir(id); ABRIR_ORIGEM = !!id; }
 // pedaço do endereço da tela aberta (para o voltar do celular voltar para a ficha certa)
 // resumo que aparece no topo da ficha única: aniversário, cliente desde e viagens (como comprador ou passageiro)
-export function resumoPessoa(D, p) {
-  if (!p) return '';
+// viagens da pessoa (como comprador ou passageiro), da mais nova para a mais antiga; cancelada não conta
+function viagensDe(D, p) {
   const fora = (e) => /CANCELAD|CANCELAMENTO|AJUSTE/.test(String(e.observacoes || ''));
   const ids = new Set((D.emissoes || []).filter(e => e.pessoa_id === p.id && !fora(e)).map(e => e.id));
   (D.reunioes || []).forEach(r => (r.itens || []).forEach(x => { if (x.planilha_id && (x.pax || []).some(q => q && q.pessoa_id === p.id)) ids.add(x.planilha_id); }));
   const em = (D.emissoes || []).filter(e => ids.has(e.id) && !fora(e));
   // ida e volta com fornecedores diferentes: os blocos do mesmo card são uma viagem só
   const grp = new Map(); (D.reunioes || []).forEach(r => (r.itens || []).forEach(x => { if (x && x.grupo && x.planilha_id) grp.set(String(x.planilha_id), r.id + ':' + x.grupo); }));
-  const viagens = new Set(em.filter(e => /passag|pacote|corporativo/i.test(String(e.servico_app || e.servico || ''))).map(e => grp.get(String(e.id)) || String(e.id))).size;
+  const V = new Map();
+  em.filter(e => /passag|pacote|corporativo/i.test(String(e.servico_app || e.servico || ''))).forEach(e => { const k = grp.get(String(e.id)) || String(e.id); V.set(k, (V.get(k) || []).concat(e)); });
+  const quando = (L) => L.map(e => e.data_ida || e.data_volta || '').filter(Boolean).sort()[0] || '';
+  return { em, viagens: [...V.values()].sort((a, b) => quando(b).localeCompare(quando(a))) };
+}
+const htm = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// linha de uma emissão (ou de uma viagem com mais de uma): toca e abre a emissão; sem acesso a emissões, só mostra
+function linhaEmissao(L, abre, dir = '') {
+  const rota = L.map(e => [e.origem, e.destino].filter(Boolean).join(' → ') || e.produto || serv(e)).join(' · ');
+  const ida = L.map(e => e.data_ida).filter(Boolean).sort()[0], volta = L.map(e => e.data_volta).filter(Boolean).sort().pop();
+  const s = [ida && dataBR(ida), volta && 'volta ' + dataBR(volta)].filter(Boolean).join(' · ') || 'sem data do voo';
+  const miolo = `<span style="flex:1;min-width:0;white-space:normal">${htm(rota)}<small style="display:block;color:var(--tinta-3)">${s}</small></span><span>${dir}${abre ? '<span class="seta">›</span>' : ''}</span>`;
+  return abre ? `<button type="button" class="lin" data-em="${htm(L[0].id)}" style="align-items:center;min-height:52px">${miolo}</button>` : `<div class="lin">${miolo}</div>`;
+}
+// os quadros da ficha abrem o detalhe ao tocar (vale na aba Dados e compras e na aba Gestão de Milhas)
+document.addEventListener('click', (ev) => {
+  const q = ev.target.closest('[data-abre-viagens]'); if (q) { const c = document.getElementById('listaViagens'); if (c) { c.hidden = !c.hidden; q.setAttribute('aria-expanded', String(!c.hidden)); } return; }
+  const c = ev.target.closest('[data-abre-compras]'); if (c) { const d = document.getElementById('jaComprou'); if (d) { d.open = true; d.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } return; }
+  const e = ev.target.closest('#listaViagens [data-em], #jaComprou [data-em]'); if (e) location.hash = '#emissoes/' + e.dataset.em;
+});
+export function resumoPessoa(D, p, abre = false) {
+  if (!p) return '';
+  const { em, viagens } = viagensDe(D, p), n = viagens.length;
   const desde = em.map(e => String(e.data_negociacao || '')).filter(Boolean).sort()[0];
   let aniv = '';
   // data completa (dado de emissão), com a idade ao lado
   if (p.nascimento) aniv = `${dataBR(p.nascimento)} (${idade(p.nascimento)} anos)`;
   const it = [aniv && `<div class="num"><div class="l">Nascimento</div><div class="v" style="font-size:17px">${aniv}</div></div>`,
     `<div class="num"><div class="l">Cliente desde</div><div class="v" style="font-size:17px">${desde ? desde.slice(5, 7) + '/' + desde.slice(0, 4) : '-'}</div></div>`,
-    `<div class="num"><div class="l">Viagens com a Maktub</div><div class="v" style="font-size:17px">${viagens}</div></div>`].filter(Boolean);
-  return `<div class="numeros" style="margin-top:10px">${it.join('')}</div>`;
+    n ? `<button type="button" class="num" data-abre-viagens aria-expanded="false" aria-controls="listaViagens"><div class="l">Viagens com a Maktub</div><div class="v" style="font-size:17px">${n}</div></button>` : '<div class="num"><div class="l">Viagens com a Maktub</div><div class="v" style="font-size:17px">0</div></div>'].filter(Boolean);
+  return `<div class="numeros" style="margin-top:10px">${it.join('')}</div>${n ? `<section class="card" id="listaViagens" style="margin-top:8px" hidden>${viagens.map(L => linhaEmissao(L, abre)).join('')}</section>` : ''}`;
 }
 // abas da ficha única: dados e compras (Clientes) e, para quem é da Gestão, a carteira
 export const abasFicha = (atual) => `<div class="seg" id="fichaAbas" style="margin-top:10px"><button type="button" data-fa="dados" class="${atual === 'dados' ? 'on' : ''}">Dados e compras</button><button type="button" data-fa="gestao" class="${atual === 'gestao' ? 'on' : ''}">Gestão de Milhas</button></div>`;
@@ -242,12 +264,13 @@ function telaFicha(P, X) {
   const lin = (l, v) => v ? `<div class="lin"><span>${l}</span><span style="white-space:normal;text-align:right">${v}</span></div>` : '';
   const soNegocio = !ehCliente(D, p) && !ehLead(D, p) && !(p.papeis || []).includes('passageiro');
   const faltam = soNegocio ? [] : [!p.nascimento && 'nascimento', verDocs && !(doc && doc.cpf) && 'CPF'].filter(Boolean);
+  const tg = r.n ? 'button type="button" data-abre-compras' : 'div', tf = r.n ? 'button' : 'div'; // sem compra, o quadro não tem o que abrir
   P.innerHTML = `
     <button class="voltar" id="voltar">‹ Clientes</button>
     <div class="tit-zap"><h1 class="titulo" style="margin-top:6px">${esc(p.nome)}</h1>${zap ? `<a class="zapico" href="${esc(zap)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(p.nome)}">${X.ZAP}</a>` : ''}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${rotulos(D, p).map((t, i) => `<span class="tag ${i === 0 && ehCliente(D, p) ? 'ok' : t === 'Gestão' ? 'ouro' : ''}">${esc(t)}</span>`).join('')}${diasAniv !== null && diasAniv <= 7 ? `<span class="tag alerta">${diasAniv === 0 ? 'Aniversário hoje' : 'Aniversário em ' + diasAniv + (diasAniv === 1 ? ' dia' : ' dias')}</span>` : ''}</div>
     ${p.cliente_id && pode('gestao') ? abasFicha('dados') : ''}
-    ${resumoPessoa(D, p)}
+    ${resumoPessoa(D, p, verDocs)}
     <div class="botoes4" style="margin-top:12px">
       <button class="sec" id="novaCot">Nova cotação</button>
       <button class="sec" id="linkCad">Link de cadastro</button>
@@ -256,12 +279,12 @@ function telaFicha(P, X) {
     ${MSG ? `<div class="config" style="margin-top:10px">${MSG}</div>` : ''}
     ${faltam.length ? `<div class="sub" style="color:var(--alerta)">Falta ${faltam.join(' e ')} para emitir. Mande o link de cadastro para o cliente preencher.</div>` : ''}
     ${soNegocio ? '' : `<div class="numeros" style="margin-top:12px">
-      ${verValor(X) ? `<div class="num destaque"><div class="l">Investimento</div><div class="v">${brlC(r.total)}</div><div class="d">${r.n} ${r.n === 1 ? 'emissão' : 'emissões'}</div></div>` : `<div class="num destaque"><div class="l">Compras</div><div class="v">${r.n}</div><div class="d">${r.ultima ? 'última viagem ' + new Date(r.ultima + 'T12:00:00').toLocaleDateString('pt-BR') : 'nenhuma ainda'}</div></div>`}
-      ${verValor(X) ? `<div class="num"><div class="l">Ticket médio</div><div class="v">${r.n ? brlC(r.ticket) : '-'}</div><div class="d">por emissão</div></div>` : ''}
+      ${verValor(X) ? `<${tg} class="num destaque"><div class="l">Investimento</div><div class="v">${brlC(r.total)}</div><div class="d">${r.n} ${r.n === 1 ? 'emissão' : 'emissões'}</div></${tf}>` : `<${tg} class="num destaque"><div class="l">Compras</div><div class="v">${r.n}</div><div class="d">${r.ultima ? 'última viagem ' + new Date(r.ultima + 'T12:00:00').toLocaleDateString('pt-BR') : 'nenhuma ainda'}</div></${tf}>`}
+      ${verValor(X) ? `<${tg} class="num"><div class="l">Ticket médio</div><div class="v">${r.n ? brlC(r.ticket) : '-'}</div><div class="d">por emissão</div></${tf}>` : ''}
     </div>`}
     ${(p.papeis || []).includes('fornecedor') && verValor(X) ? (() => { const k = norm(p.nome), em = (D.emissoes || []).filter(e => norm(e.fornecedor) === k && (+e.custo || 0) > 0), ap = em.filter(e => !e.pago_fornecedor), sm = (L) => L.reduce((t, e) => t + (+e.custo || 0), 0);
       return `<section class="bloco"><h2>Como fornecedor</h2><div class="lin"><span>Compras da Maktub</span><span>${em.length} · ${brlC(sm(em))}</span></div><div class="lin"><span>A pagar</span><span style="color:${ap.length ? 'var(--alerta)' : 'inherit'}">${ap.length ? ap.length + ' · ' + brlC(sm(ap)) : 'nada'}</span></div>${ap.length && X.irPagar ? '<button class="sec" type="button" id="irPagarF" style="width:100%;margin-top:8px">Ver e pagar ›</button>' : ''}</section>`; })() : ''}
-    ${(() => { const em = (D.emissoes || []).filter(e => e.pessoa_id === p.id); const g = {}; em.forEach(e => { const k = serv(e); g[k] = g[k] || { n: 0, v: 0 }; g[k].n++; g[k].v += Number(e.valor_receber) || 0; }); const L = Object.entries(g).sort((a, b) => b[1].v - a[1].v); return L.length ? `<section class="bloco"><h2>O que já comprou</h2>${L.map(([k, x]) => `<div class="lin"><span>${esc(k)}</span><span>${verValor(X) ? brlC(x.v) + ' · ' : ''}${x.n}</span></div>`).join('')}</section>` : ''; })()}
+    ${(() => { const em = (D.emissoes || []).filter(e => e.pessoa_id === p.id); const g = {}; em.forEach(e => { const k = serv(e); g[k] = g[k] || { n: 0, v: 0 }; g[k].n++; g[k].v += Number(e.valor_receber) || 0; }); const L = Object.entries(g).sort((a, b) => b[1].v - a[1].v); return L.length ? `<section class="bloco" id="jaComprou"><h2>O que já comprou</h2>${L.map(([k, x]) => `<div class="lin" style="font-weight:600"><span>${esc(k)}</span><span>${verValor(X) ? brlC(x.v) + ' · ' : ''}${x.n}</span></div>${em.filter(e => serv(e) === k).sort((a, b) => String(b.data_negociacao || '').localeCompare(String(a.data_negociacao || ''))).map(e => linhaEmissao([e], verDocs, verValor(X) ? brlC(e.valor_receber) : '')).join('')}`).join('')}</section>` : ''; })()}
 
     <section class="bloco"><h2>Contato</h2>
       ${lin('Apelido', esc(p.apelido))}${lin('Celular', esc(p.celular))}${lin('E-mail', esc(p.email))}${lin('Instagram', esc(p.instagram))}
@@ -355,7 +378,6 @@ function telaFicha(P, X) {
   P.querySelectorAll('[data-at]').forEach(b => b.onclick = () => X.abrirAtendimento(b.dataset.at));
   P.querySelectorAll('[data-dgcp]').forEach(b => b.onclick = () => X.copiarDiag && X.copiarDiag(b.dataset.dgcp));
   P.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => X.abrirReuniao(b.dataset.ag));
-  P.querySelectorAll('[data-em]').forEach(b => b.onclick = () => { location.hash = '#emissoes/' + b.dataset.em; });
   let tipo = 'familia';
   $('vTipo').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tipo = b.dataset.v; [...$('vTipo').children].forEach(x => x.classList.toggle('on', x === b)); };
   P.querySelectorAll('[data-desv]').forEach(b => b.onclick = async () => {
