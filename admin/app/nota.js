@@ -34,6 +34,12 @@ export function botao(e, { esc, admin, deveForn }) {
   return b('emitir', n && n.status === 'error' ? '!' : '+', n && n.status === 'error' ? 'Nota recusada: corrigir' : cancelada ? 'Emitir nota nova' : teste ? 'Emitir de novo (a anterior foi teste)' : 'Emitir nota fiscal', n && n.status === 'error' ? 'conf' : '');
 }
 
+// vendas cuja nota devia ter saído e parou: a emissão automática deu um motivo ou a prefeitura recusou
+export const paradas = (L) => !NOTAS || MODO === 'simulacao' ? [] : (L || []).filter(e => e.pago && !e.nota_gerada).map(e => {
+  const n = NOTAS[e.id], m = (FILA[e.id] || {}).motivo;
+  return n && n.status === 'error' ? { e, motivo: 'Recusada: ' + (n.erro || 'sem detalhe') } : m && !(n && rotulo(n)) ? { e, motivo: m } : null;
+}).filter(Boolean);
+
 async function chamar(sb, body) {
   const { data, error } = await sb.functions.invoke('nota-fiscal', { body });
   if (error) { let m = error.message; try { m = (await error.context.json()).erro || m; } catch (_) {} throw new Error(m); }
