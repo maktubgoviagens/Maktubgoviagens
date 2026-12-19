@@ -1185,6 +1185,7 @@ a.cal-ok{text-decoration:none;display:inline-flex;align-items:center}
 .ini-txt{display:block;font-size:18px;line-height:1.4;color:var(--tinta)}
 .ini-txt b{color:var(--verde)}
 .ini-card .cb-olho{margin:6px 0 0;padding:4px 0}
+.ini-res{display:block;margin-top:6px;min-height:44px;padding:0;background:none;border:0;font-size:16px;font-weight:500;color:var(--verde);text-align:left;text-decoration:underline;text-decoration-color:var(--dourado-claro);text-underline-offset:4px;cursor:pointer}
 .ini-lista{display:none;margin-top:8px}
 .ini-lista.aberta{display:block}
 @media (min-width:1024px){.ini-lista:not([hidden]){display:block}#iniHoje i{display:none}}
@@ -2495,7 +2496,8 @@ function blocoMesInicio(m, mesTxt) {
     const metas = [e.lucro_meta1, e.lucro_meta2, e.lucro_meta3, e.lucro_meta4].map(Number).filter(x => x > 0), alvo = metas.find(x => +e.lucro < x) || metas[metas.length - 1], nAlvo = alvo ? metas.indexOf(alvo) + 1 : 0;
     return `<div class="ini-card" id="iniMes" role="button" tabindex="0">${rot}<b class="ini-num"><span class="cb-valor">${brl(+e.lucro || 0)}</span></b>
       <small>de lucro bruto${alvo ? ` · <b>${pct(Math.round((+e.lucro || 0) / alvo * 1000) / 10)}</b> da meta ${nAlvo} de <span class="cb-valor">${brl(alvo)}</span>` : ' · sem meta definida'}</small>
-      <button type="button" class="cb-olho" id="iniOlho">${cbOlho() ? 'Mostrar valores' : 'Esconder valores'}</button><i>›</i></div>`;
+      <button type="button" class="cb-olho" id="iniOlho">${cbOlho() ? 'Mostrar valores' : 'Esconder valores'}</button>
+      <button type="button" class="ini-res" id="iniRes">Ver o resultado da empresa</button><i>›</i></div>`;
   }
   // quem tem a chave das metas em reais recebe os valores; na tela da gerente vira só a porcentagem
   const pr = (meta) => +meta > 0 ? Math.round((+e.lucro || 0) / +meta * 1000) / 10 : null;
@@ -2732,7 +2734,7 @@ function telaInicioAntigo(P) {
     </div></div>`;
   $('iniHoje').onclick = () => { if (totalHoje) $('iniLista').classList.toggle('aberta'); };
   $('iniGarg').onclick = () => ir('reunioes', () => { if (garg) RE_ETC = garg.etapa; });
-  if ($('iniMes')) $('iniMes').onclick = (e) => { if (e.target.closest('#iniOlho')) return; ir(ADMIN ? 'empresa' : 'metas'); };
+  if ($('iniMes')) $('iniMes').onclick = (e) => { if (e.target.closest('#iniOlho')) return; if (e.target.closest('#iniRes')) { ir('dre'); return; } ir(ADMIN ? 'empresa' : 'metas'); };
   if ($('iniOlho')) $('iniOlho').onclick = () => { const on = !cbOlho(); try { localStorage.setItem('olhoValores', on ? '1' : '0'); } catch (_) {} document.body.classList.toggle('sem-valores', on); $('iniOlho').textContent = on ? 'Mostrar valores' : 'Esconder valores'; };
   document.body.classList.toggle('sem-valores', cbOlho());
   P.querySelectorAll('.pend button[data-i]').forEach(b => b.onclick = () => { if ($('iniDetD')) $('iniDetD').open = true; itens[b.dataset.i][2](); });
@@ -6356,7 +6358,7 @@ function telaFinanceiro(P) {
       <button class="num" data-fin="comissoes"><div class="l">Comissões</div><div class="v">${brlC(soma(L, 'comissao'))}</div><div class="d">geradas ${FIN_MODO === 'ano' ? 'no ano' : 'no mês'}, pagas 50/50</div></button>
       <button class="num" data-fin="rep"><div class="l">Parceiros</div><div class="v">${brlC(soma(L, 'repasse'))}</div><div class="d">remuneração de indicações</div></button>
     </div>
-    ${pode('dre') ? '<div class="pend" style="margin-top:12px"><button data-irdre><span>DRE da empresa: geral e detalhado</span><span class="seta">›</span></button></div>' : ''}
+    ${pode('dre') ? '<div class="pend" style="margin-top:12px"><button data-irdre><span>Resultado da empresa: lucro, gráfico e DRE completo</span><span class="seta">›</span></button></div>' : ''}
     ${meses}
     <section class="bloco"><h2>Lucro líquido por serviço</h2>${barras(Object.entries(porServ).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, Math.round(v)]), 'ouro')}</section>
     <section class="bloco"><h2>Por vendedor</h2>${Object.keys(porVend).length ? Object.entries(porVend).sort((a, b) => b[1].v - a[1].v).map(([k, x]) => `<button class="lin" data-vend="${k || 'sem'}" style="align-items:flex-start"><span>${esc(nomeTime(k) || 'Sem vendedor')} · ${x.n} emiss${x.n === 1 ? 'ão' : 'ões'}<small style="display:block;color:var(--tinta-3);font-size:12px;margin-top:2px">lucro bruto ${brl2(x.b)} · comissão ${brl2(x.c)}</small></span><span>${brl2(x.v)}<b class="seta">›</b></span></button>`).join('') : '<div class="vazio">Sem emissões.</div>'}<div class="sub">Valor à direita: total vendido. Toque para ver as vendas.</div></section>
@@ -7283,7 +7285,7 @@ const MAIS_GRUPOS = () => [
   ['Números', [['empresa', 'Painel da empresa: números, metas e atalhos'], ['indicacoes', 'Indicações e origem dos clientes'], ['metas', 'Metas do mês'], ['site', 'Números do site'], ['atividades', ADMIN || GER() ? 'Atividades da equipe e tempo por etapa' : 'Minhas atividades e tempos']]],
   ['Clientes', [['crm', 'Clientes: fichas, família e cadastro', ADMIN ? (D.dups || []).length : 0], ['origens', 'Origens para marcar', IND.pendentes(ctxIND())], ['clientes', 'Carteira da Gestão'], ['cartoesbase', 'Base de cartões']]],
   ['Vendas', [['reunioes', 'Comercial: funil e atendimentos'], ['cotador', 'Cotações'], ['leads', 'Leads do site', LE_NOVOS()], ['fornecedores', 'Hotéis e serviços'], ['acervo', 'Acervo de viagens: destinos e roteiros'], ['emissoes', 'Emissões'], ['agenda', 'Agenda da operação']]],
-  ['Dinheiro', [['financeiro', 'Financeiro das vendas'], ['pagar', 'Contas: o que entra e o que sai'], ['conferir', 'Comprovantes para conferir'], ['compromissos', 'Contas a pagar: salários e contas'], ['caixa', 'Investimentos e caixa'], ['dre', 'DRE da empresa: geral e detalhado'], ['custos', 'Salários e despesas fixas'], ['comissoes', 'Comissões'], ['afiliados', 'Afiliados: indicações, comissões e pagamentos'], ['comissao', 'Minha comissão']]],
+  ['Dinheiro', [['dre', 'Resultado da empresa: lucro, gráfico e DRE completo'], ['financeiro', 'Financeiro das vendas'], ['pagar', 'Contas: o que entra e o que sai'], ['conferir', 'Comprovantes para conferir'], ['compromissos', 'Contas a pagar: salários e contas'], ['caixa', 'Investimentos e caixa'], ['custos', 'Salários e despesas fixas'], ['comissoes', 'Comissões'], ['afiliados', 'Afiliados: indicações, comissões e pagamentos'], ['comissao', 'Minha comissão']]],
   ['Equipe', [['acessos', 'Equipe e acessos'], ['avisos', 'Avisos no celular, Telegram e WhatsApp', ADMIN ? avisosNovos().length : 0]]],
   ['Marketing', [['marketing', 'Marketing: posts, aprovação e estratégia']]]
 ];
@@ -7294,11 +7296,11 @@ const LE_NOVOS = () => pode('leads') ? leadsSemResposta().length : 0;
 /* Mais: busca, o que pede atenção e as áreas fechadas. Cada área abre a própria lista. */
 const MAIS_CURTO = { empresa: 'empresa', indicacoes: 'indicações', metas: 'metas', site: 'site', atividades: 'atividades', crm: 'fichas', origens: 'origens', clientes: 'carteira da Gestão', cartoesbase: 'base de cartões',
   reunioes: 'comercial', cotador: 'cotações', leads: 'leads', fornecedores: 'hotéis', acervo: 'acervo', emissoes: 'emissões', agenda: 'agenda', financeiro: 'financeiro', receber: 'receber', pagar: 'contas',
-  conferir: 'comprovantes', compromissos: 'contas a pagar', caixa: 'caixa', dre: 'DRE', custos: 'salários', comissoes: 'comissões', afiliados: 'afiliados', equipe: 'percentual e regras', comissao: 'minha comissão', acessos: 'acessos', avisos: 'avisos', marketing: 'posts, aprovação e estratégia' };
+  conferir: 'comprovantes', compromissos: 'contas a pagar', caixa: 'caixa', dre: 'resultado e DRE', custos: 'salários', comissoes: 'comissões', afiliados: 'afiliados', equipe: 'percentual e regras', comissao: 'minha comissão', acessos: 'acessos', avisos: 'avisos', marketing: 'posts, aprovação e estratégia' };
 // nomes curtos no menu lateral do computador
 const NAV_CURTO = { avisos: 'Avisos', atividades: 'Atividades', indicacoes: 'Indicações', crm: 'Fichas de clientes', acessos: 'Equipe e acessos', marketing: 'Marketing' };
 const maisJuntar = (L) => { const j = L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' e ' + L[L.length - 1]; return j ? j[0].toUpperCase() + j.slice(1) : ''; };
-// "DRE da empresa: geral e detalhado" vira título e linha de apoio
+// "Resultado da empresa: lucro, gráfico e DRE completo" vira título e linha de apoio
 const maisPartes = (t) => { const [a, ...b] = String(t).split(': '); const r = b.join(': '); return [a, r ? r[0].toUpperCase() + r.slice(1) : '']; };
 // itens da conta e do arquivo (fora das áreas comuns)
 function maisConta() {
@@ -7452,7 +7454,7 @@ let EMP_TOP = 'fat', PNL_PER = 'mes', PNL_REF = null, PNL_ABA = 'vendas', PNL_CO
 const EMP_GRUPOS = [['Dinheiro', ['dre', 'compromissos', 'caixa', 'financeiro', 'receber', 'pagar', 'conferir', 'metas', 'custos', 'comissoes', 'afiliados', 'comissao']], ['Comercial', ['indicacoes', 'leads', 'cotador', 'fornecedores', 'acervo']], ['Equipe', ['atividades', 'acessos', 'avisos']], ['Marketing', ['marketing']], ['Site', ['site']], ['Sócios', ['opmilhas']]];
 function itensEmpresa() {
   return [
-    ['fornecedores', 'Hotéis e serviços'], ['dre', 'DRE da empresa: geral e detalhado'], ['compromissos', 'Contas a pagar: salários e contas'], ['caixa', 'Investimentos e caixa'], ['financeiro', 'Financeiro das vendas'], ['pagar', 'Contas: o que entra e o que sai'], ['conferir', 'Comprovantes para conferir'], ['metas', 'Metas do mês'], ['custos', 'Salários e despesas fixas'],
+    ['fornecedores', 'Hotéis e serviços'], ['dre', 'Resultado da empresa: lucro, gráfico e DRE completo'], ['compromissos', 'Contas a pagar: salários e contas'], ['caixa', 'Investimentos e caixa'], ['financeiro', 'Financeiro das vendas'], ['pagar', 'Contas: o que entra e o que sai'], ['conferir', 'Comprovantes para conferir'], ['metas', 'Metas do mês'], ['custos', 'Salários e despesas fixas'],
     ['comissoes', 'Comissões'], ['afiliados', 'Afiliados: indicações, comissões e pagamentos'], ['acessos', 'Equipe e acessos'], ['leads', 'Leads do site'], ['site', 'Números do site'],
     ['marketing', 'Marketing: posts, aprovação e estratégia'], ['acervo', 'Acervo de viagens: destinos e roteiros'], ['cotador', 'Cotações'], ['opmilhas', 'Operação de milhas dos sócios'], ['avisos', 'Avisos no celular, Telegram e WhatsApp'], ['comissao', 'Minha comissão'], ['indicacoes', 'Indicações e origem dos clientes'], ['atividades', ADMIN || GER() ? 'Atividades da equipe e tempo por etapa' : 'Minhas atividades e tempos']
   ].filter(([k]) => podeAba(k) && !(k === 'compromissos' && podeAba('pagar')) && !(k === 'conferir' && podeAba('pagar')) && !(ADMIN && k === 'comissao') && !(!ADMIN && k === 'marketing'));
