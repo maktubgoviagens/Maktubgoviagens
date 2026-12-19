@@ -1322,6 +1322,23 @@ a.cal-ok{text-decoration:none;display:inline-flex;align-items:center}
 .rs-movcab{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.rs-filtro{display:flex;gap:8px}.rs-filtro button{min-height:44px;padding:0 16px;border:1px solid rgba(27,67,50,.3);border-radius:999px;background:none;font-size:16px;color:var(--verde);cursor:pointer}.rs-filtro button.on{background:var(--verde);color:var(--creme)}
 .rs-ml{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--linha)}.rs-ml>i{width:36px;height:36px;flex:none;border-radius:50%;background:rgba(27,67,50,.08);display:flex;align-items:center;justify-content:center;font-style:normal;color:var(--verde)}.rs-ml>span{flex:1;min-width:0}.rs-ml b{display:block;font-weight:500;font-size:16px;line-height:1.3;overflow-wrap:anywhere}.rs-ml small{display:block;font-size:14px;line-height:1.35;color:var(--tinta-2)}.rs-ml strong{font-size:16px;font-weight:600;color:var(--verde);white-space:nowrap}.rs-ml.sai strong,.rs-ml.sai>i{color:var(--alerta)}
 @media (min-width:1024px){.rs{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}.rs-kpis,.rs-mov{grid-column:1/-1}.rs-kpis{grid-template-columns:1.3fr 1fr 1fr 1fr}.rs-hero,.rs-vend{grid-column:auto}.rs-v{font-size:28px}.rs-graf{display:flex;flex-direction:column}.rs-plot{flex:1;min-height:300px}.rs-mc{display:inline}.rs-mi{display:none}}
+/* Início enxuto */
+.ck-topo{margin-top:14px;background:var(--branco);border:1px solid var(--linha);border-radius:12px;padding:16px}
+.ck-topo.tem{border:2px solid var(--alerta)}
+.ck-topo h2{display:flex;justify-content:space-between;align-items:center;gap:8px;font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:600;line-height:1.1;color:var(--verde)}
+.ck-topo h2 b{font-family:'Jost',sans-serif;font-size:14px;font-weight:600;color:var(--branco);background:var(--alerta);border-radius:999px;padding:5px 12px}
+.ck-topo p{font-size:16px;color:var(--tinta-2);margin-top:6px}.ck-topo p b{font-weight:600;color:var(--verde)}
+.ck-topo .ev{border-radius:12px}.ck-topo .ev .ck{min-height:44px;padding:0 16px;font-size:16px;border-radius:12px;border-color:var(--verde);color:var(--verde);font-weight:500}
+.ck-sub{font-size:14px;color:var(--alerta);font-weight:600;margin:12px 0 6px}
+.ck-hr{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;margin-top:10px;padding:10px 0 0;background:none;border:0;border-top:1px solid var(--linha);text-align:left;font-size:14px;line-height:1.4;color:var(--tinta-2);cursor:pointer}.ck-hr.alerta b{color:var(--alerta);font-weight:600}
+.hj{background:var(--branco);border:1px solid var(--linha);border-radius:12px;overflow:hidden}
+.hj-l{display:flex;align-items:center;gap:8px;padding:0 14px 0 0;border-top:1px solid var(--linha)}.hj-l:first-child{border-top:0}
+.hj-t{flex:1;min-width:0;min-height:52px;padding:11px 0 11px 14px;background:none;border:0;text-align:left;font-size:16px;line-height:1.35;color:var(--verde);cursor:pointer;overflow-wrap:anywhere}
+.hj-t small{display:block;font-size:14px;color:var(--tinta-2);margin-top:2px}.hj-t small.al{color:var(--alerta)}.hj-h{font-weight:600}
+.hj-n{flex:none;min-width:30px;text-align:center;font-size:16px;font-weight:600;color:var(--tinta-2)}.hj-n.al{color:var(--alerta)}
+.ini-mes{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;margin-top:16px;padding:14px;background:var(--creme-2);border:1px solid var(--linha);border-radius:12px;text-align:left;font-size:16px;color:var(--verde);cursor:pointer}.ini-mes b{font-weight:600}.ini-mes small{display:block;font-size:14px;color:var(--tinta-2);margin-top:2px}
+#faixaPush.ck{background:var(--alerta);color:#fff;border:0;border-radius:12px;padding:14px;font-size:16px}#faixaPush.ck b{color:#fff}#faixaPush.ck .zap{background:var(--creme);color:var(--verde);min-height:44px;font-size:16px;font-weight:500}
+@media (min-width:1024px){.ck-topo,.hj,.hj-tit,.ini-mes,#iniDepois{max-width:860px}}
 </style>
 </head>
 <body>
@@ -1590,7 +1607,7 @@ let ABA = 'inicio', DIAS = 30, LSUB = 'leads', FILTRO = 'todos', BUSCA = '', CLI
   carregar().then(() => setTimeout(() => recalcularPendentes().catch(() => {}), 3000)).catch(() => {});
   // lista de aeroportos já carregada quando um card abre: origem e destino aparecem no código IATA
   VG.preparar();
-  if (!ADMIN) setTimeout(faixaPush, 1500);
+  setTimeout(faixaPush, 1500);
 })();
 
 // ---------- busca geral, botão + e sair ----------
@@ -2636,12 +2653,25 @@ const PEND = {
       ...tarefasParaHoje().map(x => ({ g: 'Tarefas da Gestão para hoje', id: x.id, t: nomeCli(x.cliente_id), s: x.titulo || 'tarefa', q: diasPara(x.prazo) < 0 ? 'atrasada desde ' + dataCurta(dia(x.prazo)) : 'hoje', alerta: diasPara(x.prazo) < 0, abrir: () => abrirFicha(x.cliente_id, 'tarefas') }))
     ] }
 };
+PEND.conferir = { t: 'Vendas a conferir', dica: 'Toque na venda para completar o que falta.',
+  itens: () => CONF.lista(D, ehGestao).map(r => { const f = VENDA.faltasConferencia(r), velha = r.conferencia_desde && Date.now() - new Date(r.conferencia_desde) > 3 * 864e5;
+    return { id: r.id, t: r.cliente || 'Cliente', s: [VENDA.numCard(r), r.trecho || r.produto].filter(Boolean).join(' · '), q: f.length ? 'falta conferir ' + plural(f.length, 'item', 'itens') : 'revisar', alerta: !!velha, abrir: async () => { if (await CONF.folha(ctxConf(), r)) tela(); } }; }) };
+// blocos prontos que abrem como lista própria
+const PEND_BLOCO = {
+  google: { t: 'Avaliações no Google para responder', html: () => blocoAvgInicio(), ligar: (P) => ligarAvg(P, () => tela()) },
+  posviagem: { t: 'Clientes que voltaram de viagem', html: () => blocoPosViagem(), ligar: (P) => ligarPosViagem(P, () => tela()) }
+};
 function abrirPend(k) {
-  if (!PEND[k] || !sairOk()) return;
+  if (!(PEND[k] || PEND_BLOCO[k]) || !sairOk()) return;
   ANTERIOR = ABA; ABA = 'inicio'; PEND_VER = k;
   history.pushState(null, '', '#inicio/pend/' + k); marcarNav(); tela(); scrollTo(0, 0);
 }
 function telaPendencia(P, k) {
+  const bl = PEND_BLOCO[k];
+  if (bl) {
+    P.innerHTML = `<button class="voltar" id="pendVoltar">‹ Início</button><h1 class="titulo" style="margin-top:6px">${esc(bl.t)}</h1>${bl.html() || '<div class="vazio">Nada pendente aqui.</div>'}`;
+    $('pendVoltar').onclick = () => voltarSeguro('inicio'); bl.ligar(P); return;
+  }
   const p = PEND[k]; if (!p) { PEND_VER = null; return telaInicio(P); }
   const L = p.itens(), item = (x, i) => `<button type="button" data-pit="${i}"><span>${esc(x.t)}${x.s ? `<small style="display:block;font-size:14px;color:var(--tinta-3)">${esc(x.s)}</small>` : ''}${x.q ? `<small style="display:block;font-size:14px;color:${x.alerta ? 'var(--alerta)' : 'var(--tinta-2)'}">${esc(x.q)}</small>` : ''}</span><span class="seta">›</span></button>`;
   const grupos = [...new Set(L.map(x => x.g).filter(Boolean))];
@@ -2653,32 +2683,89 @@ function telaPendencia(P, k) {
   $('pendVoltar').onclick = () => voltarSeguro('inicio');
   P.querySelectorAll('[data-pit]').forEach(b => b.onclick = () => { const x = L[+b.dataset.pit]; if (x) x.abrir(); });
 }
+/* ---------- Início enxuto (19/12/2026): check-in sempre primeiro, uma lista só para hoje e o resto em "Arrumar depois" ---------- */
+// trecho que já saiu (ontem ou hoje) e ninguém marcou o check-in: continua na tela para conferir
+const checkinsPassaram = () => trechosEm().filter(t => !t.feito && !t.em48 && difDias(t.d) <= 0);
+function proximoVoo() {
+  return trechosEm().filter(t => !t.feito && !t.em48 && difDias(t.d) > 0).sort((a, b) => (a.d - b.d) || String(a.hora).localeCompare(String(b.hora)))[0] || null;
+}
+function htmlCheckins() {
+  const CK = checkins48(), PS = checkinsPassaram(), px = proximoVoo(), V = podeVoosHr() ? voosHorarioLista() : [], n7 = V.filter(x => x.falta.some(em7)).length;
+  const evP = PS.map(t => ({ d: t.d, hora: t.hora || '', ic: 'voo', alerta: true, t: tituloTrecho(t), s: `${t.v.passageiro || 'Passageiro'}${t.v.localizador ? ' · loc. ' + t.v.localizador : ''}`,
+    href: t.v.milhas_cliente ? '' : (ADMIN || D.emissoes.some(x => x.id === t.id)) ? '#emissoes/' + t.id : '', ck: { id: t.id, tr: t.tr, feito: false } }));
+  return `<section class="ck-topo ${CK.length || PS.length ? 'tem' : ''}" id="ckTopo"><h2>Check-in${CK.length ? `<b>${plural(CK.length, 'para fazer', 'para fazer')}</b>` : ''}</h2>
+    ${CK.length ? agrupar(CK) : `<p>Nenhum voo nas próximas 48 horas.${px ? ` O próximo é de <b>${esc(px.v.passageiro || 'passageiro')}</b>, ${esc(dataCurta(px.d))}${px.hora ? ' às ' + esc(px.hora) : ', sem horário'}.` : ''}</p>`}
+    ${evP.length ? `<div class="ck-sub">Já saíram. Confirme se o check-in foi feito</div>${evP.map(htmlEvento).join('')}` : ''}
+    ${V.length ? `<button type="button" class="ck-hr ${n7 ? 'alerta' : ''}" id="ckHr"><span>${n7 ? `<b>${plural(n7, 'voo', 'voos')} dos próximos 7 dias sem horário.</b> Sem ele, o aviso não chega 24 h antes.` : `${plural(V.length, 'venda com voo sem horário', 'vendas com voo sem horário')}. Complete para o aviso chegar na hora.`}</span><span class="seta">›</span></button>` : ''}</section>`;
+}
+// tudo o que é de hoje, numa fila só, em ordem de urgência. Cada assunto aparece uma vez.
+function filaHoje() {
+  const L = [], C = pode('comercial') || ADMIN, G = ADMIN || pode('gestao'), eu = D.meuId, hj = hojeISO();
+  const grupo = (o, t, n, abrir, al) => { if (n) L.push({ o, t, n, abrir, al }); };
+  grupo(1, 'Leads do site sem ninguém', leadsSemDono().filter(l => !cardDoLead(l)).length, () => ir('leads', () => { LSUB = 'leads'; FILTRO = 'novo'; }), true);
+  grupo(1.1, 'Leads esperando resposta', leadsSemResposta().filter(r => r.responsavel_id).length, () => ir('leads', () => { LSUB = 'leads'; FILTRO = 'novo'; }), true);
+  if (C) grupo(1.2, PEND.semdono.t, PEND.semdono.itens().length, () => abrirPend('semdono'), true);
+  coisasDoDia().forEach(it => {
+    if (it.realizada || (it.tipo === 'rg' && G)) return; // retorno da Gestão já está na linha da Gestão
+    const meu = (it.donos || []).includes(eu) || it.criador === eu;
+    const o = it.tipo === 'reu' ? 2 : it.tipo === 'rv' || it.tipo === 'rg' ? 3 : it.tipo === 'aniv' ? 7 : 8;
+    L.push({ o: o + (meu ? 0 : .5), it, t: it.t, s: it.s || '', hora: it.hora || '', al: !!it.atr, q: it.atr ? it.atrTxt || 'Atrasado' : '', abrir: it.abrir });
+  });
+  if (G) grupo(3.6, PEND.gestao.t, PEND.gestao.itens().length, () => abrirPend('gestao'));
+  if (ADMIN) {
+    grupo(4, 'Salários e contas vencendo', CMP.alertas(ctxCMP()), () => ir('compromissos'), true);
+    grupo(4.1, 'Fornecedores vencendo', aPagar().filter(e => e.fornecedor_vence_em && String(e.fornecedor_vence_em).slice(0, 10) <= hj).length, () => ir('pagar'), true);
+    grupo(4.2, 'Pagamentos da Gestão previstos até hoje', pagGestaoVencidos().length, () => { const V = pagGestaoVencidos(); if (V.length === 1) abrirAtendimento(V[0].id); else ir('gestao'); });
+  }
+  if (C) grupo(5, 'Vendas fechadas para lançar', PEND.posvenda.itens().length, () => abrirPend('posvenda'), true);
+  if (verConferir()) grupo(5.1, PEND.conferir.t, PEND.conferir.itens().length, () => abrirPend('conferir'));
+  if (ADMIN) {
+    grupo(6, 'Posts para aprovar', MKT.pend().aprovacao, () => ir('marketing', () => MKT.abrir('meu')));
+    grupo(6.1, 'Seus posts atrasados', MKT.pend(eu).atrasados, () => ir('marketing', () => MKT.abrir('meu')), true);
+  }
+  return L.sort((a, b) => (a.o - b.o) || ((b.al ? 1 : 0) - (a.al ? 1 : 0)) || String(a.hora || '99').localeCompare(String(b.hora || '99')));
+}
+// não é de hoje: fica fechado, para quando der tempo
+function arrumarDepois() {
+  const C = pode('comercial') || ADMIN, reun = () => ir('agenda', () => { AG_VISTA = 'reunioes'; });
+  return [
+    ...(ADMIN ? [['Pagamentos de clientes a receber', D.emissoes.filter(aReceberCli).length, () => ir('receber')], ['Fornecedores a pagar', aPagar().length, () => ir('pagar')]] : []),
+    ...(C ? [[PEND.incompletos.t, PEND.incompletos.itens().length, () => abrirPend('incompletos')]] : []),
+    ...(ADMIN || podeAba('emissoes') ? [['Vendas sem a data do voo', voosSemData().filter(podeAbrirEm).length, () => abrirPend('voos')]] : []),
+    ...(ADMIN && !verConferir() ? [['Comprovantes para conferir', compParaConferir().length, () => ir('conferir')]] : []),
+    ['Reuniões que passaram sem atualizar', (D.agenda || []).filter(x => x.status === 'Agendada' && new Date(x.data) < Date.now() - 3 * 36e5).length, reun],
+    ['Reuniões sem resumo', semResumo().length, reun],
+    ['Avaliações de atendimento para pedir', avaliacoesParaPedir().length, reun],
+    ['Clientes que voltaram: pedir avaliação no Google', voltaramDeViagem().length, () => abrirPend('posviagem')],
+    ...(ADMIN ? [['Avaliações no Google para responder', D.avGoogle ? avgPend().length : 0, () => abrirPend('google')],
+      ['Fichas duplicadas para confirmar', (D.dups || []).length, () => ir('crm', () => CRM.rota(['crm', 'duplicadas']))],
+      ['Rendimento do mês passado a lançar', +CX.alertaRendimento() || 0, () => ir('caixa')]] : [])
+  ].filter(x => x[1]);
+}
+let HJ_TODOS = false;
 function telaInicio(P) {
-  const hora = new Date().getHours(), CD = coisasDoDia(), CK = checkins48(), PD = pendenciasInicio(), comPend = PD.filter(x => x[1]);
-  const resolver = blocoSemHorario() + (ADMIN ? blocoAvgInicio() : '') + blocoPosViagem();
+  const hora = new Date().getHours(), L = filaHoje(), DP = arrumarDepois(), V = HJ_TODOS ? L : L.slice(0, 5), e = (D.metas && D.metas.empresa) || {};
+  const acao = (x) => { const it = x.it; if (!it) return `<span class="hj-n ${x.al ? 'al' : ''}">${x.n}</span>`;
+    if ((it.tipo === 'rv' || it.tipo === 'rg') && it.rid) return `<button type="button" class="cal-ok" data-calok="${it.rid}">${it.retomar ? 'Retomar' : 'Feito'}</button>`;
+    if (it.tipo === 'aniv') return `${it.p.celular ? `<a class="cal-ok" href="${esc(zapLink(it.p.celular, it.p.nome, textoParabens(it.p)))}" target="_blank" rel="noopener">Parabéns</a>` : ''}<button type="button" class="cal-ok" data-anivok="${it.p.id}|${it.ano}">Enviado</button>`;
+    return ''; };
   P.innerHTML = `
     <h1 class="titulo">${hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'}${D.eu ? ', <em>' + esc(D.eu) + '</em>' : ''}.</h1>
     <div class="sub">${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase())}</div>
-    ${faixaVoos7()}
-    <div class="ini4">
-      <div class="ini4-b" id="tdBloco"></div>
-      <div class="ini4-b">${htmlCoisasDoDia(CD)}</div>
-      <div class="ini4-b"><div class="secao">Check-ins a fazer <small class="ini4-n">${CK.length ? 'próximas 48 horas' : ''}</small></div>${CK.length ? agrupar(CK) : '<div class="vazio">Nenhum check-in nas próximas 48 horas.</div>'}</div>
-      ${verConferir() ? '<div class="ini4-b" id="vcBloco"></div>' : ''}
-      <div class="ini4-b"><div class="secao">Pendências</div>${comPend.length ? `<div class="pend">${comPend.map(([t, n]) => `<button data-pi="${PD.findIndex(x => x[0] === t)}"><span>${esc(t)}</span><span><b class="tem">${n}</b><span class="seta">›</span></span></button>`).join('')}</div>` : '<div class="vazio">Tudo em dia.</div>'}
-        ${resolver.trim() ? `<details class="gsec" id="iniDetD" style="margin-top:10px"><summary><span>Resolver por aqui<small>Voos sem data ou horário e avaliações</small></span></summary>${resolver}</details>` : ''}</div>
-    </div>`;
-  P.querySelectorAll('[data-pi]').forEach(b => b.onclick = () => PD[b.dataset.pi][2]());
-  if ($('vhFaixa')) $('vhFaixa').onclick = () => { RE_PARTE = 'voos'; try { localStorage.setItem('maktub_re_parte', 'voos'); } catch (_) {} ir('reunioes'); };
-  blocoConferir();
-  P.querySelectorAll('[data-cdd]').forEach(b => b.onclick = () => { const it = CD[+b.dataset.cdd]; if (it && it.abrir) it.abrir(); });
-  P.querySelectorAll('[data-calok]').forEach(b => b.onclick = (e) => { e.stopPropagation(); acoesCard(b.dataset.calok, { feito: true }); });
+    ${htmlCheckins()}
+    <div class="secao hj-tit">Para fazer hoje${L.length ? ` · ${L.length}` : ''} <button data-ir-cal="1">Calendário ›</button></div>
+    ${L.length ? `<div class="hj">${V.map((x, i) => `<div class="hj-l"><button type="button" class="hj-t" data-hj="${i}"><span>${x.hora ? `<b class="hj-h">${esc(x.hora)}</b> ` : ''}${esc(x.t)}</span>${x.q ? `<small class="al">${esc(x.q)}</small>` : ''}${x.s ? `<small>${esc(x.s)}</small>` : ''}</button>${acao(x)}</div>`).join('')}</div>
+      ${L.length > 5 ? `<button type="button" class="ini-res" id="hjMais">${HJ_TODOS ? 'Ver menos' : 'Ver mais ' + (L.length - 5)}</button>` : ''}` : '<div class="vazio">Nada para hoje. Tudo em dia.</div>'}
+    ${DP.length ? `<details class="gsec" id="iniDepois" style="margin-top:16px"><summary><span>Arrumar depois<small>Não é urgente. ${plural(DP.length, 'assunto', 'assuntos')} para quando der tempo</small></span></summary><div class="pend" style="border:0">${DP.map(([t, n], i) => `<button data-dp="${i}"><span>${esc(t)}</span><span><b>${n}</b><span class="seta">›</span></span></button>`).join('')}</div></details>` : ''}
+    ${ADMIN && podeAba('dre') ? `<button type="button" class="ini-mes" id="iniRes"><span>${new Date().toLocaleDateString('pt-BR', { month: 'long' }).replace(/^./, c => c.toUpperCase())}${e.lucro !== undefined ? `: <b>${brl(+e.lucro || 0)}</b> de lucro bruto` : ''}<small>Ver o resultado da empresa</small></span><span class="seta">›</span></button>` : ''}`;
+  P.querySelectorAll('[data-hj]').forEach(b => b.onclick = () => { const x = V[+b.dataset.hj]; if (x && x.abrir) x.abrir(); });
+  P.querySelectorAll('[data-dp]').forEach(b => b.onclick = () => DP[+b.dataset.dp][2]());
+  P.querySelectorAll('[data-calok]').forEach(b => b.onclick = () => acoesCard(b.dataset.calok, { feito: true }));
   P.querySelectorAll('[data-anivok]').forEach(b => b.onclick = async () => { const [pid, ano] = b.dataset.anivok.split('|'); if (await marcarAnivEnviado(pid, ano)) tela(); });
   P.querySelectorAll('[data-ir-cal]').forEach(b => b.onclick = () => { RE_PARTE = 'cal'; try { localStorage.setItem('maktub_re_parte', 'cal'); } catch (_) {} ir('reunioes'); });
-  ligarSemHorario(P);
-  tarefasDia();
-  ligarPosViagem(P, () => telaInicio(P));
-  if (ADMIN) ligarAvg(P, () => telaInicio(P));
+  if ($('hjMais')) $('hjMais').onclick = () => { HJ_TODOS = !HJ_TODOS; telaInicio(P); };
+  if ($('ckHr')) $('ckHr').onclick = () => { if (!podeAba('reunioes')) return abrirPend('voos'); RE_PARTE = 'voos'; try { localStorage.setItem('maktub_re_parte', 'voos'); } catch (_) {} ir('reunioes'); };
+  if ($('iniRes')) $('iniRes').onclick = () => ir('dre');
 }
 // Início antigo (administração e gerente): fica guardado no código, sem uso, para consulta
 function telaInicioAntigo(P) {
@@ -3382,23 +3469,27 @@ async function desativarPush() {
 }
 // faixa no topo para quem não é administrador: ativar as notificações deste celular
 async function faixaPush() {
-  const F = $('faixaPush'); if (!F || ADMIN) return;
+  const F = $('faixaPush'); if (!F) return;
+  // quem faz check-in precisa do aviso no celular: aqui não existe "Agora não"
+  const ck = pode('checkin') && !soMarketing() && matchMedia('(max-width:1023px)').matches;
+  if (ADMIN && !ck) return;
   let adiado = 0; try { adiado = +localStorage.getItem('mk_push_adiado') || 0; } catch (_) {}
   const st = await estadoPush();
-  if (st === 'ativo' || Date.now() - adiado < 3 * 864e5) { F.hidden = true; return; }
+  if (st === 'ativo' || (!ck && Date.now() - adiado < 3 * 864e5)) { F.hidden = true; return; }
   const iosSemIcone = ehIOS() && !instalado();
   const txt = iosSemIcone ? 'No iPhone, toque em Compartilhar e depois em <b>Adicionar à Tela de Início</b>. Abra o app pelo ícone e ative aqui os avisos.'
     : st === 'negado' ? 'As notificações estão bloqueadas neste celular. Libere nas configurações do navegador para receber os avisos.'
     : st === 'sem' ? 'Este navegador não recebe notificações. Abra o app pelo Chrome (Android) ou pelo ícone na tela de início (iPhone).'
     : '<b>Receba os avisos neste celular.</b> Postagens e tarefas que são suas chegam aqui, mesmo com o app fechado.';
-  F.innerHTML = `<span>${txt}</span>${st === 'inativo' ? '<button class="zap" id="fpOn">Ativar</button>' : ''}<button class="sec" id="fpDepois">Agora não</button>`;
+  F.classList.toggle('ck', ck);
+  F.innerHTML = `<span>${ck ? '<b>Este celular não recebe o aviso de check-in.</b> ' + (st === 'inativo' ? 'Ative para não perder nenhum voo.' : txt) : txt}</span>${st === 'inativo' ? '<button class="zap" id="fpOn">Ativar</button>' : ''}${ck ? '' : '<button class="sec" id="fpDepois">Agora não</button>'}`;
   F.hidden = false;
   if ($('fpOn')) $('fpOn').onclick = async () => {
     $('fpOn').disabled = true;
-    if (await ativarPush()) { F.hidden = true; sb.rpc('avisos_pessoais_teste'); }
+    if (await ativarPush()) { F.hidden = true; if (!ADMIN) sb.rpc('avisos_pessoais_teste'); }
     else { $('fpOn').disabled = false; faixaPush(); }
   };
-  $('fpDepois').onclick = () => { try { localStorage.setItem('mk_push_adiado', String(Date.now())); } catch (_) {} F.hidden = true; };
+  if ($('fpDepois')) $('fpDepois').onclick = () => { try { localStorage.setItem('mk_push_adiado', String(Date.now())); } catch (_) {} F.hidden = true; };
 }
 async function telaAvisos(P) {
   const s = D.avSit;
