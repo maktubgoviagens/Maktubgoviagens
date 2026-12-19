@@ -5199,18 +5199,23 @@ function folhaEvento(x) {
   };
   document.body.appendChild(el);
 }
-/* ---------- aniversários: calendário próprio e um lembrete 7 dias antes ----------
+/* ---------- aniversários: calendário próprio e um lembrete no dia ----------
+   Só quem já comprou mais de 5 vezes (comprasDoCliente) é avisado com 7 dias de antecedência; os demais, só no próprio dia.
    O lembrete vai só para os sócios (todos os clientes) e para o vendedor do cliente (responsável do card mais recente).
    "Enviado" (aniversarios_envios) encerra o lembrete daquele ano. */
 const anivEnviado = (pid, ano) => (D.anivEnv || []).some(x => String(x.pessoa_id) === String(pid) && +x.ano === +ano);
 const vendedorDoCliente = (pid) => { const r = (D.reunioes || []).filter(x => x.pessoa_id === pid).sort((a, b) => String(b.data).localeCompare(String(a.data)))[0]; return r ? (r.responsavel_id || r.assumido_por || null) : null; };
 const dataAniv = (nasc, y) => { const md = String(nasc).slice(5, 10); return `${y}-${md === '02-29' && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? '02-28' : md}`; };
+// compras do cliente: cada dia de negociação conta uma vez (vários localizadores na mesma compra não inflam); cancelada não conta
+const ANIV_COMPRAS = 5, ANIV_ANTES = 7;
+const comprasDoCliente = (pid) => new Set((D.emissoes || []).filter(e => e.pessoa_id === pid && !/CANCELAD|CANCELAMENTO|AJUSTE/.test(String(e.observacoes || ''))).map(e => e.data_negociacao)).size;
 function lembretesAniv() {
   if (!podeAba('crm') || soMarketing() || !D.pessoas) return [];
   const h = hojeISO(), L = [];
   D.pessoas.filter(p => p.nascimento && CRM.leadOuCliente(D, p)).forEach(p => {
     let y = +h.slice(0, 4), d = dataAniv(p.nascimento, y); if (d < h) { y++; d = dataAniv(p.nascimento, y); }
-    const falta = Math.round((dia(d) - dia(h)) / 864e5); if (falta > 7 || anivEnviado(p.id, y)) return;
+    const falta = Math.round((dia(d) - dia(h)) / 864e5); if (falta > ANIV_ANTES || anivEnviado(p.id, y)) return;
+    if (falta > 0 && comprasDoCliente(p.id) <= ANIV_COMPRAS) return;
     if (!(ADMIN || vendedorDoCliente(p.id) === D.meuId)) return;
     L.push({ p, falta, ano: y, d });
   });
@@ -5239,7 +5244,7 @@ function htmlAniversarios(G) {
   const st = CAL_ST.aniv, per = CAL.periodo(st), E = CAL_ITENS = anivItens(G, per.de, per.ate);
   return `<div style="margin-top:12px"></div>${CAL.html(st, { itens: E, tipos: CAL_TIPOS.filter(([k]) => k === 'aniv'), esc,
     extra: (it) => `${it.p && it.p.celular && !it.env ? `<a class="cal-ok" href="${esc(zapLink(it.p.celular, it.p.nome, textoParabens(it.p)))}" target="_blank" rel="noopener">Parabéns</a>` : ''}<button type="button" class="cal-ok ${it.env ? 'on' : ''}" data-anivok="${it.p.id}|${it.ano}" ${it.env ? 'disabled' : ''}>${it.env ? 'Enviado ✓' : 'Marcar enviado'}</button>`,
-    dica: 'O lembrete chega 7 dias antes para os sócios e para o vendedor do cliente. Marcar enviado encerra o lembrete do ano.' })}`;
+    dica: 'O lembrete chega no dia do aniversário, para os sócios e para o vendedor do cliente. Quem já comprou mais de 5 vezes aparece 7 dias antes. Marcar enviado encerra o lembrete do ano.' })}`;
 }
 function calItens(G, de, ate) {
   const hj = hojeISO(), E = [], noPer = (d) => d && d >= de && d <= ate;
