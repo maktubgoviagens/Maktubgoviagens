@@ -1744,7 +1744,7 @@ $('nav').onclick = (e) => {
   if (!sairOk()) return;
   if (b.dataset.href) { location.href = b.dataset.href; return; }
   if (b.hasAttribute('data-b2b')) { abrirB2B(); return; }
-  ir(b.dataset.t);
+  ir(b.dataset.t, maisSub(b));
 };
 $('maisTopo').onclick = () => ir('mais');
 if ($('novoTopo')) $('novoTopo').onclick = () => $('fab').onclick();
@@ -2036,7 +2036,7 @@ function montarNav() {
   $('clientesTopo').hidden = !podeAba('crm') || navItens().some(([k]) => k === 'crm');
   const naNav = new Set(itens.map(([k]) => k)); if (naNav.has('operacao')) { naNav.add('emissoes'); naNav.add('agenda'); }
   let fech = []; try { fech = JSON.parse(localStorage.getItem('navFechados') || '[]'); } catch (_) {}
-  const extra = podeAba('mais') ? '<button class="nbusca" type="button" data-nbusca>⌕ Buscar</button>' + maisAreas().map(a => { const L = a.itens.filter(x => !(x.k && naNav.has(x.k))); return L.length ? `<button class="ng${fech.includes(a.g) ? ' fechado' : ''}" type="button" data-ng="${esc(a.g)}">${esc(a.g)}</button>${L.map(x => `<button class="nx" type="button" ${x.k ? `data-t="${x.k}"` : x.href ? `data-href="${x.href}"` : 'data-b2b'} data-grupo="${esc(a.g)}"${fech.includes(a.g) ? ' hidden' : ''}>${esc(x.k ? (NAV_CURTO[x.k] || maisPartes(x.t)[0]) : x.t)}${x.n ? `<em class="mais-n">${x.n}</em>` : ''}</button>`).join('')}` : ''; }).join('') + '<button class="nx" type="button" data-sair>Sair do app</button>' : '';
+  const extra = podeAba('mais') ? '<button class="nbusca" type="button" data-nbusca>⌕ Buscar</button>' + maisAreas().map(a => { const L = a.itens.filter(x => !x.rec && !(x.k && !x.sub && naNav.has(x.k))); return L.length ? `<button class="ng${fech.includes(a.g) ? ' fechado' : ''}" type="button" data-ng="${esc(a.g)}">${esc(a.g)}</button>${L.map(x => `<button class="nx" type="button" ${x.k ? `data-t="${x.k}"${x.sub ? ` data-sub="${x.sub}"` : ''}` : x.href ? `data-href="${x.href}"` : 'data-b2b'} data-grupo="${esc(a.g)}"${fech.includes(a.g) ? ' hidden' : ''}>${esc(x.k ? (NAV_CURTO[x.k] || maisPartes(x.t)[0]) : x.t)}${x.n ? `<em class="mais-n">${x.n}</em>` : ''}</button>`).join('')}` : ''; }).join('') + '<button class="nx" type="button" data-sair>Sair do app</button>' : '';
   $('nav').innerHTML = itens.map(([k, l]) => `<button data-t="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">${NAV_IC[k]}</svg>${l}${k === 'operacao' ? '<span class="bola" id="bAgenda" hidden></span>' : ''}${k === 'gestao' ? '<span class="bola" id="bGestao" hidden></span>' : ''}${k === 'mais' || k === 'leads' ? '<span class="bola" id="bLeads" hidden></span>' : ''}</button>`).join('');
   $('nav').insertAdjacentHTML('beforeend', extra);
 }
@@ -2452,7 +2452,8 @@ function tela() {
   try { atualizarSino(); } catch (_) {}
   if (ABA === 'marketing') { mostrarFab(); return MKT.tela($('pagina'), ctxMKT()); }
   if (soMarketing()) { mostrarFab(); if ($('bLeads')) { $('bLeads').textContent = leadsBadge(); $('bLeads').hidden = !(+$('bLeads').textContent); } return telaLeads($('pagina')); }
-  if ($('bLeads')) { $('bLeads').textContent = leadsBadge(); $('bLeads').hidden = !(+$('bLeads').textContent); }
+  // bolinha do Mais: só o que ainda mora no Mais (os leads saem dele quando o Comercial está na barra)
+  if ($('bLeads')) { $('bLeads').textContent = naBarra('leads') ? (pode('talentos') ? talNovos().length : 0) : leadsBadge(); $('bLeads').hidden = !(+$('bLeads').textContent); }
   if ($('bGestao')) { const n = totalGestao(); $('bGestao').textContent = n; $('bGestao').hidden = !n; }
   const ag = checkinsTotal(); if ($('bAgenda')) { $('bAgenda').textContent = ag; $('bAgenda').hidden = !ag; }
   const P = $('pagina');
@@ -7427,41 +7428,55 @@ function folhaComprovante(r, depois) {
 
 /* ---------- mais (administradores) ---------- */
 // Mais: índice de tudo o que a pessoa pode abrir, por assunto. Cada item continua passando por podeAba (permissões iguais).
+/* Mais em 8 áreas (etapa 2 do app enxuto). Só organiza: as telas, os endereços e as permissões são os mesmos de antes. */
 const MAIS_GRUPOS = () => [
-  ['Números', [['empresa', 'Painel da empresa: números, metas e atalhos'], ['indicacoes', 'Indicações e origem dos clientes'], ['metas', 'Metas do mês'], ['site', 'Números do site'], ['atividades', ADMIN || GER() ? 'Atividades da equipe e tempo por etapa' : 'Minhas atividades e tempos']]],
-  ['Clientes', [['crm', 'Clientes: fichas, família e cadastro', ADMIN ? (D.dups || []).length : 0], ['origens', 'Origens para marcar', IND.pendentes(ctxIND())], ['clientes', 'Carteira da Gestão'], ['cartoesbase', 'Base de cartões']]],
-  ['Vendas', [['reunioes', 'Comercial: funil e atendimentos'], ['cotador', 'Cotações'], ['leads', 'Leads do site', LE_NOVOS()], ['fornecedores', 'Hotéis e serviços'], ['acervo', 'Acervo de viagens: destinos e roteiros'], ['emissoes', 'Emissões'], ['agenda', 'Agenda da operação']]],
-  ['Dinheiro', [['dre', 'Resultado da empresa: lucro, gráfico e DRE completo'], ['financeiro', 'Financeiro das vendas'], ['pagar', 'Contas: o que entra e o que sai'], ['conferir', 'Comprovantes para conferir'], ['compromissos', 'Contas a pagar: salários e contas'], ['caixa', 'Investimentos e caixa'], ['custos', 'Salários e despesas fixas'], ['comissoes', 'Comissões'], ['afiliados', 'Afiliados: indicações, comissões e pagamentos'], ['comissao', 'Minha comissão']]],
-  ['Equipe', [['acessos', 'Equipe e acessos'], ['avisos', 'Avisos no celular, Telegram e WhatsApp', ADMIN ? avisosNovos().length : 0]]],
-  ['Marketing', [['marketing', 'Marketing: posts, aprovação e estratégia']]]
+  ['Resultado da empresa', [['dre', 'Resultado da empresa: lucro, gráfico e DRE completo'], ['financeiro', 'Financeiro das vendas: por vendedor, por serviço e fechar o mês']]],
+  ['Contas', [['pagar', 'Contas: a receber, a pagar e empréstimos'], ['conferir', 'Comprovantes para conferir'], ['compromissos', 'Contas a pagar: salários e contas'], ['caixa', 'Investimentos e caixa']]],
+  ['Equipe e parceiros', [['custos', 'Salários e despesas fixas'], ['comissoes', 'Comissões'], ['afiliados', 'Afiliados: indicações, comissões e pagamentos'], ['comissao', 'Minha comissão']]],
+  ['Números', [['empresa', 'Painel da empresa: números, metas e atalhos'], ['metas', 'Metas do mês'], ['indicacoes', 'Indicações e origem dos clientes'], ['atividades', ADMIN || GER() ? 'Atividades da equipe e tempo por etapa' : 'Minhas atividades e tempos'], ['site', 'Números do site']]],
+  ['Clientes', [['crm', 'Clientes: fichas, aniversários e duplicadas', ADMIN ? (D.dups || []).length : 0], ['origens', 'Origens para marcar', IND.pendentes(ctxIND())]]],
+  ['Hotéis e roteiros', [['fornecedores', 'Hotéis e serviços'], ['acervo', 'Acervo de viagens: destinos e roteiros']]],
+  ['Marketing', [['marketing', 'Marketing: posts, aprovação e estratégia']]],
+  ['Configurações', [['acessos', 'Equipe e acessos'], ['avisos', 'Avisos no celular, Telegram e WhatsApp', ADMIN ? avisosNovos().length : 0]]],
+  // telas que moram na barra de baixo: só aparecem aqui para quem não tem a aba na barra
+  ['Outras telas', [['reunioes', 'Comercial: funil e atendimentos'], ['cotador', 'Cotações'], ['leads', 'Leads do site', LE_NOVOS()], ['emissoes', 'Emissões'], ['agenda', 'Agenda da operação'], ['clientes', 'Carteira da Gestão'], ['cartoesbase', 'Base de cartões']]]
 ];
+// tela que já abre pela barra de baixo (Comercial, Operação, Gestão) sai do Mais
+const MAIS_NA_BARRA = { reunioes: 'reunioes', cotador: 'reunioes', leads: 'reunioes', emissoes: 'operacao', agenda: 'operacao', clientes: 'gestao', cartoesbase: 'gestao' };
+const naBarra = (k) => !!MAIS_NA_BARRA[k] && navItens().some(([x]) => x === MAIS_NA_BARRA[k]);
+// recolhido dentro da área Contas (não aparece solto no menu lateral)
+const MAIS_RECOLHIDO = ['caixa'];
 // não consulta a barra (a barra consulta o Mais): o índice mostra tudo o que a pessoa pode abrir
 const itemMaisOk = ([k]) => podeAba(k) && !(k === 'compromissos' && podeAba('pagar')) && !(k === 'conferir' && podeAba('pagar')) && !(ADMIN && k === 'comissao') && !(!ADMIN && k === 'empresa'); // painel da empresa: só a administração
 function itensMais() { return MAIS_GRUPOS().flatMap(([, L]) => L).filter(itemMaisOk); }
 const LE_NOVOS = () => pode('leads') ? leadsSemResposta().length : 0;
 /* Mais: busca, o que pede atenção e as áreas fechadas. Cada área abre a própria lista. */
 const MAIS_CURTO = { empresa: 'empresa', indicacoes: 'indicações', metas: 'metas', site: 'site', atividades: 'atividades', crm: 'fichas', origens: 'origens', clientes: 'carteira da Gestão', cartoesbase: 'base de cartões',
-  reunioes: 'comercial', cotador: 'cotações', leads: 'leads', fornecedores: 'hotéis', acervo: 'acervo', emissoes: 'emissões', agenda: 'agenda', financeiro: 'financeiro', receber: 'receber', pagar: 'contas',
-  conferir: 'comprovantes', compromissos: 'contas a pagar', caixa: 'caixa', dre: 'resultado e DRE', custos: 'salários', comissoes: 'comissões', afiliados: 'afiliados', equipe: 'percentual e regras', comissao: 'minha comissão', acessos: 'acessos', avisos: 'avisos', marketing: 'posts, aprovação e estratégia' };
+  reunioes: 'comercial', cotador: 'cotações', leads: 'leads', fornecedores: 'hotéis', acervo: 'acervo', emissoes: 'emissões', agenda: 'agenda', financeiro: 'financeiro das vendas', receber: 'receber', pagar: 'a receber, a pagar',
+  conferir: 'comprovantes', compromissos: 'contas a pagar', caixa: 'investimentos', dre: 'resultado', custos: 'salários', comissoes: 'comissões', afiliados: 'afiliados', equipe: 'percentual e regras', comissao: 'minha comissão', acessos: 'acessos', avisos: 'avisos', marketing: 'posts, aprovação e estratégia' };
 // nomes curtos no menu lateral do computador
 const NAV_CURTO = { avisos: 'Avisos', atividades: 'Atividades', indicacoes: 'Indicações', crm: 'Fichas de clientes', acessos: 'Equipe e acessos', marketing: 'Marketing' };
 const maisJuntar = (L) => { const j = L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' e ' + L[L.length - 1]; return j ? j[0].toUpperCase() + j.slice(1) : ''; };
 // "Resultado da empresa: lucro, gráfico e DRE completo" vira título e linha de apoio
 const maisPartes = (t) => { const [a, ...b] = String(t).split(': '); const r = b.join(': '); return [a, r ? r[0].toUpperCase() + r.slice(1) : '']; };
-// itens da conta e do arquivo (fora das áreas comuns)
+// itens de Configurações fora das telas comuns: arquivo, administração completa e currículos
 function maisConta() {
   const L = [];
-  if (ADMIN) L.push({ href: '/admin/', t: 'Administração completa', d: 'Carteiras e documentos', c: 'administração completa' }, { href: '/painel/', t: 'Meu painel de cliente', d: '', c: 'meu painel' });
   if (ADMIN) L.push({ k: 'arquivados', t: 'Arquivados', d: 'Cards, cotações, fichas, documentos e lançamentos arquivados. Dá para restaurar', c: 'arquivados' });
+  if (ADMIN) L.push({ href: '/admin/', t: 'Administração completa', d: 'Carteiras e documentos', c: 'administração completa' }, { href: '/painel/', t: 'Meu painel de cliente', d: '', c: 'meu painel' });
   if (podeAba('opmilhas')) L.push({ k: 'opmilhas', t: 'Operação de milhas dos sócios', d: 'Arquivo', c: 'operação dos sócios' });
+  // currículos do Trabalhe Conosco: a mesma lista da aba Talentos, nos Leads
+  if (podeAba('leads') && pode('talentos')) L.push({ k: 'leads', sub: 'talentos', t: 'Currículos', d: 'Quem se cadastrou no Trabalhe Conosco do site', c: 'currículos', n: talNovos().length });
   return L;
 }
 function maisAreas() {
-  const A = MAIS_GRUPOS().map(([g, L]) => [g, L.filter(itemMaisOk)]).filter(([, L]) => L.length).map(([g, L]) => ({ g, itens: L.map(([k, t, n]) => ({ k, t, n: +n || 0 })) }));
-  const C = maisConta(); if (C.length) A.push({ g: 'Conta e arquivo', itens: C });
-  return A;
+  const A = MAIS_GRUPOS().map(([g, L]) => ({ g, itens: L.filter(x => itemMaisOk(x) && !naBarra(x[0])).map(([k, t, n]) => ({ k, t, n: +n || 0, rec: MAIS_RECOLHIDO.includes(k) })) }));
+  const cfg = A.find(a => a.g === 'Configurações'); cfg.itens.push(...maisConta());
+  return A.filter(a => a.itens.length);
 }
-const maisLinha = (x) => { const [t, d] = x.k || x.href || x.b2b ? (x.d !== undefined ? [x.t, x.d] : maisPartes(x.t)) : [x.t, '']; return `<button class="ac-pes" type="button" ${x.k ? `data-ir="${x.k}"` : x.href ? `data-href="${x.href}"` : 'data-b2b'}><span><b>${esc(t)}</b>${d ? `<small>${esc(d)}</small>` : ''}</span>${x.n ? `<em class="mais-n">${x.n}</em>` : '<i>›</i>'}</button>`; };
+// item que abre numa aba interna da tela (Currículos: Leads na aba Talentos)
+const maisSub = (b) => b.dataset.sub ? () => { LSUB = b.dataset.sub; } : undefined;
+const maisLinha = (x) => { const [t, d] = x.k || x.href || x.b2b ? (x.d !== undefined ? [x.t, x.d] : maisPartes(x.t)) : [x.t, '']; return `<button class="ac-pes" type="button" ${x.k ? `data-ir="${x.k}"${x.sub ? ` data-sub="${x.sub}"` : ''}` : x.href ? `data-href="${x.href}"` : 'data-b2b'}><span><b>${esc(t)}</b>${d ? `<small>${esc(d)}</small>` : ''}</span>${x.n ? `<em class="mais-n">${x.n}</em>` : '<i>›</i>'}</button>`; };
 /* ---------- Arquivados: o que saiu das telas sem ser apagado. Só a administração vê e restaura. ---------- */
 let ARQ_TIPO = 'cards';
 // quantos registros de uma tabela apontam para o item (para a confirmação do excluir de vez dizer o que vai junto ou perde a ligação)
@@ -7560,7 +7575,9 @@ async function telaArquivados(P) {
 function telaMais(P) {
   const A = maisAreas(), area = MAIS_AREA && A.find(a => a.g === MAIS_AREA);
   if (area) {
-    P.innerHTML = `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">${esc(area.g)}</h1><div class="ac-lista">${area.itens.map(maisLinha).join('')}</div>`;
+    const vis = area.itens.filter(x => !x.rec), rec = area.itens.filter(x => x.rec);
+    P.innerHTML = `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">${esc(area.g)}</h1>${vis.length ? `<div class="ac-lista">${vis.map(maisLinha).join('')}</div>` : ''}
+      ${rec.length ? `<details class="gsec" style="margin-top:16px"><summary><span>Mais em ${esc(area.g)}</span></summary><div class="ac-lista" style="margin:0 -14px;border:0;border-top:1px solid var(--linha);border-radius:0">${rec.map(maisLinha).join('')}</div></details>` : ''}`;
     $('voltar').onclick = () => { MAIS_AREA = null; telaMais(P); window.scrollTo(0, 0); };
   } else {
     const atencao = A.flatMap(a => a.itens).filter(x => x.n);
@@ -7590,7 +7607,7 @@ function telaMais(P) {
   }
   ligar(P);
   function ligar(R) {
-    R.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => ir(b.dataset.ir));
+    R.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => ir(b.dataset.ir, maisSub(b)));
     R.querySelectorAll('[data-href]').forEach(b => b.onclick = () => location.href = b.dataset.href);
     R.querySelectorAll('[data-b2b]').forEach(b => b.onclick = () => abrirB2B());
   }
