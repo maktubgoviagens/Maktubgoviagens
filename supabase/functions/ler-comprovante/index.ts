@@ -5,6 +5,7 @@
 // Corpo: { atendimento_id: string, compra_id?: string }
 //   sem compra_id: comprovantes do fechamento (fech.comprovante + fech.comprovantes_mais)
 //   com compra_id: comprovantes de uma compra adicionada depois (itens[].fech_compra)
+//   arquivos (opcional): os caminhos que estão na tela, quando a pessoa acabou de anexar um pagamento e ainda não salvou
 // Lê com o login de quem chamou (mesmas permissões do app) e só responde para a equipe (is_time).
 // Segredo usado: ANTHROPIC_API_KEY (o mesmo das funções ler-print, ler-emissao e resposta-avaliacao).
 import Anthropic from 'npm:@anthropic-ai/sdk@^1.6.0';
@@ -106,7 +107,7 @@ Deno.serve(async (req) => {
   const { data: time, error: erroTime } = await sb.rpc('is_time');
   if (erroTime || time !== true) return resp({ ok: false, erro: 'Acesso só para a equipe.' }, 403);
 
-  const { atendimento_id, compra_id } = await req.json().catch(() => ({}));
+  const { atendimento_id, compra_id, arquivos: daTela } = await req.json().catch(() => ({}));
   if (!atendimento_id) return resp({ ok: false, erro: 'Faltou a venda.' }, 400);
   const { data: r } = await sb.from('atendimentos').select('id,valor_fechado,itens,fech,fechado_em').eq('id', String(atendimento_id)).maybeSingle();
   if (!r) return resp({ ok: false, erro: 'Não encontrei esta venda, ou você não tem acesso a ela.' }, 403);
@@ -136,7 +137,10 @@ Deno.serve(async (req) => {
     ] };
     } else esperado = { tipo: 'exato', alvos: [{ v, de: 'da venda' }] };
   }
-  const arquivos = [G.comprovante, ...(Array.isArray(G.comprovantes_mais) ? G.comprovantes_mais : [])].filter(Boolean).slice(0, MAX_ARQUIVOS) as string[];
+  // os arquivos vêm do bucket com o login de quem chamou; só caminhos de comprovante
+  const daVenda = [G.comprovante, ...(Array.isArray(G.comprovantes_mais) ? G.comprovantes_mais : [])];
+  const arquivos = (Array.isArray(daTela) && daTela.length ? daTela.filter((p: unknown) => typeof p === 'string' && /^comprovante\//.test(p)) : daVenda)
+    .filter(Boolean).slice(0, MAX_ARQUIVOS) as string[];
   if (!arquivos.length) return resp({ ok: false, erro: 'Esta venda não tem comprovante anexado.' }, 400);
 
   const claude = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY')! });
