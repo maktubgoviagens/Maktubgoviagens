@@ -82,6 +82,10 @@ declare
   entra numeric; resto numeric; falta numeric; v numeric;
   falta_total numeric := 0; lancado numeric := 0; n_emis int := 0;
   situacao text; detalhe text;
+  pix boolean := lower(coalesce(p_forma, '')) = 'pix';
+  absorveu boolean := false; taxa numeric := 0;
+  taxas numeric[] := array[4.2, 6.09, 7.01, 7.91, 8.8, 9.67, 12.59, 13.42, 14.25, 15.06, 15.87, 16.66]; -- TAXAS_PADRAO do cotador.js
+  cfg_taxas jsonb;
 begin
   select * into c from public.vendas_cobrancas where id = p_cobranca for update;
   if not found then return jsonb_build_object('resultado', 'recusado', 'motivo', 'link não encontrado'); end if;
@@ -101,8 +105,24 @@ begin
   forma_txt := case when lower(coalesce(p_forma, '')) = 'pix' then 'Pix' else 'cartão em ' || n || 'x' end;
   forma_rec := case when lower(coalesce(p_forma, '')) = 'pix' then 'Pix' else 'Cartão de crédito' end;
   recibo := coalesce(nullif(trim(p_recibo), ''), 'infinitepay:' || c.id::text);
-  -- o que entrou na conta: o valor do link (com o repasse, a taxa fica com o cliente)
-  entra := least(c.valor, coalesce(p_valor_pago, c.valor));
+  -- o que entrou na conta, pelo próprio pagamento:
+  --   Pix, ou cartão com o cliente pagando mais que o link (taxa repassada): entra o valor do link, exato;
+  --   cartão pago pelo valor do link: a taxa ficou com a Maktub (a configuração do Checkout não repassou),
+  --   e entra o link menos a taxa da tabela do app (estimado). Isso cai na conferência como "a menos".
+  if pix or coalesce(p_valor_pago, 0) > c.valor + 0.01 then
+    entra := least(c.valor, coalesce(p_valor_pago, c.valor));
+  else
+    begin
+      select taxas_cartao into cfg_taxas from public.configuracoes where id = 1;
+      if jsonb_typeof(cfg_taxas) = 'array' and jsonb_array_length(cfg_taxas) = 12 then
+        taxas := array(select (x)::numeric from jsonb_array_elements_text(cfg_taxas) x);
+      end if;
+    exception when others then null;
+    end;
+    taxa := taxas[least(n, 12)];
+    absorveu := true;
+    entra := round(coalesce(p_valor_pago, c.valor) * (1 - taxa / 100), 2);
+  end if;
   resto := entra;
 
   -- Contas a receber: o mesmo que o botão "Recebido", nas vendas deste card que já estão na planilha
@@ -140,6 +160,9 @@ begin
     when 'menor' then 'Lançado em Contas a receber. Ainda faltam ' || public.brl(falta_total - entra) || ' nesta venda.'
     when 'maior' then 'Entrou ' || public.brl(entra - falta_total) || ' a mais do que faltava receber. A venda foi quitada e a sobra não foi lançada: confira.'
     else 'A venda ainda não está na planilha. Ao fechar a venda no card, ela vai como paga.' end;
+  if absorveu then
+    detalhe := 'A taxa do cartão ficou com a Maktub: o link não repassou a taxa ao cliente (confira a configuração do Checkout na InfinitePay). Entrou ' || public.brl(entra) || ', pela taxa de ' || replace(taxa::text, '.', ',') || '% da tabela. ' || detalhe;
+  end if;
 
   f := case when jsonb_typeof(a.fech) = 'object' then a.fech else '{}'::jsonb end;
   -- o recibo vira o comprovante; se já havia comprovante, entra como mais um pagamento
@@ -151,19 +174,19 @@ begin
   end if;
   f := f || jsonb_build_object('pago_infinitepay', jsonb_build_object(
          'cobranca', c.id, 'valor_pago', p_valor_pago, 'entrou', entra, 'parcelas', n, 'forma', p_forma, 'recibo', recibo,
-         'em', now(), 'situacao', situacao, 'lancado_receber', lancado));
+         'em', now(), 'situacao', situacao, 'lancado_receber', lancado, 'taxa_com_maktub', absorveu));
 
   -- Cartão com o valor certo: conferido sozinho. No Pix + Cartão o Pix continua com a equipe;
   -- com valor a menos ou a mais, a equipe confere.
-  tudo := c.forma = 'cartao' and coalesce(p_valor_pago, 0) >= c.valor - 0.01 and situacao in ('confere', 'sem_planilha');
+  tudo := c.forma = 'cartao' and not absorveu and coalesce(p_valor_pago, 0) >= c.valor - 0.01 and situacao in ('confere', 'sem_planilha');
   if tudo then
     f := f || jsonb_build_object('conferido', true, 'conferido_por', null, 'conferido_em', now(), 'conferido_auto', 'infinitepay');
   end if;
   -- no cartão, o que o cliente escolheu no pagamento: parcelas, total pago e a taxa que ficou com ele
   -- (com o repasse, o total pago menos a taxa dá o valor do link, que é o que entra na conta)
-  if c.forma = 'cartao' and lower(coalesce(p_forma, '')) <> 'pix' and coalesce(p_valor_pago, 0) >= c.valor then
+  if c.forma = 'cartao' and not pix and coalesce(p_valor_pago, 0) > 0 then
     f := f || jsonb_build_object('parcelas', n, 'bruto', p_valor_pago, 'bruto_manual', true,
-           'taxa_pct', round((1 - c.valor / p_valor_pago) * 100, 4));
+           'taxa_pct', case when absorveu then taxa else round((1 - c.valor / p_valor_pago) * 100, 4) end);
   end if;
   -- card com "O cliente ainda não pagou tudo": com todas as vendas dele pagas, fica quitado (como em Contas a receber)
   if n_emis > 0 and coalesce((f ->> 'falta_on')::boolean, false) and coalesce(f ->> 'falta_quitado_em', '') = ''
@@ -196,7 +219,8 @@ begin
     detalhe || case when c.forma = 'pix_cartao' then ' O Pix continua para conferir.' else '' end,
     link_card, 'vl-pago:' || c.id);
   perform public.avisar('pagamento',
-    case when situacao = 'maior' then 'Conferir: pagou a mais: ' when situacao = 'menor' and c.forma = 'cartao' then 'Conferir: pagou a menos: ' else 'Venda paga: ' end
+    case when absorveu then 'Conferir: a taxa ficou com a Maktub: ' when situacao = 'maior' then 'Conferir: pagou a mais: '
+         when situacao = 'menor' and c.forma = 'cartao' then 'Conferir: pagou a menos: ' else 'Venda paga: ' end
       || nome || ', ' || public.brl(entra) || ', ' || forma_txt,
     'Confirmado pela InfinitePay. ' || detalhe, link_card, 'vl-pago-adm:' || c.id);
 
