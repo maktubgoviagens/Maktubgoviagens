@@ -5,7 +5,7 @@ const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${Strin
 // Quando cada valor sai do caixa fica em Compromissos a pagar.
 
 import * as CX from './caixa.js?v=8';
-import * as PN from './dre-painel.js?v=1';
+import * as PN from './dre-painel.js?v=2';
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
 
 let MODO = 'mes', CONF = null, ABERTOS = new Set(), ROLAR = null;
@@ -36,11 +36,13 @@ export async function tela(P, ctx) {
     ctx.ligarMes('dreMes', () => tela(P, ctx));
   };
   ligarTopo();
-  const [cu, dv, fx, pg] = await Promise.all([
+  const [cu, dv, fx, pg, ca] = await Promise.all([
     sb.rpc('dre_custos', { p_ini: ini + '-01', p_fim: fim + '-01' }),
     sb.from('despesas').select('*').gte('mes', ini + '-01').lte('mes', fim + '-01').order('mes', { ascending: false }),
     sb.from('despesas_fixas').select('*'),
     sb.from('pagamentos_feitos').select('*').eq('tipo', 'avulsa'),
+    // cobranças da InfinitePay fora de um card, pagas e marcadas como receita (sql/007): "Outras receitas"
+    sb.from('cobrancas_avulsas').select('id,tipo,descricao,entrou,pago_em,status,entra_resultado').eq('status', 'paga').eq('entra_resultado', true).order('pago_em').limit(2000),
     CX.pronto() ? null : CX.carregar(sb)
   ]);
   if (ctx.aba() !== 'dre' || ctx.mes() !== mes || (MODO === 'mes') !== mesModo) return;
@@ -52,6 +54,11 @@ export async function tela(P, ctx) {
   const C = cu.data || [], avul = dv.error ? [] : (dv.data || []), fixas = fx.error ? [] : (fx.data || []), pagos = pg.error ? [] : (pg.data || []);
   const rec = s(E, 'valor_receber'), cus = s(E, 'custo'), lb = s(E, 'lucro_bruto'), imp = s(E, 'imposto'), com = s(E, 'comissao'), rep = s(E, 'repasse');
   const margem = lb - imp - rep;
+  // outras receitas: no mês do pagamento, pela data do celular
+  const diaPg = (x) => new Date(x.pago_em).toLocaleDateString('en-CA');
+  const OR = (ca && !ca.error ? ca.data || [] : []).filter(x => { if (x.status !== 'paga' || !x.entra_resultado || !x.pago_em) return false; const k = mk(diaPg(x)); return k >= ini && k <= fim; });
+  const ore = OR.reduce((t, x) => t + (+x.entrou || 0), 0);
+  const TIPO_OR = { indicacao: 'Comissão de indicação', servico: 'Serviço avulso', reembolso: 'Reembolso', outro: 'Outra receita' };
   // Time: a partir de outubro/2026, o que foi pago no mês (fechamento do mês anterior). Antes disso, salário + comissão do próprio mês.
   const meses = C.map(r => mk(r.mes)), TM = {};
   const item = (t, sub, v) => `<div class="lin" style="font-size:14px"><span>${t}${sub ? `<small style="display:block;color:var(--tinta-3);font-size:12px">${sub}</small>` : ''}</span><span>${brl2(v)}</span></div>`;
@@ -74,7 +81,7 @@ export async function tela(P, ctx) {
   const sal = meses.reduce((t, k) => t + TM[k].sal, 0), comPg = meses.reduce((t, k) => t + TM[k].com, 0), fix = C.reduce((t, r) => t + (+r.fixas || 0), 0), avu = avul.reduce((t, d) => t + (+d.valor || 0), 0);
   // Juros dos empréstimos para o caixa: só a parte acima do valor recebido, no mês de cada parcela.
   const JU = CX.jurosPeriodo(ini, fim), jur = JU.reduce((t, x) => t + x.juros, 0);
-  const res = margem - sal - comPg - fix - avu - jur;
+  const res = margem + ore - sal - comPg - fix - avu - jur;
   void com;
 
   // ---------- detalhes ----------
@@ -91,6 +98,9 @@ export async function tela(P, ctx) {
     imp: `<div class="sub" style="margin:4px 0">${pct(D.cfg ? D.cfg.imposto_pct : 6)} sobre o lucro de cada venda.</div>${porEmissao('imposto')}`,
     com: comDet,
     rep: porEmissao('repasse'),
+    ore: (mesModo ? OR.map(x => item(esc(x.descricao), diaMes(diaPg(x)) + ' · ' + (TIPO_OR[x.tipo] || 'Outra receita'), +x.entrou || 0)).join('')
+      : grupo(OR, x => TIPO_OR[x.tipo] || 'Outra receita', 'entrou').map(([k, x]) => item(esc(k), x.n + (x.n === 1 ? ' cobrança' : ' cobranças'), x.v)).join(''))
+      + '<div class="sub" style="margin:8px 0 4px">Cobranças da InfinitePay feitas em Contas a receber, fora de um card, e marcadas como receita. Entra o que caiu na conta, no mês do pagamento.</div>',
     sal: lista('iSal', 'Nenhum salário fixo neste período. Cadastre o salário de cada pessoa, com o mês em que começou a valer, em Salários e despesas fixas.'),
     cpg: lista('iCom', 'Nenhuma comissão paga neste período.') + '<div class="sub" style="margin:8px 0 4px">Comissões geradas pelas vendas deste período, por vendedor. Informativo, não entra na conta acima.</div>' + comDet,
     fix: (() => { const meses = C.map(r => mk(r.mes)); const L = fixas.map(x => ({ x, n: meses.filter(k => mk(x.desde) <= k && (!x.ate || mk(x.ate) >= k)).length })).filter(o => o.n); return L.length ? L.map(({ x, n }) => item(esc(x.descricao), esc(x.categoria) + (mesModo ? '' : ' · ' + n + (n === 1 ? ' mês' : ' meses')), (+x.valor || 0) * n)).join('') : '<div class="vazio">Nenhuma despesa fixa no período.</div>'; })(),
@@ -107,8 +117,9 @@ export async function tela(P, ctx) {
   if (!mesModo) porMes = `<section class="bloco"><h2>Lucro líquido por mês</h2>${C.map(r => {
     const k = mk(r.mes), Em = E.filter(e => mk(e.data_negociacao) === k), av = avul.filter(d => mk(d.mes) === k).reduce((t, d) => t + (+d.valor || 0), 0);
     const ju = JU.filter(x => x.comp === k).reduce((t, x) => t + x.juros, 0);
-    const rr = s(Em, 'lucro_bruto') - s(Em, 'imposto') - s(Em, 'repasse') - TM[k].sal - TM[k].com - (+r.fixas || 0) - av - ju;
-    return Em.length || +r.salarios || +r.fixas || av ? `<button class="lin" data-mesdre="${k}"><span>${mesNome(k)}<small style="display:block;color:var(--tinta-3);font-size:12px">vendas ${brl2(s(Em, 'valor_receber'))}</small></span><span style="color:${rr < 0 ? 'var(--alerta)' : 'var(--verde)'}">${brlS(brl2, rr)}<b class="seta">›</b></span></button>` : '';
+    const om = OR.filter(x => mk(diaPg(x)) === k).reduce((t, x) => t + (+x.entrou || 0), 0);
+    const rr = s(Em, 'lucro_bruto') - s(Em, 'imposto') - s(Em, 'repasse') + om - TM[k].sal - TM[k].com - (+r.fixas || 0) - av - ju;
+    return Em.length || +r.salarios || +r.fixas || av || om ? `<button class="lin" data-mesdre="${k}"><span>${mesNome(k)}<small style="display:block;color:var(--tinta-3);font-size:12px">vendas ${brl2(s(Em, 'valor_receber'))}</small></span><span style="color:${rr < 0 ? 'var(--alerta)' : 'var(--verde)'}">${brlS(brl2, rr)}<b class="seta">›</b></span></button>` : '';
   }).join('') || '<div class="vazio">Sem movimento no ano.</div>'}</section>`;
 
   // ---------- despesas avulsas do mês ----------
@@ -128,7 +139,7 @@ export async function tela(P, ctx) {
     <div class="rs">
       ${PN.topo({ brl, lb, rec, n: E.length, comp: mesModo ? PN.comparar(D.emissoes, mes, hojeISO()) : null, verReceber: ctx.verReceber, verPagar: ctx.verPagar })}
       ${PN.grafico(SERIE)}
-      ${PN.liquido({ brl, lb, res, itens: [['Equipe', sal + comPg, 'sal'], ['Despesas fixas e avulsas', fix + avu, 'fix'], ['Imposto', imp, 'imp'], ['Parceiros', rep, 'rep'], ['Juros de empréstimos', jur, 'jur']] })}
+      ${PN.liquido({ brl, lb, res, itens: [['Equipe', sal + comPg, 'sal'], ['Despesas fixas e avulsas', fix + avu, 'fix'], ['Imposto', imp, 'imp'], ['Parceiros', rep, 'rep'], ['Juros de empréstimos', jur, 'jur'], ['Outras receitas', -ore, 'ore']] })}
       ${mesModo ? PN.movCaixa(mes) : ''}
     </div>
     <details class="gsec" id="dreCompleto" ${ABERTOS.size || ROLAR ? 'open' : ''} style="margin-top:14px"><summary><span>DRE completo<small>Linha a linha, com o detalhe de cada valor</small></span></summary>
@@ -136,7 +147,7 @@ export async function tela(P, ctx) {
       <div class="sub" style="margin:-4px 0 6px">Toque em cada linha para ver o detalhe.</div>
       ${linha('rec', 'Receita das vendas', rec)}${linha('cus', '(−) Custo das emissões', -cus)}${tot('= Lucro bruto', lb)}
       ${linha('imp', '(−) Imposto', -imp)}${linha('rep', '(−) Parceiros', -rep)}${tot('= Margem de contribuição', margem)}
-      ${linha('sal', '(−) Salários fixos', -sal)}${linha('cpg', '(−) Comissões do time', -comPg)}${linha('fix', '(−) Despesas fixas', -fix)}${linha('avu', '(−) Despesas avulsas', -avu)}${jur ? linha('jur', '(−) Juros de empréstimos', -jur) : ''}
+      ${ore ? linha('ore', '(+) Outras receitas', ore) : ''}${linha('sal', '(−) Salários fixos', -sal)}${linha('cpg', '(−) Comissões do time', -comPg)}${linha('fix', '(−) Despesas fixas', -fix)}${linha('avu', '(−) Despesas avulsas', -avu)}${jur ? linha('jur', '(−) Juros de empréstimos', -jur) : ''}
       <div class="lin forte"><span>= Lucro líquido</span><span style="color:${res < 0 ? 'var(--alerta)' : 'var(--verde)'}">${brlS(brl2, res)}</span></div>
       <div class="sub" style="margin-top:8px">Vendas, custos e impostos contam no mês da venda. O time entra pelo que é pago no mês: o fechamento do mês anterior (salário fixo + comissões 50/50), pago no dia 5. Até setembro/2026, o DRE mostra salário e comissão do próprio mês.</div>
     </section></details>

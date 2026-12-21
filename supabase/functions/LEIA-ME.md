@@ -87,13 +87,19 @@ Em **Edge Functions > nota-fiscal > Logs**, as chamadas de 5 em 5 minutos passam
 |---|---|---|
 | `infinitepay` | Gera, pelo botão "Gerar link da InfinitePay" do card, o link de pagamento (Checkout Integrado) com o valor que entra na conta e repasse de taxas. Recebe o aviso de pagamento da InfinitePay, confirma o pagamento direto com ela e dá a baixa sozinha: o recibo entra como comprovante, o Cartão fica "Conferido pela InfinitePay" quando o valor confere, o que entrou é lançado em Contas a receber e quem vendeu recebe o aviso. | **Desligado** (a InfinitePay não manda login; o código confere o login da equipe ao gerar o link e confirma cada pagamento com a InfinitePay) |
 
-Precisa do `sql/006-link-infinitepay-vendas.sql` rodado e do agendamento `venda-link-lembretes` (os avisos de link não pago com 12 e 22 horas).
+Também gera, em **Contas a receber**, a cobrança do que não é venda (reembolso, comissão de indicação, serviço avulso ou outro): quem tem o Financeiro cria e cancela, e o pagamento fica registrado sozinho. O que for marcado como receita entra no DRE como "Outras receitas".
+
+Precisa do `sql/006-link-infinitepay-vendas.sql` rodado e do agendamento `venda-link-lembretes` (os avisos de link não pago com 12 e 22 horas). A cobrança de Contas a receber precisa também do `sql/007-cobrancas-avulsas.sql`.
 
 Segredos (Edge Functions > Secrets):
 - `INFINITEPAY_API_KEY`: opcional. É a chave do Checkout Integrado (começa com `inchk_`), da conta da Maktub. Com ela, o link sai só com cartão, vale para um pagamento e repassa a taxa em todas as parcelas. Sem ela, vale a configuração geral do Checkout da conta. A chave nunca vai no chat.
 - `INFINITEPAY_HANDLE`: opcional. A InfiniteTag sem o $. Se não existir, a função usa `maktub-go-viagens`.
 
 ## Como publicar
+
+Função já publicada: abra **Edge Functions**, clique em `infinitepay`, na aba **Code** apague o código, cole todo o conteúdo de `infinitepay/index.ts` e clique em **Deploy**. Confira em **Details** que o "Verify JWT" continua desligado.
+
+Primeira vez:
 
 1. No Supabase, abra **Edge Functions**, clique em **Deploy a new function** e depois em **Via Editor**.
 2. Em nome, escreva exatamente `infinitepay`.

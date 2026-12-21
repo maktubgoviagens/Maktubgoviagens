@@ -105,7 +105,7 @@ export function ligarGrafico(P, S, sel, brl, abrirMes) {
 
 // itens: [nome, valor positivo = desconto, linha do DRE que abre]
 export function liquido({ brl, lb, itens, res }) {
-  const I = itens.filter(x => Math.abs(x[1]) > .004), pos = I.map(x => Math.max(0, x[1])), tot = pos.reduce((a, b) => a + b, 0), pc = porcentos(pos), desc = I.reduce((t, x) => t + x[1], 0);
+  const I = itens.filter(x => Math.abs(x[1]) > .004), pos = I.map(x => Math.max(0, x[1])), tot = pos.reduce((a, b) => a + b, 0), pc = porcentos(pos), desc = I.reduce((t, x) => t + Math.max(0, x[1]), 0); // outras receitas (valor negativo) somam, não descontam
   const r = 74, c = 2 * Math.PI * r, gap = pos.filter(v => v > 0).length > 1 ? 3 : 0; let o = 0;
   const arcos = tot > 0 ? pos.map((v, i) => { const L = c * v / tot, g = Math.min(gap, L / 2), s = v ? `<circle cx="95" cy="95" r="${r}" style="stroke:${CORES[i % CORES.length]}" stroke-dasharray="${(L - g).toFixed(2)} ${(c - L + g).toFixed(2)}" stroke-dashoffset="${(-o).toFixed(2)}"/>` : ''; o += L; return s; }).join('') : '';
   const sinal = (v) => v < 0 ? '+ ' + brl(-v) : '− ' + brl(v);
