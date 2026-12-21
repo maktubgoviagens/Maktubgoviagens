@@ -33,8 +33,10 @@ create table if not exists public.vendas_cobrancas (
   order_nsu        text generated always as ('venda-' || id::text) stored unique,
   atendimento_id   uuid not null references public.atendimentos(id),
   forma            text not null check (forma in ('cartao', 'pix_cartao')),
-  valor            numeric(12,2) not null check (valor >= 1),   -- total no cartão (o que o cliente paga)
-  parcelas         integer not null check (parcelas between 1 and 12),
+  -- o link vai com o valor que a Maktub recebe (o do Pix) e com repasse de taxas: a InfinitePay soma a taxa
+  -- para o cliente conforme as parcelas que ele escolher no pagamento
+  valor            numeric(12,2) not null check (valor >= 1),
+  parcelas         integer check (parcelas between 1 and 12),   -- parcelas combinadas com o cliente (referência)
   descricao        text,
   link_url         text,
   link_resposta    jsonb,
@@ -108,6 +110,12 @@ begin
   tudo := c.forma = 'cartao' and coalesce(p_valor_pago, 0) >= c.valor - 0.01;
   if tudo then
     f := f || jsonb_build_object('conferido', true, 'conferido_por', null, 'conferido_em', now(), 'conferido_auto', 'infinitepay');
+    -- no cartão, o que o cliente escolheu no pagamento: parcelas, total pago e a taxa que ficou com ele
+    -- (com o repasse, entra na conta o valor do link: total pago menos a taxa dá o valor do link)
+    if lower(coalesce(p_forma, '')) <> 'pix' and coalesce(p_valor_pago, 0) > 0 then
+      f := f || jsonb_build_object('parcelas', n, 'bruto', p_valor_pago, 'bruto_manual', true,
+             'taxa_pct', round((1 - c.valor / p_valor_pago) * 100, 4));
+    end if;
   end if;
   update public.atendimentos set fech = f where id = a.id;
 
