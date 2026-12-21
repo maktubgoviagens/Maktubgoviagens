@@ -114,20 +114,27 @@ Deno.serve(async (req) => {
   // de onde vêm os comprovantes e quanto deveria ter sido pago
   const IT: Item[] = Array.isArray(r.itens) ? r.itens : [];
   const F: Item = r.fech || {};
-  let G: Item = F, esperado: { tipo: 'exato' | 'minimo'; alvos: { v: number; de: string }[] };
+  let G: Item = F, esperado: { tipo: 'exato' | 'minimo'; alvos: { v: number; de: string; tol?: number }[] }, extrato = '';
   if (compra_id) {
     const doGrupo = IT.filter((x) => x.compra_id === compra_id && !x.cancelado_em);
     G = (doGrupo.find((x) => x.fech_compra) || {}).fech_compra || {};
     esperado = { tipo: 'exato', alvos: [{ v: doGrupo.reduce((t, x) => t + vendaDe(x), 0), de: 'desta compra' }] };
   } else {
     const v = valCard(r);
-    if (F.forma === 'cartao') esperado = +F.bruto > 0 ? { tipo: 'exato', alvos: [{ v: +F.bruto, de: 'que o cliente pagou no cartão' }] } : { tipo: 'minimo', alvos: [{ v, de: 'da venda' }] };
-    else if (F.forma === 'pix_cartao') esperado = { tipo: 'exato', alvos: [
+    if (F.forma === 'cartao') {
+      // no link do cartão o comprovante mostra o que o cliente pagou; na conta cai o líquido (a venda), sem a taxa da InfinitePay
+      const tx = +F.taxa_pct || 0;
+      const bruto = +F.bruto > 0 ? +F.bruto : tx > 0 && tx < 100 ? Math.round(v / (1 - tx / 100) * 100) / 100 : 0;
+      esperado = bruto ? { tipo: 'exato', alvos: [{ v: bruto, de: 'que o cliente pagou no cartão', tol: +F.bruto > 0 ? TOLERANCIA : Math.max(TOLERANCIA, bruto * 0.005) }] } : { tipo: 'minimo', alvos: [{ v, de: 'da venda' }] };
+      extrato = `No extrato deve cair cerca de ${brl(v)}${tx ? `, que é o valor pago menos a taxa de ${String(tx).replace('.', ',')}% da InfinitePay` : ''}.`;
+    } else if (F.forma === 'pix_cartao') {
+      if (+F.pix_valor > 0 || +F.cartao_liq > 0) extrato = `No extrato: ${brl(+F.pix_valor || 0)} do Pix e cerca de ${brl(+F.cartao_liq || 0)} do cartão, que já desconta a taxa da InfinitePay.`;
+      esperado = { tipo: 'exato', alvos: [
       ...(+F.pix_valor > 0 && +F.bruto > 0 ? [{ v: +F.pix_valor + +F.bruto, de: 'do Pix mais o cartão' }] : []),
       ...(+F.pix_valor > 0 ? [{ v: +F.pix_valor, de: 'do Pix' }] : []),
       { v, de: 'da venda' },
     ] };
-    else esperado = { tipo: 'exato', alvos: [{ v, de: 'da venda' }] };
+    } else esperado = { tipo: 'exato', alvos: [{ v, de: 'da venda' }] };
   }
   const arquivos = [G.comprovante, ...(Array.isArray(G.comprovantes_mais) ? G.comprovantes_mais : [])].filter(Boolean).slice(0, MAX_ARQUIVOS) as string[];
   if (!arquivos.length) return resp({ ok: false, erro: 'Esta venda não tem comprovante anexado.' }, 400);
@@ -163,7 +170,7 @@ Deno.serve(async (req) => {
         if (total >= a.v - TOLERANCIA) ch.push({ ok: true, texto: total > a.v + TOLERANCIA ? `${soma} no cartão. A venda é ${brl(a.v)}: a diferença deve ser dos juros do parcelamento.` : `${soma}, bate com o valor da venda.` });
         else ch.push({ ok: false, texto: `Valor menor que a venda: ${soma}, e a venda é ${brl(a.v)}.` });
       } else {
-        const a = esperado.alvos.find((x) => Math.abs(total - x.v) <= TOLERANCIA);
+        const a = esperado.alvos.find((x) => Math.abs(total - x.v) <= (x.tol ?? TOLERANCIA));
         if (a) ch.push({ ok: true, texto: `${soma}, bate com o valor ${a.de}.` });
         else ch.push({ ok: false, texto: `Valor diferente: ${soma}, e o valor ${esperado.alvos[0].de} é ${brl(esperado.alvos[0].v)}.` });
       }
@@ -198,7 +205,7 @@ Deno.serve(async (req) => {
     const cods = bons.map((l) => String(l.codigo || '').trim()).filter(Boolean);
     if (new Set(cods).size < cods.length) ch.push({ ok: false, texto: 'O mesmo comprovante foi anexado mais de uma vez.' });
 
-    return resp({ ok: true, lidos: lidos.map((l, k) => ({ n: k + 1, resumo: l ? resumo(l) : 'Não consegui ler.' })), checagens: ch });
+    return resp({ ok: true, lidos: lidos.map((l, k) => ({ n: k + 1, resumo: l ? resumo(l) : 'Não consegui ler.' })), checagens: ch, extrato: extrato || null });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return resp({ ok: false, erro: 'A IA está ocupada. Tente de novo em um minuto.' }, 429);
     if (e instanceof Anthropic.APIError) return resp({ ok: false, erro: 'A IA não respondeu (' + e.status + '). Confira à mão.' }, 502);
