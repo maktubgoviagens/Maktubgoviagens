@@ -1484,9 +1484,9 @@ import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
 import * as COT from '/admin/app/cotador.js?v=66';
 import { ligarBuscaAero } from '/admin/app/cot-colar.js?v=6';
-import * as VENDA from '/admin/app/venda.js?v=45';
+import * as VENDA from '/admin/app/venda.js?v=46';
 import * as FCH from '/admin/app/fechou.js?v=5';
-import * as CONF from '/admin/app/conferencia.js?v=5';
+import * as CONF from '/admin/app/conferencia.js?v=6';
 import * as ATV from '/admin/app/atividades.js?v=3';
 import * as CMP from '/admin/app/compromissos.js?v=23';
 import * as CX from '/admin/app/caixa.js?v=8';
@@ -6024,7 +6024,7 @@ function telaFormReuniao(P) {
       f._ultRasc = null;
       const gravar = async () => { const IT2 = f._itens ? f._itens() : null; if (!IT2 || !f._fech) return;
         // primeiro serviço com valor: o início da cotação (KPI) é gravado junto, se ainda estiver vazio
-        const ini = f.elements.cotacao_inicio && !f.elements.cotacao_inicio.value && !f._tinhaValor && servicoComValor(IT2) ? (f.elements.cotacao_inicio.value = hojeISO()) : null; const agora = snap(); if (f._ultRasc !== null && agora === f._ultRasc) return; const sI = JSON.stringify(IT2), sF = JSON.stringify(f._fech()); GRAVA_FUNDO++; const { data, error } = await Promise.resolve(sb.from('atendimentos').update({ itens: IT2, fech: f._fech(), ...(ini ? { cotacao_inicio: ini } : {}) }).eq('id', base.id).select().single()).finally(() => { GRAVA_FUNDO--; }); if (error) { if ($('msgRe')) $('msgRe').textContent = 'O rascunho dos serviços não salvou (' + limparTec(error.message) + '). Toque em Salvar antes de sair.'; return; } f._ultRasc = agora; if (f._rascSalvo) f._rascSalvo(sI, sF); const k = D.reunioes.findIndex(x => x.id === base.id); if (k >= 0) D.reunioes[k] = data; const el = $('rascInfo'); if (el) el.textContent = 'Rascunho salvo às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+        const ini = f.elements.cotacao_inicio && !f.elements.cotacao_inicio.value && !f._tinhaValor && servicoComValor(IT2) ? (f.elements.cotacao_inicio.value = hojeISO()) : null; const agora = snap(); if (f._ultRasc !== null && agora === f._ultRasc) return; if (await VENDA.juntarPagoIP(XV, base.id, f._fech()).catch(() => false) && FECH) FECH.desenha(); const sI = JSON.stringify(IT2), sF = JSON.stringify(f._fech()); GRAVA_FUNDO++; const { data, error } = await Promise.resolve(sb.from('atendimentos').update({ itens: IT2, fech: f._fech(), ...(ini ? { cotacao_inicio: ini } : {}) }).eq('id', base.id).select().single()).finally(() => { GRAVA_FUNDO--; }); if (error) { if ($('msgRe')) $('msgRe').textContent = 'O rascunho dos serviços não salvou (' + limparTec(error.message) + '). Toque em Salvar antes de sair.'; return; } f._ultRasc = agora; if (f._rascSalvo) f._rascSalvo(sI, sF); const k = D.reunioes.findIndex(x => x.id === base.id); if (k >= 0) D.reunioes[k] = data; const el = $('rascInfo'); if (el) el.textContent = 'Rascunho salvo às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
       XV.rascunho = (ja) => { clearTimeout(tm); tm = setTimeout(gravar, ja ? 0 : 1500); };
       // os botões de ação da frente do card (Fechou, Fechar venda, Adicionar compra...) gravam por conta própria: não disparam o rascunho
       ['input', 'change', 'click'].forEach(ev => f.addEventListener(ev, (e) => { if (e.target && e.target.closest && e.target.closest('#cbPrim, #cbCompra, .cb-txts')) return; XV.rascunho(); }));
@@ -6085,7 +6085,7 @@ function telaFormReuniao(P) {
     // cotação de onde vem o valor: a escolhida no Fechou ou a última enviada (qualquer modelo)
     const cotFech = () => { const L = (CDADOS || []).filter(c => c.dados); const c = (SEL && L.find(c => SEL.startsWith(c.id + '|'))) || L[0] || null; return c ? { c, k: SEL && SEL.startsWith(c.id + '|') ? +SEL.split('|')[1] || 0 : 0 } : null; };
     f._cot = () => { const z = cotFech(); return z ? { dados: z.c.dados, k: z.k } : null; };
-    const ctxF = { total: () => EDIT.tot(), cliente: () => f.elements.cliente.value, contato: () => f.elements.contato.value, taxa: (n) => COT.taxaCartao(n),
+    const ctxF = { id: () => base.id || null, total: () => EDIT.tot(), cliente: () => f.elements.cliente.value, contato: () => f.elements.contato.value, taxa: (n) => COT.taxaCartao(n),
       // o que o cliente paga na forma escolhida (no cartão, o total da maquininha); a venda recebe sempre o líquido
       alvo: (forma, n) => { const z = cotFech(); return z ? COT.valorDaOpcao(z.c.dados, z.k, forma, n) : null; },
       aplicarTotal: (v) => {
@@ -6255,7 +6255,8 @@ function telaFormReuniao(P) {
     // Não fechou com retorno marcado (item 6): o próximo passo fica no card; o resultado continua Não fechou
     if (res === 'Não fechou' && g('ret_data')) Object.assign(row, { proximo_passo: base.resultado === 'Não fechou' && base.proximo_passo ? base.proximo_passo : RETOMAR_TXT, proximo_passo_tipo: base.resultado === 'Não fechou' && base.proximo_passo_tipo ? base.proximo_passo_tipo : 'follow_up', proximo_passo_data: g('ret_data') });
     if (IT) { row.itens = IT; if (res === 'Fechou' && row.valor_fechado == null) { const v = IT.reduce((a, x) => a + (+x.venda || 0), 0); if (v) row.valor_fechado = v; } }
-    if (!G) { row.fech = f._fech(); if (f.elements.cotacao_inicio) row.cotacao_inicio = g('cotacao_inicio') || null;
+    if (!G) { if (await VENDA.juntarPagoIP(ctxVenda(), base.id, f._fech()).catch(() => false) && FECH) FECH.desenha();
+      row.fech = f._fech(); if (f.elements.cotacao_inicio) row.cotacao_inicio = g('cotacao_inicio') || null;
       // serviço com valor de venda é cotação em andamento: o início da cotação (KPI) fica gravado, mesmo indo direto para Fechou
       if (!row.cotacao_inicio && !f._tinhaValor && servicoComValor(IT)) row.cotacao_inicio = hojeISO(); }
     // Fechou da venda do Comercial: só vira Fechou com o mínimo completo. Faltando algo, abre a tela curta só com o que falta;
@@ -7524,7 +7525,7 @@ function folhaComprovante(r, depois) {
   el.querySelector('#cfVer').onclick = () => VENDA.verArquivo(ctxVenda(), F.comprovante);
   el.querySelectorAll('[data-cfmais]').forEach(b => b.onclick = () => VENDA.verArquivo(ctxVenda(), VENDA.comprovantesMais(F)[+b.dataset.cfmais]));
   // a IA lê os comprovantes e mostra o que bate; quem marca Conferido continua sendo a pessoa, olhando o extrato
-  CONF.lerComprovante(sb, r.id).then(st => { const b = el.querySelector('[data-ia]'); if (b) b.outerHTML = CONF.htmlLeitura(esc, 'f', st); });
+  CONF.lerComprovante(sb, r.id, null, [F.comprovante, ...VENDA.comprovantesMais(F)].filter(Boolean)).then(st => { const b = el.querySelector('[data-ia]'); if (b) b.outerHTML = CONF.htmlLeitura(esc, 'f', st); });
   el.querySelector('#cfCard').onclick = () => { fechar(); abrirAtendimento(r.id); };
   el.querySelector('#cfOk').onclick = async (ev) => {
     const b = ev.currentTarget; b.disabled = true;

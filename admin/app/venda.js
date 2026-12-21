@@ -843,6 +843,8 @@ export function editorItens(X, el, IT, ctx, aoMudar) {
 
 // arquivos (print da tarifa e comprovante) no bucket privado "vendas"
 export async function verArquivo(X, path) {
+  // o recibo da InfinitePay é um endereço, não um arquivo do bucket
+  if (/^https:\/\//.test(String(path || ''))) { window.open(path, '_blank'); return; }
   const w = window.open('', '_blank');
   const { data, error } = await X.sb.storage.from('vendas').createSignedUrl(path, 600);
   if (error) { if (w) w.close(); X.aviso('Não abriu: ' + error.message); return; }
@@ -913,6 +915,26 @@ export function ligarColarCard(X, alvoFn) {
   document.addEventListener('paste', colarCard);
 }
 
+// Link da InfinitePay pago com o card aberto: a baixa foi gravada no banco (função infinitepay) e o card na tela
+// ainda não sabe. Antes de gravar o card, traz a baixa para não apagá-la. Só consulta quando o card tem link
+// gerado pelo app e ainda sem pagamento.
+export async function juntarPagoIP(X, id, F) {
+  if (!F || !F.ip_cobranca || F.pago_infinitepay || !id) return false;
+  const { data } = await X.sb.from('atendimentos').select('fech').eq('id', id).maybeSingle();
+  const S = (data && data.fech) || {}, p = S.pago_infinitepay;
+  if (!p) return false;
+  F.pago_infinitepay = p;
+  if (S.conferido_auto === 'infinitepay') ['conferido', 'conferido_por', 'conferido_em', 'conferido_auto'].forEach(k => { F[k] = S[k]; });
+  if (S.forma === 'cartao' && p.forma !== 'pix') ['parcelas', 'bruto', 'bruto_manual', 'taxa_pct'].forEach(k => { F[k] = S[k]; });
+  if (S.falta_quitado_em) F.falta_quitado_em = S.falta_quitado_em;
+  // o recibo entra como comprovante; se a tela já tinha outro, vira mais um pagamento
+  [p.recibo, S.comprovante, ...comprovantesMais(S)].filter(Boolean).forEach(c => {
+    if (!F.comprovante) F.comprovante = c;
+    else if (F.comprovante !== c && !comprovantesMais(F).includes(c)) F.comprovantes_mais = [...comprovantesMais(F), c];
+  });
+  return true;
+}
+
 // bloco do fechamento: pagamento, link, comprovante, conferência do financeiro
 export function editorFechamento(X, el, F, ctx) {
   const pixGuardado = () => { try { return localStorage.getItem('mk_pix') || ''; } catch (_) { return ''; } };
@@ -931,6 +953,29 @@ export function editorFechamento(X, el, F, ctx) {
   const htmlFalta = () => `<label class="fc" style="margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--linha)"><input type="checkbox" id="fFalta" ${F.falta_on ? 'checked' : ''}><span>O cliente ainda não pagou tudo</span></label>
       ${F.falta_on ? `<div class="sub" style="margin:0 0 6px">${F.falta_quitado_em ? 'Quitado em Contas a receber.' : 'Ao salvar, a venda fica como a receber: a planilha passa para Pago "não" e a venda aparece em Contas a receber (no Início, em "Pagamentos de clientes a receber"). Lá você registra o que já entrou e, depois, o restante. Quando completar, a venda fica paga sozinha.'}</div>` : ''}`;
   const ligarFalta = () => { const ch = el.querySelector('#fFalta'); if (ch) ch.onchange = () => { F.falta_on = ch.checked; if (!ch.checked) F.falta_quitado_em = null; desenha(); }; };
+  // link da InfinitePay gerado pelo app: o valor é o que entra na conta, com repasse de taxas (o cliente escolhe as parcelas ao pagar)
+  const temIP = () => !!(F.ip_cobranca && F.link && F.link === F.ip_url);
+  const pct = (v) => (+v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  const htmlIP = () => {
+    const P = F.pago_infinitepay;
+    if (P) return `<div class="sub" style="margin:0 0 8px">Pago pela InfinitePay: o cliente pagou ${X.brl2(P.valor_pago)} ${P.forma === 'pix' ? 'no Pix' : `no cartão em ${P.parcelas}x`} e entrou ${X.brl2(P.entrou)}.</div>`;
+    if (!ctx.id || !ctx.id()) return '';
+    return `<button type="button" class="sec" id="fIP" style="width:100%;margin:2px 0 6px;text-transform:none;letter-spacing:0;font-size:16px">${temIP() ? 'Gerar outro link da InfinitePay' : 'Gerar link da InfinitePay'}</button>
+      <div class="sub" style="margin:0 0 8px">${temIP() ? `Link de ${X.brl2(F.ip_valor)}, com repasse de taxas: o cliente escolhe as parcelas na hora de pagar. Quando ele pagar, o comprovante entra aqui sozinho.` : `O link sai com ${misto() ? 'o valor recebido do cartão' : 'o valor que entra na conta'} e repasse de taxas. Quando o cliente pagar, o comprovante entra aqui sozinho.`}</div>`;
+  };
+  const misto = () => F.forma === 'pix_cartao';
+  const gerarIP = async (bt) => {
+    const v = misto() ? Math.round((+F.cartao_liq || 0) * 100) / 100 : Math.round((+ctx.total().v || 0) * 100) / 100;
+    if (!(v >= 1)) { X.aviso(misto() ? 'Informe o valor recebido do cartão (o que cai na conta).' : 'A venda está sem valor.'); return; }
+    bt.disabled = true; bt.textContent = 'Gerando o link...';
+    const cli = String(ctx.cliente() || '').trim();
+    const { data, error } = await X.sb.functions.invoke('infinitepay', { body: { acao: 'criar', atendimento_id: ctx.id(), forma: F.forma, valor: v, parcelas: +F.parcelas || null, descricao: 'Viagem Maktub Go' + (cli ? ': ' + cli : '') } });
+    let erro = data && data.erro;
+    if (error && !erro) { try { erro = (await error.context.json()).erro; } catch (_) { erro = error.message; } }
+    if (erro || !data || !data.url) { X.aviso('Não gerou o link: ' + (erro || 'tente de novo.')); desenha(); return; }
+    F.link = data.url; F.ip_url = data.url; F.ip_cobranca = data.cobranca; F.ip_valor = v; F.ip_em = new Date().toISOString();
+    X.aviso('Link gerado. Agora é só enviar ao cliente.'); desenha(); if (X.rascunho) X.rascunho(true);
+  };
   const desenha = () => {
     const t = ctx.total();
     const cartao = F.forma === 'cartao', misto = F.forma === 'pix_cartao', lq = liq(), C = combo();
@@ -939,23 +984,24 @@ export function editorFechamento(X, el, F, ctx) {
       <div class="seg" style="margin:6px 0 8px"><button type="button" data-fp="pix" class="${F.forma === 'pix' ? 'on' : ''}">Pix</button><button type="button" data-fp="cartao" class="${cartao ? 'on' : ''}">Cartão</button><button type="button" data-fp="pix_cartao" class="${misto ? 'on' : ''}">Pix + Cartão</button></div>
       ${misto ? `<div class="duas-col"><label class="fl"><span>Recebido no Pix</span><input id="fMPix" inputmode="decimal" value="${X.esc(F.pix_valor || '')}" placeholder="0,00"></label><label class="fl"><span>Recebido do cartão (caiu na conta)</span><input id="fMCar" inputmode="decimal" value="${X.esc(F.cartao_liq || '')}" placeholder="0,00"></label></div>
       <div class="duas-col"><label class="fl"><span>Cartão em quantas vezes</span><input id="fParc" inputmode="numeric" value="${X.esc(F.parcelas || '')}" placeholder="4"></label><div></div></div>
-      <div class="sub" style="margin:0 0 6px">${C.n && C.l ? `Cliente pagou ${X.brl2(C.b)} no cartão em ${C.n}x de ${X.brl2(C.b / C.n)}. Taxa da maquininha ${String(C.tx).replace('.', ',')}%: ${X.brl2(C.perda)} ficou no cartão.` : 'Com o valor recebido do cartão e as parcelas, o app calcula a taxa pela tabela cadastrada.'}</div>
+      <div class="sub" style="margin:0 0 6px">${C.n && C.l ? `Cliente pagou ${X.brl2(C.b)} no cartão em ${C.n}x de ${X.brl2(C.b / C.n)}. Taxa da maquininha ${pct(C.tx)}%: ${X.brl2(C.perda)} ficou no cartão.` : 'Com o valor recebido do cartão e as parcelas, o app calcula a taxa pela tabela cadastrada.'}</div>
       <label class="fl"><span>Dados do Pix para o cliente</span><input id="fPix" value="${X.esc(F.pix || pixGuardado())}" placeholder="Chave Pix e nome do recebedor"></label>
-      <label class="fl"><span>Link de pagamento do cartão</span><input id="fLink" inputmode="url" value="${X.esc(F.link || '')}" placeholder="Cole o link gerado"></label>` : cartao ? `<div class="duas-col"><label class="fl"><span>Em quantas vezes</span><input id="fParc" inputmode="numeric" value="${X.esc(F.parcelas || '')}" placeholder="4"></label><label class="fl"><span>Total no cartão (cliente paga)</span><input id="fBruto" inputmode="decimal" value="${X.esc(F.bruto || '')}" placeholder="0,00"></label></div>
-      <div class="sub" id="fCartaoInfo" style="margin:0 0 6px">${F.parcelas && +F.bruto ? `${F.parcelas}x de ${X.brl2(F.bruto / F.parcelas)}. Taxa da maquininha ${String(+F.taxa_pct || 0).replace('.', ',')}%: ${X.brl2(F.bruto - lq)}.` : 'Com as parcelas e o total, o app calcula o que entra na conta.'}</div>
-      <label class="fl"><span>Link de pagamento do cartão</span><input id="fLink" inputmode="url" value="${X.esc(F.link || '')}" placeholder="Cole o link gerado"></label>` : F.forma === 'pix' ? `<label class="fl"><span>Dados do Pix para o cliente</span><input id="fPix" value="${X.esc(F.pix || pixGuardado())}" placeholder="Chave Pix e nome do recebedor"></label>` : ''}
+      <label class="fl"><span>Link de pagamento do cartão</span><input id="fLink" inputmode="url" value="${X.esc(F.link || '')}" placeholder="Cole o link gerado"></label>${htmlIP()}` : cartao ? `<div class="duas-col"><label class="fl"><span>Em quantas vezes</span><input id="fParc" inputmode="numeric" value="${X.esc(F.parcelas || '')}" placeholder="4"></label><label class="fl"><span>Total no cartão (cliente paga)</span><input id="fBruto" inputmode="decimal" value="${X.esc(F.bruto || '')}" placeholder="0,00"></label></div>
+      <div class="sub" id="fCartaoInfo" style="margin:0 0 6px">${F.parcelas && +F.bruto ? `${F.parcelas}x de ${X.brl2(F.bruto / F.parcelas)}. Taxa da maquininha ${pct(F.taxa_pct)}%: ${X.brl2(F.bruto - lq)}.` : 'Com as parcelas e o total, o app calcula o que entra na conta.'}</div>
+      <label class="fl"><span>Link de pagamento do cartão</span><input id="fLink" inputmode="url" value="${X.esc(F.link || '')}" placeholder="Cole o link gerado"></label>${htmlIP()}` : F.forma === 'pix' ? `<label class="fl"><span>Dados do Pix para o cliente</span><input id="fPix" value="${X.esc(F.pix || pixGuardado())}" placeholder="Chave Pix e nome do recebedor"></label>` : ''}
       <div class="lin" style="margin-top:6px"><span>Entra na conta (vai para a planilha)</span><b>${X.brl2(t.v)}</b></div>
       ${F.forma ? `<button type="button" class="zap" id="fEnviar" style="width:100%;margin-top:8px">${F.enviado_em ? 'Enviar de novo ao cliente' : 'Enviar o pagamento ao cliente'}</button>${F.enviado_em ? `<div class="sub">Enviado em ${new Date(F.enviado_em).toLocaleDateString('pt-BR')}.</div>` : ''}` : ''}
       <div class="emchk" style="margin:10px 0 4px;border-top:1px solid var(--linha)"><button type="button" id="fComp" class="${F.comprovante ? 'ok' : ''}"><span class="cx">${F.comprovante ? '✓' : '+'}</span><span>${F.comprovante ? 'Comprovante anexado (tocar para ver)' : 'Anexar comprovante de pagamento'}</span></button>${F.comprovante ? '<button type="button" id="fCompT" style="font-size:12px;text-decoration:underline;color:var(--tinta-2)">trocar</button>' : '<button type="button" id="fCompC"><span class="cx">⎘</span><span>Colar print</span></button>'}</div>
       ${htmlMaisComp(X, F, 'fm')}
-      <div class="sub" style="margin-top:0">${F.comprovante ? (F.conferido ? `Conferido pelo financeiro${F.conferido_por ? ' (' + X.esc(X.nomeTime(F.conferido_por) || '') + ')' : ''}.` : 'Aparece no Início dos administradores para conferir.') : 'Com o comprovante, a venda vai como paga para a planilha.'}</div>
+      <div class="sub" style="margin-top:0">${F.comprovante ? (F.conferido ? (F.conferido_auto === 'infinitepay' && !F.conferido_por ? 'Conferido pela InfinitePay.' : `Conferido pelo financeiro${F.conferido_por ? ' (' + X.esc(X.nomeTime(F.conferido_por) || '') + ')' : ''}.`) : 'Aparece no Início dos administradores para conferir.') : 'Com o comprovante, a venda vai como paga para a planilha.'}</div>
       ${F.comprovante && X.ADMIN ? `<label class="fc" style="margin:6px 0"><input type="checkbox" id="fConf" ${F.conferido ? 'checked' : ''}><span>Conferido pelo financeiro</span></label>` : ''}
       ${htmlFalta()}
     </div>`;
     // troca de forma ou de parcelas: o total do cartão vem da cotação e a venda passa sozinha para o líquido (ou para o Pix)
     const ajusta = () => {
       const n = +F.parcelas || 0;
-      F.taxa_pct = F.forma === 'cartao' && n && ctx.taxa ? ctx.taxa(n) : (F.forma === 'pix' ? 0 : F.taxa_pct);
+      const exato = F.forma === 'cartao' && F.pago_infinitepay && F.pago_infinitepay.forma !== 'pix' && F.bruto_manual;
+      if (!exato) F.taxa_pct = F.forma === 'cartao' && n && ctx.taxa ? ctx.taxa(n) : (F.forma === 'pix' ? 0 : F.taxa_pct);
       if (F.forma === 'cartao') { const alvo = ctx.alvo ? ctx.alvo('cartao', n) : null; if (!F.bruto_manual) F.bruto = alvo || null; aplica(liq()); }
       else if (F.forma === 'pix') { F.bruto = null; F.bruto_manual = false; aplica(ctx.alvo ? ctx.alvo('pix', 0) : null); }
       else if (F.forma === 'pix_cartao') {
@@ -972,16 +1018,30 @@ export function editorFechamento(X, el, F, ctx) {
     const fb = el.querySelector('#fBruto'); if (fb) { fb.oninput = () => { const v = String(fb.value).trim(); F.bruto = v ? Number(v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v) || null : null; F.bruto_manual = !!F.bruto; }; fb.onchange = () => ajusta(); }
     const liga = (id, k) => { const e = el.querySelector('#' + id); if (e) e.oninput = () => { F[k] = e.value.trim(); }; };
     liga('fLink', 'link'); liga('fPix', 'pix');
+    const gi = el.querySelector('#fIP'); if (gi) gi.onclick = () => gerarIP(gi);
     const pix = el.querySelector('#fPix'); if (pix) { if (!F.pix && pix.value) F.pix = pix.value; pix.onchange = () => { try { localStorage.setItem('mk_pix', pix.value.trim()); } catch (_) {} }; }
     const env = el.querySelector('#fEnviar'); if (env) env.onclick = () => {
       const nome = String(ctx.cliente() || '').split(' ')[0];
       if (misto) {
         const c = combo();
         if (!c.p) { X.aviso('Informe o valor no Pix.'); return; }
+        if (temIP()) {
+          if (!F.pix) { X.aviso('Informe os dados do Pix.'); return; }
+          const txt = `Oi, ${nome}! Tudo pronto para garantir a sua viagem. O investimento ficou dividido assim: ${X.brl2(c.p)} no Pix e ${X.brl2(F.ip_valor)} no cartão. No cartão, você escolhe em quantas vezes na hora de pagar, e as taxas do parcelamento entram no total.\nPix:\n${F.pix}\nCartão:\n${F.link}\nAssim que o pagamento do Pix cair, me manda o comprovante por aqui. O do cartão chega para a gente sozinho.`;
+          const link = X.zapLink(ctx.contato(), ctx.cliente(), txt);
+          if (!link) { X.aviso('O atendimento não tem WhatsApp do cliente.'); return; }
+          F.enviado_em = new Date().toISOString(); window.open(link, '_blank'); desenha(); return;
+        }
         if (!c.l || !c.n) { X.aviso('Informe o valor do cartão e em quantas vezes.'); return; }
         if (!F.pix) { X.aviso('Informe os dados do Pix.'); return; }
         if (!F.link) { X.aviso('Cole o link de pagamento antes de enviar.'); return; }
         const txt = `Oi, ${nome}! Tudo pronto para garantir a sua viagem. O investimento ficou dividido assim: ${X.brl2(c.p)} no Pix e ${X.brl2(c.b)} no cartão, em ${c.n}x de ${X.brl2(c.b / c.n)}.\nPix:\n${F.pix}\nCartão:\n${F.link}\nAssim que os pagamentos caírem, me manda o comprovante do Pix por aqui que a gente emite e te manda tudo.`;
+        const link = X.zapLink(ctx.contato(), ctx.cliente(), txt);
+        if (!link) { X.aviso('O atendimento não tem WhatsApp do cliente.'); return; }
+        F.enviado_em = new Date().toISOString(); window.open(link, '_blank'); desenha(); return;
+      }
+      if (cartao && temIP()) {
+        const txt = `Oi, ${nome}! Tudo pronto para garantir a sua viagem. O investimento ficou em ${X.brl2(F.ip_valor)}. No cartão, você escolhe em quantas vezes na hora de pagar, e as taxas do parcelamento entram no total. É só pagar por este link:\n${F.link}\nAssim que o pagamento cair, a gente já fica sabendo e te avisa por aqui.`;
         const link = X.zapLink(ctx.contato(), ctx.cliente(), txt);
         if (!link) { X.aviso('O atendimento não tem WhatsApp do cliente.'); return; }
         F.enviado_em = new Date().toISOString(); window.open(link, '_blank'); desenha(); return;
