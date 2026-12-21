@@ -80,3 +80,29 @@ Usa o segredo `NOTAAS_API_KEY`, que já existe no projeto. Não precisa criar na
 ## Como conferir
 
 Em **Edge Functions > nota-fiscal > Logs**, as chamadas de 5 em 5 minutos passam a voltar 200 (antes voltavam 401).
+
+# Função do link da InfinitePay (vendas de viagem)
+
+| Função | Para que serve | Verify JWT |
+|---|---|---|
+| `infinitepay` | Gera, pelo botão "Gerar link da InfinitePay" do card, o link de pagamento (Checkout Integrado) com o valor que entra na conta e repasse de taxas. Recebe o aviso de pagamento da InfinitePay, confirma o pagamento direto com ela e dá a baixa sozinha: o recibo entra como comprovante, o Cartão fica "Conferido pela InfinitePay" quando o valor confere, o que entrou é lançado em Contas a receber e quem vendeu recebe o aviso. | **Desligado** (a InfinitePay não manda login; o código confere o login da equipe ao gerar o link e confirma cada pagamento com a InfinitePay) |
+
+Precisa do `sql/006-link-infinitepay-vendas.sql` rodado e do agendamento `venda-link-lembretes` (os avisos de link não pago com 12 e 22 horas).
+
+Segredos (Edge Functions > Secrets):
+- `INFINITEPAY_API_KEY`: opcional. É a chave do Checkout Integrado (começa com `inchk_`), da conta da Maktub. Com ela, o link sai só com cartão, vale para um pagamento e repassa a taxa em todas as parcelas. Sem ela, vale a configuração geral do Checkout da conta. A chave nunca vai no chat.
+- `INFINITEPAY_HANDLE`: opcional. A InfiniteTag sem o $. Se não existir, a função usa `maktub-go-viagens`.
+
+## Como publicar
+
+1. No Supabase, abra **Edge Functions**, clique em **Deploy a new function** e depois em **Via Editor**.
+2. Em nome, escreva exatamente `infinitepay`.
+3. Apague o exemplo do editor e cole todo o conteúdo de `infinitepay/index.ts`.
+4. Clique em **Deploy function**.
+5. Vá em **Details** (ou **Settings**), **desligue "Verify JWT"** e salve. Sem isso, os avisos da InfinitePay voltam 401 e o pagamento não entra sozinho.
+
+O endereço do aviso vai junto em cada link (`/functions/v1/infinitepay`). Não precisa cadastrar nada na InfinitePay. Não troque o nome da função: links antigos continuam avisando o mesmo endereço.
+
+## Como conferir
+
+Gere um link de R$ 1,00 num card de teste e pague. Em **Edge Functions > infinitepay > Logs**, o aviso volta 200. No card aparecem o comprovante e "Pago pela InfinitePay". Cada aviso fica guardado na tabela `infinitepay_avisos`, com o resultado. Depois, estorne o R$ 1,00 pela InfinitePay.

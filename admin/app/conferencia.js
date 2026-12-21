@@ -19,6 +19,12 @@ export function lista(D, ehGestao) {
 // leitura dos comprovantes pela IA (função ler-comprovante). Devolve { d } com o resultado ou { erro }.
 export async function lerComprovante(sb, id, compraId, arquivos) {
   let d = null, erro = '';
+  // a IA lê só os arquivos anexados (caminhos do bucket); o recibo da InfinitePay é um endereço e já veio confirmado por ela
+  if (Array.isArray(arquivos)) {
+    const todos = arquivos.filter(Boolean);
+    arquivos = todos.filter(p => /^comprovante\//.test(String(p)));
+    if (todos.length && !arquivos.length) return { erro: 'Pagamento confirmado pela InfinitePay. Não há print para a IA ler.' };
+  }
   try {
     const { data, error } = await sb.functions.invoke('ler-comprovante', { body: { atendimento_id: id, ...(compraId ? { compra_id: compraId } : {}), ...(arquivos && arquivos.length ? { arquivos } : {}) } });
     d = data;
