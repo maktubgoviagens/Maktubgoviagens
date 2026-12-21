@@ -4,10 +4,14 @@
 //   criar { atendimento_id, forma: 'cartao' | 'pix_cartao', valor, parcelas?, descricao? } -> { url, cobranca }
 //     O link vai com o valor que entra na conta (o do Pix) e com repasse de taxas: o cliente escolhe as parcelas ao pagar.
 //     Um link novo no mesmo card marca o anterior como substituído (o link antigo não é cancelado na InfinitePay).
+// Ações de Contas a receber (com o login: administração ou quem tem o Financeiro). Precisa do sql/007-cobrancas-avulsas.sql.
+//   avulsa_criar { tipo: 'reembolso' | 'indicacao' | 'servico' | 'outro', descricao, valor, pessoa_id?, entra_resultado } -> { url, cobranca }
+//   avulsa_cancelar { id } -> marca como cancelada no app (o link não é cancelado na InfinitePay)
 // Aviso da InfinitePay (POST sem login, mandado para a webhook_url de cada link):
 //   grava em infinitepay_avisos, confirma o pagamento no /payment_check (o aviso não tem assinatura)
 //   e, com paid: true, dá a baixa pela função do banco venda_pagamento_confirmar. Responde 200; 400 quando não confere.
-//   order_nsu que não começa com "venda-" (a Gestão, por exemplo) é só registrado.
+//   venda-<id>: card da venda (venda_pagamento_confirmar); avulsa-<id>: Contas a receber (cobranca_avulsa_confirmar).
+//   Outro order_nsu (a Gestão, por exemplo) é só registrado.
 // Segredos: INFINITEPAY_API_KEY (opcional; com ela o link sai só com cartão, para um pagamento e com repasse em todas as parcelas)
 //           INFINITEPAY_HANDLE (opcional; padrão maktub-go-viagens, a InfiniteTag sem o $).
 // "Verify JWT" DESLIGADO: a InfinitePay não manda login. O próprio código confere o login da equipe ao criar.
@@ -40,8 +44,8 @@ async function quem(req: Request) {
   const [u, q] = await Promise.all([sb.auth.getUser(auth.slice(7)), sb.rpc('meu_perfil')]);
   const p = Array.isArray(q.data) ? q.data[0] : q.data;
   if (!u.data?.user || !p) return null;
-  const ok = p.papel === 'admin' || String((p.permissoes || {}).comercial) === 'true';
-  return ok ? { id: u.data.user.id } : null;
+  const tem = (k: string) => p.papel === 'admin' || String((p.permissoes || {})[k]) === 'true';
+  return tem('comercial') || tem('financeiro') ? { id: u.data.user.id, comercial: tem('comercial'), financeiro: tem('financeiro') } : null;
 }
 
 async function ip(caminho: string, corpo: Obj, comChave: boolean) {
@@ -57,8 +61,20 @@ const erroIP = (j: Obj, status: number) => {
   return 'InfinitePay: ' + (typeof m === 'string' ? m : JSON.stringify(m)).slice(0, 300) + (status ? ` (${status})` : '');
 };
 
-/* ---------- criar o link ---------- */
+// pede o link à InfinitePay: valor em reais, com repasse de taxas
+async function gerarLink(valor: number, descricao: string, order_nsu: string) {
+  const corpo: Obj = { handle: HANDLE, items: [{ quantity: 1, price: Math.round(valor * 100), description: descricao }], order_nsu, webhook_url: WEBHOOK };
+  if (CHAVE) corpo.options = { assured_installments: 0, payment_methods_enabled: ['credit_card'], single_payment: true, require_delivery_address: false };
+  let r;
+  try { r = await ip('/links', corpo, true); } catch (x) { r = { ok: false, status: 0, j: { message: msg(x) } }; }
+  const url = r.j?.url || r.j?.link || '';
+  const erro = !r.ok || !/^https:\/\//.test(url) ? 'Não gerou o link. ' + erroIP(r.j, r.status) + (r.status === 403 && CHAVE ? ' A chave salva no Supabase precisa ser da mesma conta da InfiniteTag ' + HANDLE + '.' : '') : '';
+  return { url, erro, resposta: r.j };
+}
+
+/* ---------- criar o link do card ---------- */
 async function criar(eu: { id: string }, b: Obj) {
+  // (o acesso ao Comercial é conferido antes)
   const forma = String(b.forma || '');
   if (!['cartao', 'pix_cartao'].includes(forma)) throw new Error('O link é para Cartão ou Pix + Cartão.');
   const valor = Math.round(Number(b.valor) * 100) / 100;
@@ -72,20 +88,46 @@ async function criar(eu: { id: string }, b: Obj) {
   const { data: c, error } = await db.from('vendas_cobrancas').insert({ atendimento_id: a.id, forma, valor, parcelas, descricao, criado_por: eu.id }).select().single();
   if (error) throw new Error('Não gravou o link: ' + error.message);
 
-  const corpo: Obj = { handle: HANDLE, items: [{ quantity: 1, price: Math.round(valor * 100), description: descricao }], order_nsu: c.order_nsu, webhook_url: WEBHOOK };
-  if (CHAVE) corpo.options = { assured_installments: 0, payment_methods_enabled: ['credit_card'], single_payment: true, require_delivery_address: false };
-  let r;
-  try { r = await ip('/links', corpo, true); } catch (x) { r = { ok: false, status: 0, j: { message: msg(x) } }; }
-  const url = r.j?.url || r.j?.link || '';
-  if (!r.ok || !/^https:\/\//.test(url)) {
+  const { url, erro, resposta } = await gerarLink(valor, descricao, c.order_nsu);
+  if (erro) {
     // nada é apagado: o registro fica como substituído, com a resposta para conferir
-    await db.from('vendas_cobrancas').update({ status: 'substituida', link_resposta: r.j }).eq('id', c.id);
-    throw new Error('Não gerou o link. ' + erroIP(r.j, r.status) + (r.status === 403 && CHAVE ? ' A chave salva no Supabase precisa ser da mesma conta da InfiniteTag ' + HANDLE + '.' : ''));
+    await db.from('vendas_cobrancas').update({ status: 'substituida', link_resposta: resposta }).eq('id', c.id);
+    throw new Error(erro);
   }
-  await db.from('vendas_cobrancas').update({ link_url: url, link_resposta: r.j }).eq('id', c.id);
+  await db.from('vendas_cobrancas').update({ link_url: url, link_resposta: resposta }).eq('id', c.id);
   // o link anterior do mesmo card deixa de valer para os lembretes
   await db.from('vendas_cobrancas').update({ status: 'substituida' }).eq('atendimento_id', a.id).eq('status', 'aberta').neq('id', c.id);
   return { url, cobranca: c.id, com_chave: !!CHAVE };
+}
+
+/* ---------- cobrança de Contas a receber (sem card) ---------- */
+const TIPOS = ['reembolso', 'indicacao', 'servico', 'outro'];
+async function avulsaCriar(eu: { id: string }, b: Obj) {
+  const tipo = String(b.tipo || '');
+  if (!TIPOS.includes(tipo)) throw new Error('Escolha o tipo da cobrança.');
+  const descricao = String(b.descricao || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+  if (descricao.length < 3) throw new Error('Escreva a descrição da cobrança.');
+  const valor = Math.round(Number(b.valor) * 100) / 100;
+  if (!(valor >= 1)) throw new Error('O valor do link precisa ser de pelo menos R$ 1,00.');
+  if (valor > 500000) throw new Error('Valor acima do limite do link. Confira.');
+  const pessoa_id = /^[0-9a-f-]{36}$/i.test(String(b.pessoa_id || '')) ? b.pessoa_id : null;
+  const entra_resultado = tipo === 'reembolso' ? false : !!b.entra_resultado;
+  const { data: c, error } = await db.from('cobrancas_avulsas').insert({ tipo, descricao, valor, pessoa_id, entra_resultado, criado_por: eu.id }).select().single();
+  if (error) throw new Error(/cobrancas_avulsas/.test(error.message) ? 'Rode o sql/007-cobrancas-avulsas.sql no Supabase.' : 'Não gravou a cobrança: ' + error.message);
+  const { url, erro, resposta } = await gerarLink(valor, 'Maktub Go: ' + descricao, c.order_nsu);
+  if (erro) {
+    await db.from('cobrancas_avulsas').update({ status: 'cancelada', cancelado_em: new Date().toISOString(), link_resposta: resposta }).eq('id', c.id);
+    throw new Error(erro);
+  }
+  await db.from('cobrancas_avulsas').update({ link_url: url, link_resposta: resposta }).eq('id', c.id);
+  return { url, cobranca: c.id, com_chave: !!CHAVE };
+}
+async function avulsaCancelar(eu: { id: string }, b: Obj) {
+  const { data: c } = await db.from('cobrancas_avulsas').select('id, status').eq('id', b.id).maybeSingle();
+  if (!c) throw new Error('Cobrança não encontrada.');
+  if (c.status !== 'aberta') throw new Error(c.status === 'paga' ? 'Esta cobrança já foi paga.' : 'Esta cobrança já está cancelada.');
+  await db.from('cobrancas_avulsas').update({ status: 'cancelada', cancelado_em: new Date().toISOString(), cancelado_por: eu.id }).eq('id', c.id).eq('status', 'aberta');
+  return { ok: true };
 }
 
 /* ---------- aviso da InfinitePay ---------- */
@@ -97,10 +139,13 @@ async function aviso(req: Request) {
     if (reg) await db.from('infinitepay_avisos').update({ resultado, motivo, processado_em: new Date().toISOString() }).eq('id', reg.id);
     return new Response(JSON.stringify({ ok: status < 300, resultado }), { status, headers: { 'Content-Type': 'application/json' } });
   };
-  if (!order.startsWith('venda-')) return fim('ignorado', 'order_nsu fora das vendas', 200);
-  const id = order.slice(6);
+  const avulsa = order.startsWith('avulsa-');
+  if (!order.startsWith('venda-') && !avulsa) return fim('ignorado', 'order_nsu fora das vendas e de Contas a receber', 200);
+  const id = order.slice(avulsa ? 7 : 6);
   if (!/^[0-9a-f-]{36}$/i.test(id)) return fim('recusado', 'order_nsu inválido', 200);
-  const { data: c } = await db.from('vendas_cobrancas').select('id, atendimento_id, status, transaction_nsu').eq('id', id).maybeSingle();
+  const { data: c } = avulsa
+    ? await db.from('cobrancas_avulsas').select('id, status, transaction_nsu').eq('id', id).maybeSingle()
+    : await db.from('vendas_cobrancas').select('id, atendimento_id, status, transaction_nsu').eq('id', id).maybeSingle();
   if (!c) return fim('recusado', 'link não encontrado', 200);
   if (!tnsu || !slug) return fim('recusado', 'aviso sem transaction_nsu ou invoice_slug', 400);
   if (c.status === 'paga' && c.transaction_nsu === tnsu) return fim('duplicado', null, 200);
@@ -110,12 +155,12 @@ async function aviso(req: Request) {
   try { chk = await ip('/payment_check', { handle: HANDLE, order_nsu: order, transaction_nsu: tnsu, slug }, false); } catch (x) { return fim('erro', 'payment_check: ' + msg(x), 400); }
   const k = chk.j || {};
   if (!chk.ok || !k.success || !k.paid) {
-    await db.rpc('venda_cobranca_alerta', { p_titulo: 'Conferir: aviso de pagamento não confirmado', p_texto: 'A InfinitePay mandou um aviso de pagamento deste card, mas a confirmação não bateu. Confira em Suas vendas, no app da InfinitePay.', p_atendimento: c.atendimento_id, p_chave: 'vl-nconf:' + c.id + ':' + tnsu });
+    await db.rpc('venda_cobranca_alerta', { p_titulo: 'Conferir: aviso de pagamento não confirmado', p_texto: 'A InfinitePay mandou um aviso de pagamento deste card, mas a confirmação não bateu. Confira em Suas vendas, no app da InfinitePay.', p_atendimento: c.atendimento_id || null, p_chave: 'vl-nconf:' + c.id + ':' + tnsu });
     return fim('nao_confirmado', JSON.stringify(k).slice(0, 300), 400);
   }
   const centavos = (v: unknown) => (Number(v) || 0) / 100;
   const valorPago = centavos(k.paid_amount ?? k.amount ?? corpo.paid_amount);
-  const { data: r, error } = await db.rpc('venda_pagamento_confirmar', {
+  const { data: r, error } = await db.rpc(avulsa ? 'cobranca_avulsa_confirmar' : 'venda_pagamento_confirmar', {
     p_cobranca: c.id, p_transaction_nsu: tnsu, p_invoice_slug: slug, p_valor_pago: valorPago,
     p_parcelas: Number(k.installments ?? corpo.installments) || 1, p_forma: String(k.capture_method || corpo.capture_method || 'credit_card'),
     p_recibo: /^https:\/\//.test(String(corpo.receipt_url || '')) ? corpo.receipt_url : null,
@@ -123,9 +168,9 @@ async function aviso(req: Request) {
   if (error) return fim('erro', 'baixa: ' + error.message, 400);
   const res = String((r as Obj)?.resultado || '');
   if (res === 'extra') {
-    await db.rpc('venda_cobranca_alerta', { p_titulo: 'Conferir: link pago duas vezes', p_texto: 'O mesmo link da InfinitePay recebeu outro pagamento, de ' + valorPago.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '. Nada foi lançado. Confira e, se for o caso, estorne pela InfinitePay.', p_atendimento: c.atendimento_id, p_chave: 'vl-extra:' + c.id + ':' + tnsu });
+    await db.rpc('venda_cobranca_alerta', { p_titulo: 'Conferir: link pago duas vezes', p_texto: 'O mesmo link da InfinitePay recebeu outro pagamento, de ' + valorPago.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '. Nada foi lançado. Confira e, se for o caso, estorne pela InfinitePay.', p_atendimento: c.atendimento_id || null, p_chave: 'vl-extra:' + c.id + ':' + tnsu });
   }
-  return fim(res || 'confirmado', res === 'confirmado' ? String((r as Obj).situacao || '') : null, 200);
+  return fim(res || 'confirmado', res === 'confirmado' ? String((r as Obj).situacao || (avulsa ? 'avulsa' : '')) : null, 200);
 }
 
 Deno.serve(async (req) => {
@@ -137,7 +182,11 @@ Deno.serve(async (req) => {
     const eu = await quem(req);
     if (!eu) return json(req, { erro: 'Sem acesso para gerar link de pagamento.' }, 403);
     const b: Obj = await req.json().catch(() => ({}));
-    if (b.acao === 'criar') return json(req, await criar(eu, b));
+    if (b.acao === 'criar') return eu.comercial ? json(req, await criar(eu, b)) : json(req, { erro: 'Sem acesso ao Comercial.' }, 403);
+    if (b.acao === 'avulsa_criar' || b.acao === 'avulsa_cancelar') {
+      if (!eu.financeiro) return json(req, { erro: 'Sem acesso ao Financeiro.' }, 403);
+      return json(req, b.acao === 'avulsa_criar' ? await avulsaCriar(eu, b) : await avulsaCancelar(eu, b));
+    }
     return json(req, { erro: 'Ação desconhecida.' }, 400);
   } catch (x) {
     return json(req, { erro: msg(x) }, 400);
