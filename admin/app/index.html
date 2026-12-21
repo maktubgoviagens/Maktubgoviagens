@@ -2011,21 +2011,22 @@ function navItens() {
     .filter(([k]) => k === 'operacao' ? podeAba('emissoes') || podeAba('agenda') : podeAba(k));
   return L.length > 5 ? L.filter(([k]) => k !== 'marketing') : L;
 }
-let OP_ULT = 'emissoes';
+let OP_ULT = 'agenda'; // a Operação abre em Próximos voos: o check-in vem primeiro
 const OP_ABAS = ['emissoes', 'agenda'];
 const EMP_ABAS = ['comissoes', 'afiliados', 'marketing', 'empresa', 'financeiro', 'dre', 'compromissos', 'caixa', 'receber', 'pagar', 'conferir', 'metas', 'custos', 'equipe', 'acessos', 'avisos', 'site', 'opmilhas', 'mais', 'comissao', 'atividades', 'indicacoes'];
 const COM_ABAS = ['cotador', 'fornecedores', 'leads', 'acervo'];
-// Operação: Emissões | Agenda | Check-ins (os check-ins são uma vista da Agenda; antes só abriam pelo Início)
+// Operação: Próximos voos | Emissões
 function segOp(atual) {
-  const L = [podeAba('emissoes') && ['emissoes', 'Emissões'], podeAba('agenda') && ['agenda', 'Agenda'], podeAba('agenda') && ['checkins', 'Check-ins' + (checkinsTotal() ? ' · ' + checkinsTotal() : '')]].filter(Boolean);
+  // Operação: Próximos voos (check-in primeiro) e Emissões. A Agenda completa e as reuniões abrem por links, fora das abas
+  const L = [podeAba('agenda') && ['agenda', 'Próximos voos' + (checkinsTotal() ? ' · ' + checkinsTotal() : '')], podeAba('emissoes') && ['emissoes', 'Emissões']].filter(Boolean);
   if (L.length < 2) return '';
   return `<div class="seg" id="segOp" style="margin:0 0 14px">${L.map(([k, t]) => `<button data-op="${k}" class="${atual === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('#segOp [data-op]'); if (!b) return;
-  const op = b.dataset.op, atual = ABA === 'agenda' && AG_VISTA === 'checkins' ? 'checkins' : ABA;
-  if (op === atual) return;
-  if (op === 'checkins') ir('agenda', () => { AG_VISTA = 'checkins'; }); else ir(op);
+  const op = b.dataset.op;
+  if (op === ABA && !(op === 'agenda' && AG_VISTA !== 'tudo')) return;
+  ir(op);
 });
 function montarNav() {
   const itens = navItens();
@@ -5178,6 +5179,7 @@ function telaReunioes(P) {
   P.innerHTML = `${titulo}
     ${SUB === 'aniversarios' ? '' : `<div class="re-cab">${SUB ? '' : `<div class="re-abas" id="reParte" role="tablist"><button data-p="funil" class="${PARTE === 'funil' ? 'on' : ''}">${G ? 'Kanban' : 'Funil'} · ${abertos.length}</button><button data-p="cal" class="${PARTE === 'cal' ? 'on' : ''}">Calendário</button>${ABA === 'gestao' && podeAba('crm') && D.pessoas ? `<button data-p="aniv" class="${PARTE === 'aniv' ? 'on' : ''}">Aniversários</button>` : ''}${ABA === 'gestao' ? `<button data-p="res" class="${PARTE === 'res' ? 'on' : ''}">Resultados</button>` : ''}${!G && ABA !== 'gestao' && voosNoCom() ? (L => `<button data-p="voos" class="${PARTE === 'voos' ? 'on' : ''}">Voos sem horário · <b style="${L.some(x => x.falta.some(em7)) ? 'color:var(--alerta);' : ''}font-weight:600">${L.length}</b></button>`)(voosHorarioLista()) : ''}</div>`}
       <div class="re-cab-d"><select id="rePer" class="re-per" aria-label="Período">${opcoesPeriodo()}</select>${SUB ? '' : `<button class="zap re-novo" id="novaR">${G ? '+ Atendimento da Gestão' : '+ Novo atendimento'}</button>`}</div></div>`}
+    ${PARTE === 'cal' && ABA !== 'gestao' && podeAba('agenda') ? `<div class="ac-lista" style="margin-top:12px"><button type="button" class="ac-pes" id="calReunioes"><span><b>Reuniões: resumos e avaliações</b><small>Próximas, sem resumo, avaliações a pedir e nova reunião</small></span>${proximasReunioes().length ? `<span class="kpill">${proximasReunioes().length}</span>` : '<i>›</i>'}</button></div>` : ''}
     ${PARTE === 'cal' ? htmlCalendario(ABA === 'gestao') : ''}
     ${PARTE === 'aniv' && podeAba('crm') && D.pessoas ? htmlAniversarios(ABA === 'gestao') : ''}
     ${PARTE === 'voos' ? htmlVoosHorario() : ''}
@@ -5201,6 +5203,8 @@ function telaReunioes(P) {
   if ($('reParte')) $('reParte').onclick = (e) => { const b = e.target.closest('button'); if (b) { RE_PARTE = b.dataset.p; try { localStorage.setItem('maktub_re_parte', RE_PARTE); } catch (_) {} telaReunioes(P); } };
   document.body.classList.toggle('cal-largo', PARTE === 'cal');
   if (PARTE === 'cal') ligarCalendario(P, ABA === 'gestao', () => telaReunioes(P));
+  // lista de reuniões (antes uma vista da Agenda da Operação)
+  if ($('calReunioes')) $('calReunioes').onclick = () => ir('agenda', () => { AG_VISTA = 'reunioes'; });
   if (PARTE === 'voos') ligarVoosHorario(P, () => telaReunioes(P));
   if (PARTE === 'aniv' && $('calModo')) {
     CAL.ligar(P, CAL_ST.aniv, { itens: CAL_ITENS }, () => telaReunioes(P), (it) => it && it.abrir && it.abrir());
@@ -7454,7 +7458,7 @@ const MAIS_GRUPOS = () => [
   ['Marketing', [['marketing', 'Marketing: posts, aprovação e estratégia']]],
   ['Configurações', [['acessos', 'Equipe e acessos'], ['avisos', 'Avisos no celular, Telegram e WhatsApp', ADMIN ? avisosNovos().length : 0]]],
   // telas que moram na barra de baixo: só aparecem aqui para quem não tem a aba na barra
-  ['Outras telas', [['reunioes', 'Comercial: funil e atendimentos'], ['cotador', 'Cotações'], ['leads', 'Leads do site', LE_NOVOS()], ['emissoes', 'Emissões'], ['agenda', 'Agenda da operação'], ['clientes', 'Carteira da Gestão'], ['cartoesbase', 'Base de cartões']]]
+  ['Outras telas', [['reunioes', 'Comercial: funil e atendimentos'], ['cotador', 'Cotações'], ['leads', 'Leads do site', LE_NOVOS()], ['emissoes', 'Emissões'], ['agenda', 'Próximos voos'], ['clientes', 'Carteira da Gestão'], ['cartoesbase', 'Base de cartões']]]
 ];
 // tela que já abre pela barra de baixo (Comercial, Operação, Gestão) sai do Mais
 const MAIS_NA_BARRA = { reunioes: 'reunioes', cotador: 'reunioes', leads: 'reunioes', emissoes: 'operacao', agenda: 'operacao', clientes: 'gestao', cartoesbase: 'gestao' };
@@ -9954,33 +9958,42 @@ function formReuniaoCliente(c, x) {
 function telaAgenda(P) {
   if (AG_ED === 'cal') return telaCal(P);
   if (AG_ED) return telaFormAgenda(P);
+  // o topo diz em qual das três vistas a pessoa está (as trocas dentro da Agenda não passam pelo marcarNav)
+  if ($('topoS')) $('topoS').textContent = AG_VISTA === 'agenda' ? 'Agenda' : AG_VISTA === 'reunioes' ? 'Reuniões' : 'Próximos voos';
   if (AG_VISTA === 'reunioes') return telaReunioesAgenda(P);
-  if (AG_VISTA === 'checkins') {
-    const E = eventos().filter(e => e.ic === 'voo' && e.alerta);
-    P.innerHTML = `${segOp('checkins')}<button class="voltar" id="voltarCk">‹ Agenda</button><h1 class="titulo" style="margin-top:6px">Check-ins <em>para fazer</em></h1>
-      <div class="sub">Voos nas próximas 24 horas (sem horário: a partir das 7h do dia anterior) sem check-in marcado. Faça o check-in, envie o bilhete ao cliente e marque aqui.</div>
-      <div style="margin-top:6px">${E.length ? agrupar(E) : '<div class="vazio" style="margin-top:14px">Nenhum check-in pendente.</div>'}</div>
-      ${podeVoosHr() ? `<div style="margin-top:20px">${htmlVoosHorario()}</div>` : ''}`;
-    $('voltarCk').onclick = () => { AG_VISTA = 'tudo'; telaAgenda(P); };
+  // Próximos voos (o que #agenda abre): check-in para fazer, voos dos próximos dias e voos sem horário. O atalho antigo "Check-ins" cai aqui
+  if (AG_VISTA !== 'agenda') {
+    const V = eventos().filter(e => e.ic === 'voo'), CK = V.filter(e => e.alerta), PX = V.filter(e => !e.alerta), PXv = AG_TUDO ? PX : PX.filter(e => difDias(e.d) <= 7);
+    P.innerHTML = `${segOp('agenda')}<h1 class="titulo">Próximos <em>voos</em></h1>
+      <div class="secao">Check-in para fazer · ${CK.length}</div>
+      <div class="sub" style="margin-top:0">Voos nas próximas 24 horas (sem horário: a partir das 7h do dia anterior) sem check-in marcado. Faça o check-in, envie o bilhete ao cliente e marque aqui.</div>
+      <div style="margin-top:6px">${CK.length ? agrupar(CK) : '<div class="vazio" style="margin-top:8px">Nenhum check-in pendente.</div>'}</div>
+      <div class="secao">${AG_TUDO ? 'Próximos 120 dias' : 'Próximos 7 dias'} · ${PXv.length}</div>
+      <div style="margin-top:6px">${PXv.length ? agrupar(PXv) : '<div class="vazio" style="margin-top:8px">Nenhum outro voo nesse período.</div>'}</div>
+      ${!AG_TUDO && PX.length > PXv.length ? `<button type="button" class="ac-sec" id="agTudo">Ver os próximos 120 dias (${PX.length} voos)</button>` : ''}
+      ${podeVoosHr() ? `<div style="margin-top:20px">${htmlVoosHorario()}</div>` : ''}
+      <div class="ac-lista" style="margin-top:20px"><button type="button" class="ac-pes" id="agCompleta"><span><b>Agenda completa</b><small>Viagens, reuniões, vencimentos e documentos</small></span><i>›</i></button></div>`;
+    if ($('agTudo')) $('agTudo').onclick = () => { AG_TUDO = true; telaAgenda(P); };
+    $('agCompleta').onclick = () => { AG_VISTA = 'agenda'; telaAgenda(P); scrollTo(0, 0); };
     // voos sem horário (antes uma aba do Comercial): completar a hora aqui libera o aviso de check-in
     if (podeVoosHr()) ligarVoosHorario(P, () => telaAgenda(P));
     return;
   }
+  // Agenda completa: a agenda de sempre (voos, viagens, reuniões, vencimentos e documentos), aberta pelo fim de Próximos voos
   const CAL = AG_MODO === 'cal';
   const E0 = CAL ? [] : eventos(), E = AG_TUDO ? E0 : E0.filter(e => difDias(e.d) <= 7);
   let ultimo = '';
-  P.innerHTML = `${segOp('agenda')}
-    <h1 class="titulo">Agenda da <em>operação</em></h1>
-    <div class="seg" id="agVista"><button data-v="tudo" class="on">Compromissos</button><button data-v="reunioes">Reuniões${proximasReunioes().length ? ' · ' + proximasReunioes().length : ''}</button></div>
+  P.innerHTML = `<button class="voltar" id="voltarAg">‹ Próximos voos</button>
+    <h1 class="titulo" style="margin-top:6px">Agenda <em>completa</em></h1>
     <div class="sub">${pode('gestao') ? 'Voos, viagens, reuniões e vencimentos' : 'Todos os voos da Maktub'}${AG_MODO === 'cal' ? '' : AG_TUDO ? ' nos próximos 120 dias' : ' nos próximos 7 dias'}</div>
     ${(() => { const voos30 = D.voos.filter(v => difDias(dia(v.data_voo)) >= 0 && difDias(dia(v.data_voo)) <= 30).length + trechosEm().filter(t => difDias(t.d) >= 0 && difDias(t.d) <= 30).length;
       const it = [[checkinsTotal(), 'check-in em 24 h', 'check-ins em 24 h', 'ck', true], ...(pode('gestao') ? [[reunioesAConfirmar().length, 'reunião a confirmar', 'reuniões a confirmar', 'reun', true]] : []), [voos30, 'voo em 30 dias', 'voos em 30 dias', '', false], ...(pode('gestao') ? [[vencimentos(30).length, 'vencimento em 30 dias', 'vencimentos em 30 dias', '', true]] : [])];
       return `<div class="ag-linha">${it.map(([n, u, pl, k, al]) => `<${k ? 'button type="button"' : 'span'} class="${al && n ? 'al' : ''}" ${k ? `data-agl="${k}"` : ''}><b>${n}</b> ${n === 1 ? u : pl}</${k ? 'button' : 'span'}>`).join('')}</div>`; })()}
     <div class="seg" id="agModo" style="margin-top:12px"><button data-m="lista" class="${CAL ? '' : 'on'}">Próximos 7 dias</button><button data-m="cal" class="${CAL ? 'on' : ''}">Calendário</button></div>
     ${CAL ? agCalendario() : `<div style="margin-top:6px">${E.length ? E.map(e => { const k = nomeDia(e.d); const h = k !== ultimo ? `<div class="dia">${k}</div>` : ''; ultimo = k; return h + htmlEvento(e); }).join('') : '<div class="vazio" style="margin-top:14px">Nada na agenda.</div>'}</div>`}${!CAL && !AG_TUDO && E0.length > E.length ? `<button type="button" class="ac-sec" id="agTudo">Ver os próximos 120 dias (${E0.length})</button>` : ''}`;
-  $('agVista').onclick = (e) => { const b = e.target.closest('button'); if (b && b.dataset.v === 'reunioes') { AG_VISTA = 'reunioes'; telaAgenda(P); } };
+  $('voltarAg').onclick = () => { AG_VISTA = 'tudo'; telaAgenda(P); scrollTo(0, 0); };
   if ($('agTudo')) $('agTudo').onclick = () => { AG_TUDO = true; telaAgenda(P); };
-  P.querySelectorAll('[data-agl]').forEach(b => b.onclick = () => { if (b.dataset.agl === 'ck') { AG_VISTA = 'checkins'; telaAgenda(P); } else { AG_VISTA = 'reunioes'; telaAgenda(P); } });
+  P.querySelectorAll('[data-agl]').forEach(b => b.onclick = () => { AG_VISTA = b.dataset.agl === 'ck' ? 'tudo' : 'reunioes'; telaAgenda(P); scrollTo(0, 0); });
   $('agModo').onclick = (e) => { const b = e.target.closest('button'); if (b && b.dataset.m !== AG_MODO) { AG_MODO = b.dataset.m; telaAgenda(P); } };
   if (CAL) {
     $('agCMes').onclick = (e) => { const b = e.target.closest('button'); if (b) { AG_CMES = mesMais(AG_CMES, +b.dataset.n); AG_DIA = null; telaAgenda(P); } };
@@ -10405,9 +10418,8 @@ function telaReunioesAgenda(P) {
   feitas.forEach(x => { porTipo[x.tipo] = (porTipo[x.tipo] || 0) + 1; (x.participantes || []).forEach(u => { porPessoa[u] = (porPessoa[u] || 0) + 1; }); });
   const pedidos = pode('gestao') ? reunioesAConfirmar() : [];
   const prox = proximasReunioes(), sr = semResumo();
-  P.innerHTML = `${segOp('agenda')}
-    <h1 class="titulo">Agenda da <em>operação</em></h1>
-    <div class="seg" id="agVista"><button data-v="tudo">Compromissos</button><button data-v="reunioes" class="on">Reuniões${prox.length ? ' · ' + prox.length : ''}</button></div>
+  P.innerHTML = `<button class="voltar" id="voltarRe">‹ ${podeAba('reunioes') ? 'Comercial' : 'Próximos voos'}</button>
+    <h1 class="titulo" style="margin-top:6px"><em>Reuniões</em>${prox.length ? ' · ' + prox.length : ''}</h1>
     ${meuCal() ? `<button class="zap grande" id="calAg" style="margin-top:10px;width:100%">+ Agendar pelo meu Cal.com</button><button class="sec grande" id="novaAg" style="margin-top:8px;width:100%">Registrar sem o Cal.com</button>` : `<button class="zap grande" id="novaAg" style="margin-top:10px;width:100%">+ Agendar reunião</button>`}
     ${pedidos.length ? `<div class="secao">Pedidos de clientes para confirmar · ${pedidos.length}</div>${pedidos.map(a => `<div class="card" style="margin-bottom:8px"><div class="nome">${esc(nomeCli(a.cliente_id))}</div><div class="info"><div>Preferência: ${a.data_preferida ? dataBR(a.data_preferida) : 'sem data'}${a.periodo ? ' · ' + esc(a.periodo) : ''}${a.formato ? ' · ' + esc(a.formato) : ''}</div>${a.pauta ? `<div>${esc(a.pauta)}</div>` : ''}</div><div class="acoes"><button class="zap" data-conf="${a.id}">Confirmar e agendar</button></div></div>`).join('')}` : ''}
     ${sr.length ? `<div class="secao">Falta o resumo · ${sr.length}</div>${sr.map(htmlReuniaoAgenda).join('')}` : ''}
@@ -10426,7 +10438,8 @@ function telaReunioesAgenda(P) {
     ${blocoTickTick()}`;
   if ($('calAg')) $('calAg').onclick = () => abrirCal({});
   ligarCal(P);
-  $('agVista').onclick = (e) => { const b = e.target.closest('button'); if (b && b.dataset.v === 'tudo') { AG_VISTA = 'tudo'; telaAgenda(P); } };
+  // a lista de reuniões abre pelo Calendário do Comercial (e pelos atalhos do Início); volta para lá
+  $('voltarRe').onclick = () => podeAba('reunioes') ? ir('reunioes', () => { RE_PARTE = 'cal'; try { localStorage.setItem('maktub_re_parte', 'cal'); } catch (_) {} }) : (AG_VISTA = 'tudo', telaAgenda(P), scrollTo(0, 0));
   $('novaAg').onclick = () => abrirReuniao('nova');
   $('agMes').onclick = (e) => { const b = e.target.closest('button'); if (b) { AG_MES = mesMais(AG_MES, +b.dataset.n); telaAgenda(P); } };
   P.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => abrirReuniao(b.dataset.ag));
