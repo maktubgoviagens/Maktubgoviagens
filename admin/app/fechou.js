@@ -103,7 +103,7 @@ export function folhaFechar(X, o) {
         ${pedeForma ? seg('data-fp', [['pix', 'Pix'], ['cartao', 'Cartão'], ['pix_cartao', 'Pix + Cartão']], F.forma) + txtValores() : ''}
         ${verMisto ? `<div class="duas-col">${inp('data-f="pix_valor" inputmode="decimal" placeholder="0,00"', 'Recebido no Pix (R$)', F.pix_valor)}${inp('data-f="cartao_liq" inputmode="decimal" placeholder="0,00"', 'Recebido do cartão (R$)', F.cartao_liq)}</div>` : ''}
         ${verParc ? `<div class="duas-col">${inp('data-f="parcelas" inputmode="numeric" placeholder="4"', 'Cartão em quantas vezes', F.parcelas)}<div></div></div>` : ''}
-        ${pag.has('comprovante') ? `<div class="emchk fch-comp"><button type="button" data-comp="ver" class="${F.comprovante ? 'ok' : ''}"><span class="cx">${F.comprovante ? '✓' : '+'}</span><span>${F.comprovante ? 'Comprovante anexado' : 'Anexar comprovante'}</span></button>${F.comprovante ? '' : '<button type="button" data-comp="colar"><span class="cx">⎘</span><span>Colar print</span></button>'}</div>` : ''}
+        ${pag.has('comprovante') ? `<div class="emchk fch-comp"><button type="button" data-comp="ver" class="${F.comprovante ? 'ok' : ''}"><span class="cx">${F.comprovante ? '✓' : '+'}</span><span>${F.comprovante ? 'Comprovante anexado' : 'Anexar comprovante'}</span></button>${F.comprovante ? '' : '<button type="button" data-comp="colar"><span class="cx">⎘</span><span>Colar print</span></button>'}</div>${V.htmlMaisComp(X, F, 'fm')}` : ''}
         ${livres().length ? `<div class="lin fch-tot"><span>Entra na conta (vai para a planilha)</span><b>${X.brl2(totalVenda())}</b></div>` : ''}</div>`;
     }
 
@@ -270,6 +270,7 @@ export function folhaFechar(X, o) {
         if (b.dataset.comp === 'colar') return V.colar(X, 'comprovante', F, depois);
         return F.comprovante ? V.verArquivo(X, F.comprovante) : V.anexar(X, 'comprovante', F, depois);
       });
+      V.ligarMaisComp(X, caixa, F, () => desenha(), 'fm');
       // "Como foi pago": o atributo guarda o item; o primeiro botão é Milhas, o segundo é Pagante
       caixa.querySelectorAll('.seg').forEach(s => {
         const bs = [...s.querySelectorAll('button[data-pago]')]; if (!bs.length) return;
