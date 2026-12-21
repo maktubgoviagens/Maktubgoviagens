@@ -329,6 +329,9 @@ button.lin:first-of-type{border-top:0}
 button.lin .seta{color:var(--dourado);margin-left:6px}
 .icone{position:relative}
 .card.em{margin-bottom:0}
+.em-mais{margin:-1px 0 0;background:var(--branco);border:1px solid var(--linha);border-top:0;padding:0 14px;border-radius:0 0 12px 12px}.em-mais>summary{padding:12px 0;cursor:pointer;font-size:16px;color:var(--tinta-2);list-style:none;display:flex;justify-content:space-between;align-items:center}.em-mais>summary::-webkit-details-marker{display:none}.em-mais>summary::after{content:'›';transition:transform .2s}.em-mais[open]>summary::after{transform:rotate(90deg)}.em-mais>.info{margin-top:0;padding-bottom:6px}.em-mais .emchk{border:0;margin:4px 0 12px;padding:0;background:none}
+.emw>.card.em{margin-bottom:0;border-radius:12px 12px 0 0}.em-pend{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.em-pend .tag{margin-top:0}
+@media (prefers-reduced-motion:reduce){.em-mais>summary::after{transition:none}}
 .emchk{display:flex;flex-wrap:wrap;gap:6px;margin:-1px 0 12px;background:var(--branco);border:1px solid var(--linha);border-top:0;padding:8px}
 .emchk button{flex:1 1 140px;display:flex;align-items:center;gap:8px;background:none;border:1px solid var(--linha);padding:8px 10px;font:inherit;font-size:14px;color:var(--tinta-2);cursor:pointer;text-align:left}
 .emchk .cx{width:18px;height:18px;border:1.5px solid var(--tinta-3);display:grid;place-items:center;font-size:14px;flex:0 0 18px}
@@ -1109,6 +1112,7 @@ button.cbf-trb{cursor:pointer}
 .kc3-t{flex:1 1 auto;min-width:0}
 .kc3-t .ki{display:block;font-size:14px;color:var(--tinta-3);line-height:1.35;margin:-2px 0 6px}
 .kc3-t .ki.kconf{color:var(--dourado);font-weight:500}
+.kc3-t .ki.kab{color:var(--verde)}.cbf-ab{color:var(--verde)}.cbf-msg{width:100%;margin-top:8px;font-size:16px}
 .ki-tr .ki-d{white-space:nowrap}
 .kc .ki-tr .ki-d{display:block}
 .kc .ki-tr .ki-sep{display:none}
@@ -1482,7 +1486,7 @@ import * as CMP from '/admin/app/compromissos.js?v=23';
 import * as CX from '/admin/app/caixa.js?v=8';
 import * as DRE from '/admin/app/dre.js?v=11';
 import * as B2B from '/admin/app/b2b.js?v=11';
-import * as NOTA from '/admin/app/nota.js?v=5';
+import * as NOTA from '/admin/app/nota.js?v=6';
 import * as IND from '/admin/app/indicacoes.js?v=11';
 import * as AFI from '/admin/app/afiliados.js?v=2';
 import * as DG from '/admin/app/diagnostico.js?v=3';
@@ -2135,6 +2139,17 @@ async function viagemDaCotacao(id, d) {
 // cotações do cotador ligadas a cada card (o card guarda só o vínculo, a cotação fica no cotador)
 const cotsDe = (id) => (D.cots || []).filter(c => c.reuniao_id === id);
 // "enviada 2x · última 16/10 R$ 1.500 · antes R$ 1.700"
+// aberturas do link da proposta (de uma cotação ou de todas do card). Conta toda abertura do link, inclusive se alguém da equipe abrir
+function aberturas(L) {
+  let n = 0, ult = null;
+  (L || []).forEach(c => { const a = c && c.slug && (D.cotAb || {})[String(c.slug).toLowerCase()]; if (a) { n += +a.acessos || 0; if (!ult || a.ultimo_acesso > ult) ult = a.ultimo_acesso; } });
+  return n ? { n, ult } : null;
+}
+function quandoAb(ts) {
+  const d = new Date(ts), h = `${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}`, dd = isoLocal(d), hj = hojeISO();
+  return dd === hj ? 'hoje às ' + h : dd === CAL.somaDias(hj, -1) ? 'ontem às ' + h : dataCurta(d);
+}
+const txtAberturas = (a, curto) => a ? `${curto ? 'Aberta' : 'Abriu a proposta'} ${a.n === 1 ? '1 vez' : a.n + ' vezes'} · última ${quandoAb(a.ult)}` : '';
 function resumoEnvios(c) {
   const H = Array.isArray(c.hist) ? c.hist : [];
   if (!H.length) return 'ainda não enviada · ' + new Date(c.atualizado_em).toLocaleDateString('pt-BR');
@@ -2193,7 +2208,7 @@ async function carregar(silencioso, manterTela) {
   // tudo em paralelo (antes eram ~15 buscas uma depois da outra, o que deixava a abertura lenta)
   const nada = Promise.resolve({ data: [], error: null, count: 0 });
   const G = pode('gestao'), LE = pode('leads'), CRMok = podeAba('crm'), k0 = mesKey(new Date());
-  const [comum, pc, ar, tt, cl, ci, mp, vt, q, gx, px, av, pv, ag, , , , , nt, ae, dgs] = await Promise.all([
+  const [comum, pc, ar, tt, cl, ci, mp, vt, q, gx, px, av, pv, ag, , , , , nt, ae, dgs, cla] = await Promise.all([
     Promise.all([
       sb.from('emissoes').select('*').gte('data_negociacao', desde).order('data_negociacao', { ascending: false }).limit(5000),
       sb.from('configuracoes').select('*').eq('id', 1).maybeSingle(),
@@ -2206,7 +2221,7 @@ async function carregar(silencioso, manterTela) {
       // calendário: quem não tem a carteira da Gestão recebe só nome, vencimento, congelamento e onboarding (78-calendario-renovacoes.sql)
       !pode('gestao') && podeAba('reunioes') ? sb.rpc('calendario_renovacoes') : nada
     ]),
-    podeAba('cotador') ? sb.from('propostas').select('id,titulo,modelo,atualizado_em,reuniao_id:dados->>reuniao_id,hist:dados->historico').is('arquivado_em', null).order('atualizado_em', { ascending: false }).limit(3000) : null,
+    podeAba('cotador') ? sb.from('propostas').select('id,titulo,modelo,atualizado_em,reuniao_id:dados->>reuniao_id,hist:dados->historico,slug:dados->>link_slug').is('arquivado_em', null).order('atualizado_em', { ascending: false }).limit(3000) : null,
     sb.from('agenda_reunioes').select('*').gte('data', desde).order('data', { ascending: false }).limit(5000),
     sb.rpc('ticktick_situacao'),
     sb.rpc('cal_links'),
@@ -2260,8 +2275,11 @@ async function carregar(silencioso, manterTela) {
     // parabéns já enviados (97-ajustes-comercial.sql): encerram o lembrete de aniversário do ano
     CRMok ? sb.from('aniversarios_envios').select('pessoa_id,ano').limit(50000) : null,
     // diagnóstico dos cards (101-diagnostico-card.sql); sem a tabela, o bloco avisa que falta o SQL
-    podeAba('reunioes') || pode('gestao') ? sb.from('atendimento_diagnosticos').select('*').limit(10000) : null
+    podeAba('reunioes') || pode('gestao') ? sb.from('atendimento_diagnosticos').select('*').limit(10000) : null,
+    // quantas vezes cada link de proposta foi aberto (a contagem já existe: ver_cotacao soma a cada abertura)
+    podeAba('cotador') ? sb.from('cotacoes_link').select('slug,acessos,ultimo_acesso').not('slug', 'is', null).gt('acessos', 0).limit(5000) : null
   ]);
+  D.cotAb = cla && !cla.error ? Object.fromEntries((cla.data || []).map(x => [String(x.slug).toLowerCase(), x])) : {};
   D.anivEnv = ae && !ae.error ? (ae.data || []) : [];
   D.diags = dgs ? (dgs.error ? null : Object.fromEntries((dgs.data || []).map(x => [String(x.atendimento_id), x]))) : {};
   D.notas = nt ? (nt.error ? null : (nt.data || [])) : [];
@@ -2965,6 +2983,16 @@ function calcular(v) {
 /* ---------- lista de emissões ---------- */
 const semVend = () => D.emissoes.filter(e => !e.vendedor_id);
 let EM_PEND = 'todas', EM_SIT = 'todas';
+const EM_ABERTOS = new Set(); // cards da lista com "Valores, pagamento e nota" aberto: continuam abertos depois de marcar um check
+// o que falta em cada venda, calculado pelo app (sem clique): receber, fornecedor e nota
+function pendEm(e, VER) {
+  const fin = pode('financeiro'), t = [];
+  if (aReceberCli(e)) t.push(['alerta', 'Falta receber']);
+  if ((fin || VER) && devePagar(e) && !e.pago_fornecedor) t.push(['', 'Fornecedor a pagar']);
+  if (fin && !e.nota_gerada && !B2B.ehAjuste(e)) { const n = NOTA.situacao(e); t.push(n === 'emitindo' ? ['', 'Nota sendo emitida'] : n === 'parada' ? ['alerta', 'Nota parada'] : ['', 'Falta nota']); }
+  if (fin && !t.length) t.push(['ok', 'Tudo certo']);
+  return t.length ? `<div class="em-pend">${t.map(([c, x]) => `<span class="tag ${c}">${x}</span>`).join('')}</div>` : '';
+}
 // cancelamento e no-show ficam escritos nas observações da emissão (b2b.js): "CANCELADA em ...", "CANCELAMENTO em ...", "ESTORNO no-show em ..."
 const cancInfo = (e) => {
   const o = String(e.observacoes || ''); if (!/CANCELADA|CANCELAMENTO|ESTORNO/.test(o)) return null;
@@ -2982,7 +3010,7 @@ function telaEmissoes(P) {
   if (!LST) L = L.filter(minha);
   if (LST && EM_VEND !== 'todos') L = L.filter(e => (e.vendedor_id || '') === (EM_VEND === 'sem' ? '' : EM_VEND));
   if (EM_SERV !== 'todos') L = L.filter(e => e.servico === EM_SERV);
-  if (EM_PEND === 'forn') L = L.filter(e => devePagar(e) && !e.pago_fornecedor); else if (EM_PEND === 'cli') L = L.filter(aReceberCli);
+  if (EM_PEND === 'forn') L = L.filter(e => devePagar(e) && !e.pago_fornecedor); else if (EM_PEND === 'cli') L = L.filter(aReceberCli); else if (EM_PEND === 'nota') L = L.filter(e => !e.nota_gerada && !cancInfo(e) && !B2B.ehAjuste(e));
   // cancelamentos e no-shows: os últimos 12 meses de uma vez, sem depender do mês escolhido
   const CANC = EM_SIT === 'canc';
   if (CANC) { const desde = mesMais(mesKey(new Date()), -11) + '-01'; L = D.emissoes.filter(e => String(e.data_negociacao) >= desde && cancInfo(e)); if (!LST) L = L.filter(minha); }
@@ -2995,12 +3023,12 @@ function telaEmissoes(P) {
     ${(() => { const at = [];
       if (LST && EM_VEND !== 'todos') at.push(['vend', 'Vendedor: ' + (EM_VEND === 'sem' ? 'sem vendedor' : String(nomeTime(EM_VEND) || '').split(' ')[0])]);
       if (EM_SERV !== 'todos') at.push(['serv', EM_SERV]);
-      if (EM_PEND !== 'todas' && EM_PEND) at.push(['pend', EM_PEND === 'cli' ? 'Cliente não pagou' : 'Fornecedor a pagar']);
+      if (EM_PEND !== 'todas' && EM_PEND) at.push(['pend', EM_PEND === 'cli' ? 'Cliente não pagou' : EM_PEND === 'nota' ? 'Sem nota' : 'Fornecedor a pagar']);
       if (CANC) at.push(['sit', 'Cancelamentos e no-shows']);
       return `<div class="em-fbar"><button type="button" class="em-filtrar" id="emFiltrar">Filtrar${at.length ? ' · ' + at.length : ''}</button>${at.map(([k, t]) => `<button type="button" class="em-fchip" data-fx="${k}">${esc(t)} ×</button>`).join('')}</div>`; })()}
     <div id="emFiltros" ${EM_FILT ? '' : 'hidden'}>
     ${LST ? `<select class="busca" id="emVend" style="margin-top:8px"><option value="todos">Todos os vendedores</option>${D.time.map(t => `<option value="${t.user_id}" ${EM_VEND === t.user_id ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}<option value="sem" ${EM_VEND === 'sem' ? 'selected' : ''}>Sem vendedor (histórico)</option></select>` : ''}
-    ${pode('financeiro') ? `<div class="chips" id="emPend" style="margin-top:8px">${[['todas', 'Todas'], ['cli', 'Cliente não pagou'], ['forn', 'Fornecedor a pagar']].map(([k, l]) => `<button data-p="${k}" class="${EM_PEND === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
+    ${pode('financeiro') ? `<div class="chips" id="emPend" style="margin-top:8px">${[['todas', 'Todas'], ['cli', 'Cliente não pagou'], ['forn', 'Fornecedor a pagar'], ['nota', 'Sem nota']].map(([k, l]) => `<button data-p="${k}" class="${EM_PEND === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
     <div class="chips" id="emSit" style="margin-top:8px">${[['todas', 'Todas as emissões'], ['canc', 'Cancelamentos e no-shows']].map(([k, l]) => `<button data-s="${k}" class="${EM_SIT === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <select class="busca" id="emServ" style="margin-top:8px"><option value="todos">Todos os serviços</option>${[...new Set([...SERVICOS, ...D.emissoes.map(e => e.servico).filter(Boolean)])].map(x => `<option ${EM_SERV === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
     </div>
@@ -3015,19 +3043,24 @@ function telaEmissoes(P) {
       ${VER ? `<div class="num"><div class="l">Lucro líquido das vendas</div><div class="v">${brlC(soma(L, 'lucro_liquido'))}</div><div class="d">${brlC(soma(L, 'comissao'))} em comissões</div></div>`
               : `<div class="num"><div class="l">Sua comissão</div><div class="v">${brlC(soma(L.filter(minha), 'comissao'))}</div><div class="d">${mesFechado(EM_MES) ? 'mês fechado' : 'parcial do mês'}</div></div>`}
     </div>
-    <div class="lista">${L.length ? L.map(e => `<button class="card em" data-e="${e.id}">
-        <div class="cab"><div><div class="nome">${esc(e.comprador || e.produto || e.servico)}</div><span class="tag ${ehMilhas(e.servico) ? '' : 'ouro'}">${esc(e.servico)}</span>${VER && devePagar(e) && !e.pago_fornecedor ? ' <span class="tag">fornecedor a pagar</span>' : ''}${B2B.ehB2B(e) ? ' <span class="tag">B2B</span>' : ''}${B2B.ehAjuste(e) ? ` <span class="tag">${/AJUSTE ESTORNO/.test(e.observacoes || '') ? 'ajuste de estorno' : 'ajuste de cancelamento'}</span>` : B2B.ehCancelada(e, D) ? ' <span class="tag">cancelada</span>' : B2B.ehEstorno(e) ? ' <span class="tag">no-show, estorno</span>' : ''}${aReceberCli(e) ? ' <span class="tag alerta">a receber</span>' : ''}</div><span class="quando">${dataCurta(dia(e.data_negociacao))}</span></div>
-        <div class="info">${e.origem || e.destino ? `<div>${esc(e.origem || '?')} → ${esc(e.destino || '?')}${e.data_ida ? ' · ida ' + dataCurta(dia(e.data_ida)) : ''}${e.cia ? ' · ' + esc(e.cia) : ''}</div>` : ''}
-        <div>${VER ? `<span>Venda:</span> ${brl2(e.valor_receber)} · <span>Líquido:</span> ${brl2(e.lucro_liquido)} · ` : MG ? `<span>Venda:</span> ${brl2(e.valor_receber)} · <span>Lucro bruto:</span> ${brl2(e.lucro_bruto)}${minha(e) ? ' · ' : ''}` : ''}${VER || minha(e) ? `<span>Comissão:</span> ${brl2(e.comissao)}` : ''}</div>
+    <div class="lista">${L.length ? L.map(e => `<div class="emw"><button class="card em" data-e="${e.id}">
+        <div class="cab"><div><div class="nome">${esc(e.comprador || e.produto || e.servico)}</div>${B2B.ehAjuste(e) ? `<span class="tag">${/AJUSTE ESTORNO/.test(e.observacoes || '') ? 'ajuste de estorno' : 'ajuste de cancelamento'}</span>` : B2B.ehCancelada(e, D) ? '<span class="tag">cancelada</span>' : B2B.ehEstorno(e) ? '<span class="tag">no-show, estorno</span>' : ''}</div><span class="quando">${dataCurta(dia(e.data_negociacao))}</span></div>
+        <div class="info">${e.origem || e.destino ? `<div>${esc(e.origem || '?')} → ${esc(e.destino || '?')}${e.data_ida ? ' · ida ' + dataCurta(dia(e.data_ida)) : ''}${e.data_volta ? ' · volta ' + dataCurta(dia(e.data_volta)) : ''}</div>` : e.produto && e.comprador ? `<div>${esc(e.produto)}</div>` : ''}
+        ${e.localizador && !CANC ? `<div><span>Localizador:</span> ${esc(String(e.localizador).toUpperCase())}</div>` : ''}
         ${CANC ? (c => `<div><span>${c.tipo}${c.quando ? ' em ' + c.quando : ''}:</span> ${esc(c.detalhe.replace(/^(CANCELADA|CANCELAMENTO|ESTORNO)\s*/, '').replace(/^(no-show )?em \d{2}\/\d{2}\/\d{4}[,:]?\s*/, ''))}</div>${c.motivo ? `<div><span>Motivo:</span> ${esc(c.motivo)}</div>` : ''}<div><span>Venda de:</span> ${dataCurta(dia(e.data_negociacao))}${e.localizador ? ' · ' + esc(e.localizador) : ''}</div>`)(cancInfo(e)) : ''}
-        ${!VER && LST ? `<div><span>Vendedor:</span> ${esc(nomeTime(e.vendedor_id) || 'sem vendedor')}</div>` : ''}
-        ${VER ? `<div><span>Vendedor:</span> ${esc(nomeTime(e.vendedor_id) || 'sem vendedor')} · ${pct(e.comissao_pct)}${e.parceiro_id ? ` · <span>Parceiro:</span> ${esc(nomeParc(e.parceiro_id))} ${pct(e.parceiro_pct)}` : ''}</div>` : ''}
+        ${CANC ? '' : pendEm(e, VER)}
         ${VER || minha(e) || pode('checkin') || LST ? `<div class="toque">${ADMIN ? 'Comissão e parceiro' : 'Ver detalhes'} ›</div>` : ''}</div>
-      </button>${pode('financeiro') ? `<div class="emchk">
+      </button><details class="em-mais" data-em-mais="${e.id}" ${EM_ABERTOS.has(e.id) ? 'open' : ''}><summary>${pode('financeiro') ? 'Valores, pagamento e nota' : VER || MG || minha(e) ? 'Valores e detalhes' : 'Mais detalhes'}</summary>
+        <div class="info"><div><span class="tag ${ehMilhas(e.servico) ? '' : 'ouro'}">${esc(e.servico)}</span>${B2B.ehB2B(e) ? ' <span class="tag">B2B</span>' : ''}</div>
+        ${e.cia ? `<div><span>Companhia:</span> ${esc(e.cia)}</div>` : ''}
+        ${VER || MG || minha(e) ? `<div>${VER ? `<span>Venda:</span> ${brl2(e.valor_receber)} · <span>Líquido:</span> ${brl2(e.lucro_liquido)} · ` : MG ? `<span>Venda:</span> ${brl2(e.valor_receber)} · <span>Lucro bruto:</span> ${brl2(e.lucro_bruto)}${minha(e) ? ' · ' : ''}` : ''}${VER || minha(e) ? `<span>Comissão:</span> ${brl2(e.comissao)}` : ''}</div>` : ''}
+        ${!VER && LST ? `<div><span>Vendedor:</span> ${esc(nomeTime(e.vendedor_id) || 'sem vendedor')}</div>` : ''}
+        ${VER ? `<div><span>Vendedor:</span> ${esc(nomeTime(e.vendedor_id) || 'sem vendedor')} · ${pct(e.comissao_pct)}${e.parceiro_id ? ` · <span>Parceiro:</span> ${esc(nomeParc(e.parceiro_id))} ${pct(e.parceiro_pct)}` : ''}</div>` : ''}</div>
+      ${pode('financeiro') ? `<div class="emchk">
         <button type="button" data-ck-cli="${e.id}" class="${e.pago ? 'ok' : ''}" ${e.pago ? 'disabled' : ''}><span class="cx">${e.pago ? '✓' : ''}</span><span>Recebido do cliente</span></button>
         ${devePagar(e) ? `<button type="button" data-ck-forn="${e.id}" class="${e.pago_fornecedor ? 'ok' : ''}"><span class="cx">${e.pago_fornecedor ? '✓' : ''}</span><span>Pago ao fornecedor</span></button>` : ''}
         <button type="button" data-ck-nota="${e.id}" class="${e.nota_gerada ? 'ok' : ''}"><span class="cx">${e.nota_gerada ? '✓' : ''}</span><span>Nota emitida</span></button>
-        <button type="button" data-nota-pdf="${e.id}" class="${e.nota_arquivo ? 'ok' : ''}"><span class="cx">${e.nota_arquivo ? '↓' : '+'}</span><span>${e.nota_arquivo ? 'Ver nota' : 'Colar print da nota'}</span></button>${NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e) })}</div>` : ''}`).join('') : (CANC ? '<div class="vazio">Nenhum cancelamento ou no-show nos últimos 12 meses.</div>' : '<div class="vazio">Nenhuma emissão neste mês.</div>')}</div>`;
+        <button type="button" data-nota-pdf="${e.id}" class="${e.nota_arquivo ? 'ok' : ''}"><span class="cx">${e.nota_arquivo ? '↓' : '+'}</span><span>${e.nota_arquivo ? 'Ver nota' : 'Colar print da nota'}</span></button>${NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e) })}</div>` : ''}</details></div>`).join('') : (CANC ? '<div class="vazio">Nenhum cancelamento ou no-show nos últimos 12 meses.</div>' : '<div class="vazio">Nenhuma emissão neste mês.</div>')}</div>`;
   if ($('emFiltrar')) $('emFiltrar').onclick = () => { EM_FILT = !EM_FILT; $('emFiltros').hidden = !EM_FILT; };
   P.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { const k = b.dataset.fx; if (k === 'vend') EM_VEND = 'todos'; if (k === 'serv') EM_SERV = 'todos'; if (k === 'pend') EM_PEND = 'todas'; if (k === 'sit') EM_SIT = 'todas'; telaEmissoes(P); });
   if ($('emSit')) $('emSit').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { EM_SIT = b.dataset.s; telaEmissoes(P); } };
@@ -3051,6 +3084,7 @@ function telaEmissoes(P) {
     await carregar(true); aviso('Vendedor definido.'); if (ABA === 'emissoes') telaEmissoes(P);
   };
   $('emServ').onchange = (e) => { EM_SERV = e.target.value; telaEmissoes(P); };
+  P.querySelectorAll('[data-em-mais]').forEach(d => d.ontoggle = () => { if (d.open) EM_ABERTOS.add(d.dataset.emMais); else EM_ABERTOS.delete(d.dataset.emMais); });
   P.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const em = D.emissoes.find(x => x.id === b.dataset.e); if (!VER && em && !minha(em) && !pode('checkin') && !LST) return; EM_ED = b.dataset.e; history.pushState(null, '', '#emissoes/' + EM_ED); telaEmissoes(P); scrollTo(0, 0); });
   // checks financeiros direto no card: um toque marca, desmarcar pede confirmação
   P.querySelectorAll('[data-ck-cli]').forEach(b => b.onclick = async () => {
@@ -4677,12 +4711,53 @@ function folhaExcluirCard(r) {
     document.body.appendChild(el);
   });
 }
+/* ---------- mensagem pronta do retorno (função followup-mensagem do Supabase) ----------
+   A IA escreve a mensagem de WhatsApp com o que está no card; nada é gravado. A pessoa confere, abre o WhatsApp
+   e, ao voltar, registra o follow-up feito e o próximo retorno pela folha de sempre. */
+const PASSOS_MSG_IA = ['retorno_cotacao', 'follow_up', 'aguardando'];
+const podeMsgIA = (r) => !!r && r.resultado === 'Em andamento' && !ehGestao(r) && PASSOS_MSG_IA.includes(passoDe(r).tipo);
+async function mensagemIA(id) {
+  const r = D.reunioes.find(x => String(x.id) === String(id)); if (!r) return;
+  const el = document.createElement('div'); el.className = 'folha';
+  el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">${esc(r.cliente || 'Cliente')}</div>
+    <p class="ac-fl">Mensagem de ${esc(rotPasso(passoDe(r).tipo).toLowerCase())} escrita pela IA com o que está no card. Confira e ajuste antes de enviar.</p>
+    <div class="sub" id="msgSt">Escrevendo a mensagem...</div>
+    <label class="fl" id="msgBox" hidden><span>Mensagem</span><textarea id="msgTxt" rows="7" maxlength="1500"></textarea></label>
+    <div class="sub" id="msgConf" style="color:var(--alerta)" hidden></div>
+    <button type="button" class="ac-prim" id="msgZap" disabled style="margin-top:10px">Abrir o WhatsApp</button>
+    <button type="button" class="ac-sec" id="msgOutra" disabled style="width:100%;margin-top:8px">Gerar outra</button>
+    <button type="button" class="sec" id="msgVoltar" style="width:100%;margin-top:8px">Voltar</button></div>`;
+  document.body.appendChild(el);
+  const q = (s) => el.querySelector(s), fechar = () => el.remove();
+  q('.folha-fundo').onclick = fechar; q('#msgVoltar').onclick = fechar;
+  const gerar = async (anterior) => {
+    q('#msgSt').hidden = false; q('#msgSt').textContent = anterior ? 'Escrevendo outra...' : 'Escrevendo a mensagem...';
+    q('#msgZap').disabled = q('#msgOutra').disabled = true;
+    const { data, error } = await sb.functions.invoke('followup-mensagem', { body: { atendimento_id: r.id, ...(anterior ? { anterior } : {}) } });
+    if (!el.isConnected) return;
+    let msg = data && data.erro;
+    if (!msg && error) { try { msg = (await error.context.json()).erro; } catch (_) { msg = ''; } if (!msg && error.context && error.context.status === 404) msg = 'A mensagem pela IA ainda não está publicada no Supabase (função followup-mensagem).'; }
+    if (!data || !data.ok || !data.texto) { q('#msgSt').textContent = msg || 'Não consegui escrever a mensagem agora. Tente de novo.'; q('#msgOutra').disabled = false; q('#msgOutra').textContent = 'Tentar de novo'; return; }
+    q('#msgSt').hidden = true; q('#msgBox').hidden = false; q('#msgTxt').value = data.texto;
+    q('#msgConf').hidden = !data.confira; q('#msgConf').textContent = data.confira || '';
+    q('#msgOutra').textContent = 'Gerar outra'; q('#msgZap').disabled = q('#msgOutra').disabled = false;
+  };
+  q('#msgOutra').onclick = () => gerar(q('#msgTxt').value.trim());
+  q('#msgZap').onclick = () => {
+    const t = q('#msgTxt').value.trim(); if (!t) return;
+    window.open(zapLink(r.contato, r.cliente, t) || 'https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+    fechar(); acoesCard(r.id, { feito: true });
+  };
+  gerar();
+}
+document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-msgia]'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); mensagemIA(b.dataset.msgia); });
 /* ---------- ações rápidas do card no funil (botão ⋯): retorno, Fechou e Não fechou com poucos toques ---------- */
 function folhaAcoesCard(r, o = {}) {
   return new Promise((ok) => {
     const ativo = r.resultado === 'Em andamento', el = document.createElement('div'); el.className = 'folha';
     el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">${esc(r.cliente || 'Cliente')}</div>${o.feito ? `<p class="ac-fl">Follow-up feito${passoDe(r).txt ? ': ' + esc(passoDe(r).txt) : ''}. Qual o próximo retorno?</p>` : ''}
       <button type="button" class="folha-item" data-a="abrir">Abrir o card<span>›</span></button>
+      ${!o.feito && podeMsgIA(r) ? '<button type="button" class="folha-item" data-a="msg">Mensagem pronta para o WhatsApp<span>›</span></button>' : ''}
       ${ativo ? `<div class="folha-tit" style="margin-top:12px">${o.feito ? 'Próximo retorno' : 'Chamar de novo'}</div>
       <div class="td-dias">${[[1, 'Amanhã'], [3, 'Em 3 dias'], [7, 'Em 1 semana']].map(([n, t]) => `<button type="button" class="ac-sec" data-n="${n}">${t}</button>`).join('')}</div>
       ${o.feito ? '<button type="button" class="ac-sec" data-a="feito_sem" style="width:100%;margin-top:8px">Feito, sem novo retorno</button>' : ''}
@@ -4791,6 +4866,7 @@ async function acoesCard(id, o = {}) {
   if (r.resultado === 'Não fechou' && r.proximo_passo_data) return retomarCard(r);
   const v = await folhaAcoesCard(r, o); if (!v) return;
   if (v.a === 'abrir') return abrirAtendimento(r.id);
+  if (v.a === 'msg') return mensagemIA(r.id);
   if (v.a === 'fechou') return ehGestao(r) ? abrirAtendimento(r.id, { etapa: 'Fechou' }) : fecharVenda(r.id);
   if (v.a === 'perdeu') { if (ehGestao(r)) return abrirAtendimento(r.id, { etapa: 'Não fechou' }); if (await encerrarNaoFechou(r)) tela(); return; }
   // follow-up feito e nada mais a fazer agora: conclui a atividade, a etapa fica igual e o card vai para "sem retorno" (Cards incompletos)
@@ -4890,9 +4966,10 @@ const infoKC = (r) => { const t = r.trecho ? prodTxt(r.trecho) : '', d = r.data_
   const rota = t ? t.split(' → ').map(esc).join(' →&nbsp;') : '';
   return `<span class="ki ki-tr">${rota ? `<span class="ki-r">${rota}</span>` : ''}${d ? `<span class="ki-d">${rota ? '<span class="ki-sep"> · </span>' : ''}${esc(d)}</span>` : ''}</span>`; };
 const confKC = (r) => r.resultado === 'Fechou' && r.conferencia_status === 'a_conferir' ? '<span class="ki kconf">A conferir</span>' : '';
+const abKC = (r) => { const a = r.resultado === 'Em andamento' && aberturas(cotsDe(r.id)); return a ? `<span class="ki kab">Abriu a proposta ${a.n === 1 ? '1 vez' : a.n + ' vezes'} · ${quandoAb(a.ult)}</span>` : ''; };
 function htmlKCardC(r) {
   const al = alertaKC(r), fim = r.resultado !== 'Em andamento', info = infoKC(r);
-  return `<div class="kc kc2 kc3${al ? ' kal' : ''}" ${fim ? '' : `data-kid="${r.id}"`} data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info}${confKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`;
+  return `<div class="kc kc2 kc3${al ? ' kal' : ''}" ${fim ? '' : `data-kid="${r.id}"`} data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info}${confKC(r)}${abKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`;
 }
 // colunas finais do funil do Comercial: Fechou (os que ainda esperam emissão e os fechados no mês escolhido) e Não fechou (do mês escolhido)
 const quandoNaoFechou = (r) => ((r.marcos || {})['Não fechou'] || {}).em || r.etapa_desde || r.data;
@@ -4910,7 +4987,7 @@ function htmlFunilCel(abertos) {
   if (!RE_ETC || !cols.some(c => c[0] === RE_ETC)) RE_ETC = (cols.find(c => c[1].length) || cols[0])[0];
   const lin = (r) => { const al = alertaKC(r);
     const info = infoKC(r);
-    return `<div class="ac-pes fl-row kc3${al ? ' kal' : ''}" data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info}${confKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`; };
+    return `<div class="ac-pes fl-row kc3${al ? ' kal' : ''}" data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info}${confKC(r)}${abKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`; };
   const fin = (et) => et === 'Fechou' || et === 'Não fechou';
   return `<div class="flista"><div class="chips" id="flChips">${cols.map(([et, L]) => `<button type="button" data-fl="${esc(et)}" class="${et === RE_ETC ? 'on' : ''}">${esc(et)} ${L.length}</button>`).join('')}</div>
     ${cols.map(([et, L]) => `<div class="fl-col" data-flc="${esc(et)}" ${et === RE_ETC ? '' : 'hidden'}>${fin(et) ? `<div class="sub" style="margin:0 0 8px">${et === 'Fechou' ? 'Esperando emissão e fechados' : 'Encerrados'} em ${esc(mesCurtoKC())}</div>` : ''}${L.length ? `<div class="ac-lista">${L.map(lin).join('')}</div>` : '<div class="vazio">Nenhum card nesta etapa.</div>'}</div>`).join('')}</div>`;
@@ -4924,7 +5001,7 @@ function htmlKCard(r, etapas) {
     ${r.resultado === 'Em andamento' ? `<div class="i">${esc(passoDe(r).txt)}</div>` : r.proximo_passo ? `<div class="i">${esc(r.proximo_passo)}</div>` : ''}
     ${ehGestao(r) && (r.sdr_id || r.closer_id) ? `<div class="t">SDR ${esc(nomeTime(r.sdr_id) || '-')} · Closer ${esc(nomeTime(r.closer_id) || '-')}</div>` : ''}
     ${ehGestao(r) && agDiag(r) && agDiag(r).status === 'Agendada' ? `<div class="t" style="color:var(--verde)">Diagnóstico ${dhCurta(agDiag(r).data)}</div>` : ''}
-    ${D.cots && !ehGestao(r) ? (n => n ? `<div class="t" style="color:var(--verde)">Cotação no app${n > 1 ? ` (${n})` : ''}</div>` : ['Cotação enviada', 'Follow-up'].includes(et) ? '<div class="t alerta">Sem cotação ligada ao card</div>' : '')(cotsDe(r.id).length) : ''}
+    ${D.cots && !ehGestao(r) ? (n => n ? `<div class="t" style="color:var(--verde)">Cotação no app${n > 1 ? ` (${n})` : ''}</div>${(a => a ? `<div class="t" style="color:var(--verde)">${txtAberturas(a)}</div>` : '')(aberturas(cotsDe(r.id)))}` : ['Cotação enviada', 'Follow-up'].includes(et) ? '<div class="t alerta">Sem cotação ligada ao card</div>' : '')(cotsDe(r.id).length) : ''}
     ${r.assumido_por ? `<div class="t">Com ${esc(nomeTime(r.assumido_por) || '')}</div>` : `${(ld => ld && !intDe(ld).length ? `<div class="lint" data-lintk="${ld.id}" style="margin-top:6px"><span class="l">O que quer · <b>falta marcar</b></span><div class="chips">${LEAD_INT.map(k => `<button type="button" data-int="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>` : '')(leadDoCard(r))}<button class="zap" data-assumir-at="${r.id}" style="width:100%;margin:6px 0 2px;padding:8px">Assumir</button>`}
     ${r.resultado === 'Em andamento' && doSite(r) ? (ms => !r.assumido_por && !r.sdr_id && etapaDe(r) === 'Novo lead' ? `<div class="t ${ms >= 9e5 ? 'alerta' : ''}">Entrou há ${haTempo(ms)}${ms >= 9e5 ? ' · sem ninguém' : ''}</div>` : r.primeiro_contato_em ? `<div class="t">1º contato ${haTempo(new Date(r.primeiro_contato_em) - new Date(entradaDe(r)))} após a entrada</div>` : '<div class="t alerta">Sem 1º contato registrado</div>')(Date.now() - new Date(entradaDe(r))) : ''}
     ${resumoReunioes(r.id) ? `<div class="t">${esc(resumoReunioes(r.id))}</div>` : ''}
@@ -5645,7 +5722,7 @@ function telaFormReuniao(P) {
     ${!nova && !G ? (r.assumido_por ? `<div class="sub" id="cbCom" style="margin-top:4px">Com ${esc(nomeTime(r.assumido_por) || '')}${r.assumido_por !== D.meuId ? ' · <button type="button" id="assumirAt" style="text-decoration:underline;color:var(--verde)">assumir</button>' : ''}</div>` : '<button class="zap grande" type="button" id="assumirAt" style="width:100%;margin-top:10px">Assumir este atendimento</button>') : ''}
     ${CB ? `<div id="cbLig">${htmlLigacaoCard(r, nova, true)}</div>` : htmlLigacaoCard(r, nova)}
     ${CB && podeAba('cotador') ? cbAbre('cots', 'Cotações', cbRes.cots, 'Abrir') + htmlCotsResumo(r, base) : ''}
-    ${!nova && !G && podeAba('cotador') ? `${cotsDe(base.id).length ? `<div class="bloco" style="margin-top:10px;padding:10px 12px"><div class="sub" style="margin:0 0 4px"><b>Cotações deste card</b></div>${cotsDe(base.id).map(c => `<button type="button" class="cli" data-cotab="${c.id}" style="width:100%"><div><div class="nome">${esc(c.titulo || 'Cotação')}</div><div class="meta">${c.modelo === 'corp' ? 'Corporativo' : c.modelo === 'rapida' ? 'Rápida' : 'Maktub Go'} · ${resumoEnvios(c)}</div></div><div class="val"><span>abrir ›</span></div></button>`).join('')}</div>` : ''}<button class="${cotsDe(base.id).length ? 'sec' : 'zap'} grande" type="button" id="montarCot" style="width:100%;margin-top:10px">${cotsDe(base.id).length ? '+ Nova cotação para este cliente' : 'Montar cotação para este cliente ›'}</button>` : ''}
+    ${!nova && !G && podeAba('cotador') ? `${cotsDe(base.id).length ? `<div class="bloco" style="margin-top:10px;padding:10px 12px"><div class="sub" style="margin:0 0 4px"><b>Cotações deste card</b></div>${cotsDe(base.id).map(c => `<button type="button" class="cli" data-cotab="${c.id}" style="width:100%"><div><div class="nome">${esc(c.titulo || 'Cotação')}</div><div class="meta">${c.modelo === 'corp' ? 'Corporativo' : c.modelo === 'rapida' ? 'Rápida' : 'Maktub Go'} · ${resumoEnvios(c)}${(a => a ? ' · ' + txtAberturas(a, true).toLowerCase() : '')(aberturas([c]))}</div></div><div class="val"><span>abrir ›</span></div></button>`).join('')}</div>` : ''}<button class="${cotsDe(base.id).length ? 'sec' : 'zap'} grande" type="button" id="montarCot" style="width:100%;margin-top:10px">${cotsDe(base.id).length ? '+ Nova cotação para este cliente' : 'Montar cotação para este cliente ›'}</button>` : ''}
     ${CB && podeAba('cotador') ? cbFecha : ''}
     ${!nova && G ? htmlTopoGestao(base) + htmlPropostaIA(base) : ''}
     ${!nova && G && ADMIN ? (lt => lt ? `<details class="gsec"><summary><span>Linha do tempo<small>Cada passo com data, hora e quem fez</small></span></summary>${lt}</details>` : '')(htmlLinhaTempo(base)) : ''}
@@ -6861,7 +6938,7 @@ function htmlCbPasso(r) {
   const et = etapaDe(r), hoje = hojeISO();
   if (r.resultado === 'Em andamento') {
     const p = passoDe(r), atras = p.data && p.data < hoje, falta = !p.txt && !p.data;
-    return `<div class="cbf-r"><span class="cbf-rot">Próximo passo</span></div><div class="cbf-c"><button type="button" class="cbf-passo${atras || falta ? ' alerta' : ''}" data-cbir="acomp">${falta ? 'Falta definir o próximo passo' : esc([p.txt, p.data ? ddmm(p.data) + (atras ? ' (atrasado)' : '') : ''].filter(Boolean).join(' · '))}</button></div>`;
+    return `<div class="cbf-r"><span class="cbf-rot">Próximo passo</span></div><div class="cbf-c"><button type="button" class="cbf-passo${atras || falta ? ' alerta' : ''}" data-cbir="acomp">${falta ? 'Falta definir o próximo passo' : esc([p.txt, p.data ? ddmm(p.data) + (atras ? ' (atrasado)' : '') : ''].filter(Boolean).join(' · '))}</button>${(a => a ? `<div class="cbf-lin cbf-ab">${txtAberturas(a)}</div>` : '')(aberturas(cotsDe(r.id)))}${podeMsgIA(r) ? `<button type="button" class="ac-sec cbf-msg" data-msgia="${esc(r.id)}">Mensagem pronta</button>` : ''}</div>`;
   }
   if (r.resultado === 'Fechou') { const v = cbProxVoo(r); if (!v) return '';
     return `<div class="cbf-r"><span class="cbf-rot">Próximo passo</span></div><div class="cbf-c"><div class="cbf-lin">Check-in ${esc(cbRota(v))} · voo ${ddmm(v.data)}${v.hora ? ' às ' + esc(String(v.hora).slice(0, 5)) : ''}</div></div>`; }
@@ -6901,7 +6978,7 @@ function htmlCardLeitura(r, base, V) {
 function htmlCotsResumo(r, base) {
   const et = etapaDe(r), nc = cotsDe(base.id).length, ult = nc ? cotsDe(base.id)[0] : null;
   if (!nc && !(et === 'Cotação enviada' || et === 'Follow-up')) return '';
-  return `<div class="sub" style="margin:0 0 8px">${nc ? esc(nc + (nc === 1 ? ' ligada ao card' : ' ligadas ao card')) + (ult ? ' · ' + esc(resumoEnvios(ult)) : '') : '<span style="color:var(--alerta)">Nenhuma cotação ligada ao card</span>'}</div>`;
+  return `<div class="sub" style="margin:0 0 8px">${nc ? esc(nc + (nc === 1 ? ' ligada ao card' : ' ligadas ao card')) + (ult ? ' · ' + esc(resumoEnvios(ult)) : '') : '<span style="color:var(--alerta)">Nenhuma cotação ligada ao card</span>'}${(a => a ? `<br><span style="color:var(--verde)">${txtAberturas(a)}</span>` : '')(aberturas(cotsDe(base.id)))}</div>`;
 }
 // Mais detalhes > Custo e lucro: só para quem já via o lucro (administração, quem vê margem ou o responsável), no card fechado
 const cbVerMargem = (r, base) => (ADMIN || VER_MARGEM() || base.responsavel_id === D.meuId) && r.resultado === 'Fechou';
