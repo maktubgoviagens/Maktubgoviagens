@@ -34,6 +34,14 @@ export function botao(e, { esc, admin, deveForn }) {
   return b('emitir', n && n.status === 'error' ? '!' : '+', n && n.status === 'error' ? 'Nota recusada: corrigir' : cancelada ? 'Emitir nota nova' : teste ? 'Emitir de novo (a anterior foi teste)' : 'Emitir nota fiscal', n && n.status === 'error' ? 'conf' : '');
 }
 
+// situação da nota para as etiquetas do card: 'emitindo', 'parada' ou null (sem nota em andamento)
+export function situacao(e) {
+  if (!NOTAS || MODO === 'simulacao') return null;
+  const n = NOTAS[e.id];
+  if (n && rotulo(n) && n.status !== 'cancelling') return 'emitindo';
+  return e.pago && !e.nota_gerada && ((n && n.status === 'error') || ((FILA[e.id] || {}).motivo && !(n && rotulo(n)))) ? 'parada' : null;
+}
+
 // vendas cuja nota devia ter saído e parou: a emissão automática deu um motivo ou a prefeitura recusou
 export const paradas = (L) => !NOTAS || MODO === 'simulacao' ? [] : (L || []).filter(e => e.pago && !e.nota_gerada).map(e => {
   const n = NOTAS[e.id], m = (FILA[e.id] || {}).motivo;

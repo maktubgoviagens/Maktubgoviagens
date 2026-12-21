@@ -329,6 +329,9 @@ button.lin:first-of-type{border-top:0}
 button.lin .seta{color:var(--dourado);margin-left:6px}
 .icone{position:relative}
 .card.em{margin-bottom:0}
+.em-mais{margin:-1px 0 0;background:var(--branco);border:1px solid var(--linha);border-top:0;padding:0 14px;border-radius:0 0 12px 12px}.em-mais>summary{padding:12px 0;cursor:pointer;font-size:16px;color:var(--tinta-2);list-style:none;display:flex;justify-content:space-between;align-items:center}.em-mais>summary::-webkit-details-marker{display:none}.em-mais>summary::after{content:'›';transition:transform .2s}.em-mais[open]>summary::after{transform:rotate(90deg)}.em-mais>.info{margin-top:0;padding-bottom:6px}.em-mais .emchk{border:0;margin:4px 0 12px;padding:0;background:none}
+.emw>.card.em{margin-bottom:0;border-radius:12px 12px 0 0}.em-pend{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.em-pend .tag{margin-top:0}
+@media (prefers-reduced-motion:reduce){.em-mais>summary::after{transition:none}}
 .emchk{display:flex;flex-wrap:wrap;gap:6px;margin:-1px 0 12px;background:var(--branco);border:1px solid var(--linha);border-top:0;padding:8px}
 .emchk button{flex:1 1 140px;display:flex;align-items:center;gap:8px;background:none;border:1px solid var(--linha);padding:8px 10px;font:inherit;font-size:14px;color:var(--tinta-2);cursor:pointer;text-align:left}
 .emchk .cx{width:18px;height:18px;border:1.5px solid var(--tinta-3);display:grid;place-items:center;font-size:14px;flex:0 0 18px}
@@ -1482,7 +1485,7 @@ import * as CMP from '/admin/app/compromissos.js?v=23';
 import * as CX from '/admin/app/caixa.js?v=8';
 import * as DRE from '/admin/app/dre.js?v=11';
 import * as B2B from '/admin/app/b2b.js?v=11';
-import * as NOTA from '/admin/app/nota.js?v=5';
+import * as NOTA from '/admin/app/nota.js?v=6';
 import * as IND from '/admin/app/indicacoes.js?v=11';
 import * as AFI from '/admin/app/afiliados.js?v=2';
 import * as DG from '/admin/app/diagnostico.js?v=3';
@@ -2965,6 +2968,16 @@ function calcular(v) {
 /* ---------- lista de emissões ---------- */
 const semVend = () => D.emissoes.filter(e => !e.vendedor_id);
 let EM_PEND = 'todas', EM_SIT = 'todas';
+const EM_ABERTOS = new Set(); // cards da lista com "Valores, pagamento e nota" aberto: continuam abertos depois de marcar um check
+// o que falta em cada venda, calculado pelo app (sem clique): receber, fornecedor e nota
+function pendEm(e, VER) {
+  const fin = pode('financeiro'), t = [];
+  if (aReceberCli(e)) t.push(['alerta', 'Falta receber']);
+  if ((fin || VER) && devePagar(e) && !e.pago_fornecedor) t.push(['', 'Fornecedor a pagar']);
+  if (fin && !e.nota_gerada && !B2B.ehAjuste(e)) { const n = NOTA.situacao(e); t.push(n === 'emitindo' ? ['', 'Nota sendo emitida'] : n === 'parada' ? ['alerta', 'Nota parada'] : ['', 'Falta nota']); }
+  if (fin && !t.length) t.push(['ok', 'Tudo certo']);
+  return t.length ? `<div class="em-pend">${t.map(([c, x]) => `<span class="tag ${c}">${x}</span>`).join('')}</div>` : '';
+}
 // cancelamento e no-show ficam escritos nas observações da emissão (b2b.js): "CANCELADA em ...", "CANCELAMENTO em ...", "ESTORNO no-show em ..."
 const cancInfo = (e) => {
   const o = String(e.observacoes || ''); if (!/CANCELADA|CANCELAMENTO|ESTORNO/.test(o)) return null;
@@ -2982,7 +2995,7 @@ function telaEmissoes(P) {
   if (!LST) L = L.filter(minha);
   if (LST && EM_VEND !== 'todos') L = L.filter(e => (e.vendedor_id || '') === (EM_VEND === 'sem' ? '' : EM_VEND));
   if (EM_SERV !== 'todos') L = L.filter(e => e.servico === EM_SERV);
-  if (EM_PEND === 'forn') L = L.filter(e => devePagar(e) && !e.pago_fornecedor); else if (EM_PEND === 'cli') L = L.filter(aReceberCli);
+  if (EM_PEND === 'forn') L = L.filter(e => devePagar(e) && !e.pago_fornecedor); else if (EM_PEND === 'cli') L = L.filter(aReceberCli); else if (EM_PEND === 'nota') L = L.filter(e => !e.nota_gerada && !cancInfo(e) && !B2B.ehAjuste(e));
   // cancelamentos e no-shows: os últimos 12 meses de uma vez, sem depender do mês escolhido
   const CANC = EM_SIT === 'canc';
   if (CANC) { const desde = mesMais(mesKey(new Date()), -11) + '-01'; L = D.emissoes.filter(e => String(e.data_negociacao) >= desde && cancInfo(e)); if (!LST) L = L.filter(minha); }
@@ -2995,12 +3008,12 @@ function telaEmissoes(P) {
     ${(() => { const at = [];
       if (LST && EM_VEND !== 'todos') at.push(['vend', 'Vendedor: ' + (EM_VEND === 'sem' ? 'sem vendedor' : String(nomeTime(EM_VEND) || '').split(' ')[0])]);
       if (EM_SERV !== 'todos') at.push(['serv', EM_SERV]);
-      if (EM_PEND !== 'todas' && EM_PEND) at.push(['pend', EM_PEND === 'cli' ? 'Cliente não pagou' : 'Fornecedor a pagar']);
+      if (EM_PEND !== 'todas' && EM_PEND) at.push(['pend', EM_PEND === 'cli' ? 'Cliente não pagou' : EM_PEND === 'nota' ? 'Sem nota' : 'Fornecedor a pagar']);
       if (CANC) at.push(['sit', 'Cancelamentos e no-shows']);
       return `<div class="em-fbar"><button type="button" class="em-filtrar" id="emFiltrar">Filtrar${at.length ? ' · ' + at.length : ''}</button>${at.map(([k, t]) => `<button type="button" class="em-fchip" data-fx="${k}">${esc(t)} ×</button>`).join('')}</div>`; })()}
     <div id="emFiltros" ${EM_FILT ? '' : 'hidden'}>
     ${LST ? `<select class="busca" id="emVend" style="margin-top:8px"><option value="todos">Todos os vendedores</option>${D.time.map(t => `<option value="${t.user_id}" ${EM_VEND === t.user_id ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}<option value="sem" ${EM_VEND === 'sem' ? 'selected' : ''}>Sem vendedor (histórico)</option></select>` : ''}
-    ${pode('financeiro') ? `<div class="chips" id="emPend" style="margin-top:8px">${[['todas', 'Todas'], ['cli', 'Cliente não pagou'], ['forn', 'Fornecedor a pagar']].map(([k, l]) => `<button data-p="${k}" class="${EM_PEND === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
+    ${pode('financeiro') ? `<div class="chips" id="emPend" style="margin-top:8px">${[['todas', 'Todas'], ['cli', 'Cliente não pagou'], ['forn', 'Fornecedor a pagar'], ['nota', 'Sem nota']].map(([k, l]) => `<button data-p="${k}" class="${EM_PEND === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
     <div class="chips" id="emSit" style="margin-top:8px">${[['todas', 'Todas as emissões'], ['canc', 'Cancelamentos e no-shows']].map(([k, l]) => `<button data-s="${k}" class="${EM_SIT === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <select class="busca" id="emServ" style="margin-top:8px"><option value="todos">Todos os serviços</option>${[...new Set([...SERVICOS, ...D.emissoes.map(e => e.servico).filter(Boolean)])].map(x => `<option ${EM_SERV === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
     </div>
@@ -3015,19 +3028,24 @@ function telaEmissoes(P) {
       ${VER ? `<div class="num"><div class="l">Lucro líquido das vendas</div><div class="v">${brlC(soma(L, 'lucro_liquido'))}</div><div class="d">${brlC(soma(L, 'comissao'))} em comissões</div></div>`
               : `<div class="num"><div class="l">Sua comissão</div><div class="v">${brlC(soma(L.filter(minha), 'comissao'))}</div><div class="d">${mesFechado(EM_MES) ? 'mês fechado' : 'parcial do mês'}</div></div>`}
     </div>
-    <div class="lista">${L.length ? L.map(e => `<button class="card em" data-e="${e.id}">
-        <div class="cab"><div><div class="nome">${esc(e.comprador || e.produto || e.servico)}</div><span class="tag ${ehMilhas(e.servico) ? '' : 'ouro'}">${esc(e.servico)}</span>${VER && devePagar(e) && !e.pago_fornecedor ? ' <span class="tag">fornecedor a pagar</span>' : ''}${B2B.ehB2B(e) ? ' <span class="tag">B2B</span>' : ''}${B2B.ehAjuste(e) ? ` <span class="tag">${/AJUSTE ESTORNO/.test(e.observacoes || '') ? 'ajuste de estorno' : 'ajuste de cancelamento'}</span>` : B2B.ehCancelada(e, D) ? ' <span class="tag">cancelada</span>' : B2B.ehEstorno(e) ? ' <span class="tag">no-show, estorno</span>' : ''}${aReceberCli(e) ? ' <span class="tag alerta">a receber</span>' : ''}</div><span class="quando">${dataCurta(dia(e.data_negociacao))}</span></div>
-        <div class="info">${e.origem || e.destino ? `<div>${esc(e.origem || '?')} → ${esc(e.destino || '?')}${e.data_ida ? ' · ida ' + dataCurta(dia(e.data_ida)) : ''}${e.cia ? ' · ' + esc(e.cia) : ''}</div>` : ''}
-        <div>${VER ? `<span>Venda:</span> ${brl2(e.valor_receber)} · <span>Líquido:</span> ${brl2(e.lucro_liquido)} · ` : MG ? `<span>Venda:</span> ${brl2(e.valor_receber)} · <span>Lucro bruto:</span> ${brl2(e.lucro_bruto)}${minha(e) ? ' · ' : ''}` : ''}${VER || minha(e) ? `<span>Comissão:</span> ${brl2(e.comissao)}` : ''}</div>
+    <div class="lista">${L.length ? L.map(e => `<div class="emw"><button class="card em" data-e="${e.id}">
+        <div class="cab"><div><div class="nome">${esc(e.comprador || e.produto || e.servico)}</div>${B2B.ehAjuste(e) ? `<span class="tag">${/AJUSTE ESTORNO/.test(e.observacoes || '') ? 'ajuste de estorno' : 'ajuste de cancelamento'}</span>` : B2B.ehCancelada(e, D) ? '<span class="tag">cancelada</span>' : B2B.ehEstorno(e) ? '<span class="tag">no-show, estorno</span>' : ''}</div><span class="quando">${dataCurta(dia(e.data_negociacao))}</span></div>
+        <div class="info">${e.origem || e.destino ? `<div>${esc(e.origem || '?')} → ${esc(e.destino || '?')}${e.data_ida ? ' · ida ' + dataCurta(dia(e.data_ida)) : ''}${e.data_volta ? ' · volta ' + dataCurta(dia(e.data_volta)) : ''}</div>` : e.produto && e.comprador ? `<div>${esc(e.produto)}</div>` : ''}
+        ${e.localizador && !CANC ? `<div><span>Localizador:</span> ${esc(String(e.localizador).toUpperCase())}</div>` : ''}
         ${CANC ? (c => `<div><span>${c.tipo}${c.quando ? ' em ' + c.quando : ''}:</span> ${esc(c.detalhe.replace(/^(CANCELADA|CANCELAMENTO|ESTORNO)\s*/, '').replace(/^(no-show )?em \d{2}\/\d{2}\/\d{4}[,:]?\s*/, ''))}</div>${c.motivo ? `<div><span>Motivo:</span> ${esc(c.motivo)}</div>` : ''}<div><span>Venda de:</span> ${dataCurta(dia(e.data_negociacao))}${e.localizador ? ' · ' + esc(e.localizador) : ''}</div>`)(cancInfo(e)) : ''}
-        ${!VER && LST ? `<div><span>Vendedor:</span> ${esc(nomeTime(e.vendedor_id) || 'sem vendedor')}</div>` : ''}
-        ${VER ? `<div><span>Vendedor:</span> ${esc(nomeTime(e.vendedor_id) || 'sem vendedor')} · ${pct(e.comissao_pct)}${e.parceiro_id ? ` · <span>Parceiro:</span> ${esc(nomeParc(e.parceiro_id))} ${pct(e.parceiro_pct)}` : ''}</div>` : ''}
+        ${CANC ? '' : pendEm(e, VER)}
         ${VER || minha(e) || pode('checkin') || LST ? `<div class="toque">${ADMIN ? 'Comissão e parceiro' : 'Ver detalhes'} ›</div>` : ''}</div>
-      </button>${pode('financeiro') ? `<div class="emchk">
+      </button><details class="em-mais" data-em-mais="${e.id}" ${EM_ABERTOS.has(e.id) ? 'open' : ''}><summary>${pode('financeiro') ? 'Valores, pagamento e nota' : VER || MG || minha(e) ? 'Valores e detalhes' : 'Mais detalhes'}</summary>
+        <div class="info"><div><span class="tag ${ehMilhas(e.servico) ? '' : 'ouro'}">${esc(e.servico)}</span>${B2B.ehB2B(e) ? ' <span class="tag">B2B</span>' : ''}</div>
+        ${e.cia ? `<div><span>Companhia:</span> ${esc(e.cia)}</div>` : ''}
+        ${VER || MG || minha(e) ? `<div>${VER ? `<span>Venda:</span> ${brl2(e.valor_receber)} · <span>Líquido:</span> ${brl2(e.lucro_liquido)} · ` : MG ? `<span>Venda:</span> ${brl2(e.valor_receber)} · <span>Lucro bruto:</span> ${brl2(e.lucro_bruto)}${minha(e) ? ' · ' : ''}` : ''}${VER || minha(e) ? `<span>Comissão:</span> ${brl2(e.comissao)}` : ''}</div>` : ''}
+        ${!VER && LST ? `<div><span>Vendedor:</span> ${esc(nomeTime(e.vendedor_id) || 'sem vendedor')}</div>` : ''}
+        ${VER ? `<div><span>Vendedor:</span> ${esc(nomeTime(e.vendedor_id) || 'sem vendedor')} · ${pct(e.comissao_pct)}${e.parceiro_id ? ` · <span>Parceiro:</span> ${esc(nomeParc(e.parceiro_id))} ${pct(e.parceiro_pct)}` : ''}</div>` : ''}</div>
+      ${pode('financeiro') ? `<div class="emchk">
         <button type="button" data-ck-cli="${e.id}" class="${e.pago ? 'ok' : ''}" ${e.pago ? 'disabled' : ''}><span class="cx">${e.pago ? '✓' : ''}</span><span>Recebido do cliente</span></button>
         ${devePagar(e) ? `<button type="button" data-ck-forn="${e.id}" class="${e.pago_fornecedor ? 'ok' : ''}"><span class="cx">${e.pago_fornecedor ? '✓' : ''}</span><span>Pago ao fornecedor</span></button>` : ''}
         <button type="button" data-ck-nota="${e.id}" class="${e.nota_gerada ? 'ok' : ''}"><span class="cx">${e.nota_gerada ? '✓' : ''}</span><span>Nota emitida</span></button>
-        <button type="button" data-nota-pdf="${e.id}" class="${e.nota_arquivo ? 'ok' : ''}"><span class="cx">${e.nota_arquivo ? '↓' : '+'}</span><span>${e.nota_arquivo ? 'Ver nota' : 'Colar print da nota'}</span></button>${NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e) })}</div>` : ''}`).join('') : (CANC ? '<div class="vazio">Nenhum cancelamento ou no-show nos últimos 12 meses.</div>' : '<div class="vazio">Nenhuma emissão neste mês.</div>')}</div>`;
+        <button type="button" data-nota-pdf="${e.id}" class="${e.nota_arquivo ? 'ok' : ''}"><span class="cx">${e.nota_arquivo ? '↓' : '+'}</span><span>${e.nota_arquivo ? 'Ver nota' : 'Colar print da nota'}</span></button>${NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e) })}</div>` : ''}</details></div>`).join('') : (CANC ? '<div class="vazio">Nenhum cancelamento ou no-show nos últimos 12 meses.</div>' : '<div class="vazio">Nenhuma emissão neste mês.</div>')}</div>`;
   if ($('emFiltrar')) $('emFiltrar').onclick = () => { EM_FILT = !EM_FILT; $('emFiltros').hidden = !EM_FILT; };
   P.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { const k = b.dataset.fx; if (k === 'vend') EM_VEND = 'todos'; if (k === 'serv') EM_SERV = 'todos'; if (k === 'pend') EM_PEND = 'todas'; if (k === 'sit') EM_SIT = 'todas'; telaEmissoes(P); });
   if ($('emSit')) $('emSit').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { EM_SIT = b.dataset.s; telaEmissoes(P); } };
@@ -3051,6 +3069,7 @@ function telaEmissoes(P) {
     await carregar(true); aviso('Vendedor definido.'); if (ABA === 'emissoes') telaEmissoes(P);
   };
   $('emServ').onchange = (e) => { EM_SERV = e.target.value; telaEmissoes(P); };
+  P.querySelectorAll('[data-em-mais]').forEach(d => d.ontoggle = () => { if (d.open) EM_ABERTOS.add(d.dataset.emMais); else EM_ABERTOS.delete(d.dataset.emMais); });
   P.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const em = D.emissoes.find(x => x.id === b.dataset.e); if (!VER && em && !minha(em) && !pode('checkin') && !LST) return; EM_ED = b.dataset.e; history.pushState(null, '', '#emissoes/' + EM_ED); telaEmissoes(P); scrollTo(0, 0); });
   // checks financeiros direto no card: um toque marca, desmarcar pede confirmação
   P.querySelectorAll('[data-ck-cli]').forEach(b => b.onclick = async () => {
