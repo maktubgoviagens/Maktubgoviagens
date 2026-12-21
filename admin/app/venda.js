@@ -883,6 +883,23 @@ export async function colar(X, tipo, alvo, depois) {
     X.aviso('Não tem imagem copiada. No WhatsApp, abra a foto e escolha Copiar; no computador, use Win+Shift+S.');
   } catch (_) { X.aviso('O navegador não liberou a colagem. Aperte Ctrl+V com o card aberto.'); }
 }
+// mais de um pagamento na mesma venda: o primeiro comprovante continua em "comprovante" (o que trava o Fechou e
+// marca Pago na planilha) e os seguintes vão para "comprovantes_mais". Vale para o fechamento e para a compra adicionada depois.
+const alvoMais = (alvo) => ({ set comprovante(p) { alvo.comprovantes_mais = [...(Array.isArray(alvo.comprovantes_mais) ? alvo.comprovantes_mais : []), p]; } });
+export const comprovantesMais = (F) => (F && Array.isArray(F.comprovantes_mais) ? F.comprovantes_mais.filter(Boolean) : []);
+// pre: prefixo dos atributos, para dois blocos na mesma tela (fechamento e cada compra)
+export function htmlMaisComp(X, F, pre = 'm') {
+  if (!F || !F.comprovante) return '';
+  return comprovantesMais(F).map((p, k) => `<div class="emchk"><button type="button" class="ok" data-${pre}ver="${k}"><span class="cx">✓</span><span>Pagamento ${k + 2} anexado (tocar para ver)</span></button><button type="button" data-${pre}tira="${k}" style="font-size:14px;text-decoration:underline;color:var(--tinta-2)">tirar</button></div>`).join('')
+    + `<div class="emchk"><button type="button" data-${pre}add><span class="cx">+</span><span>Adicionar outro pagamento</span></button><button type="button" data-${pre}cola><span class="cx">⎘</span><span>Colar print</span></button></div>`;
+}
+export function ligarMaisComp(X, root, F, depois, pre = 'm') {
+  root.querySelectorAll(`[data-${pre}ver]`).forEach(b => b.onclick = () => verArquivo(X, comprovantesMais(F)[+b.getAttribute(`data-${pre}ver`)]));
+  // tirar da lista não apaga o arquivo: ele continua guardado no bucket
+  root.querySelectorAll(`[data-${pre}tira]`).forEach(b => b.onclick = () => { const L = comprovantesMais(F); L.splice(+b.getAttribute(`data-${pre}tira`), 1); F.comprovantes_mais = L; X.aviso('Pagamento tirado da lista.'); depois(); });
+  root.querySelectorAll(`[data-${pre}add]`).forEach(b => b.onclick = () => anexar(X, 'comprovante', alvoMais(F), depois));
+  root.querySelectorAll(`[data-${pre}cola]`).forEach(b => b.onclick = () => colar(X, 'comprovante', alvoMais(F), depois));
+}
 // Ctrl+V com o card aberto: vai para o primeiro anexo que ainda falta (print da tarifa, depois comprovante)
 let colarCard = null;
 export function ligarColarCard(X, alvoFn) {
@@ -930,6 +947,7 @@ export function editorFechamento(X, el, F, ctx) {
       <div class="lin" style="margin-top:6px"><span>Entra na conta (vai para a planilha)</span><b>${X.brl2(t.v)}</b></div>
       ${F.forma ? `<button type="button" class="zap" id="fEnviar" style="width:100%;margin-top:8px">${F.enviado_em ? 'Enviar de novo ao cliente' : 'Enviar o pagamento ao cliente'}</button>${F.enviado_em ? `<div class="sub">Enviado em ${new Date(F.enviado_em).toLocaleDateString('pt-BR')}.</div>` : ''}` : ''}
       <div class="emchk" style="margin:10px 0 4px;border-top:1px solid var(--linha)"><button type="button" id="fComp" class="${F.comprovante ? 'ok' : ''}"><span class="cx">${F.comprovante ? '✓' : '+'}</span><span>${F.comprovante ? 'Comprovante anexado (tocar para ver)' : 'Anexar comprovante de pagamento'}</span></button>${F.comprovante ? '<button type="button" id="fCompT" style="font-size:12px;text-decoration:underline;color:var(--tinta-2)">trocar</button>' : '<button type="button" id="fCompC"><span class="cx">⎘</span><span>Colar print</span></button>'}</div>
+      ${htmlMaisComp(X, F, 'fm')}
       <div class="sub" style="margin-top:0">${F.comprovante ? (F.conferido ? `Conferido pelo financeiro${F.conferido_por ? ' (' + X.esc(X.nomeTime(F.conferido_por) || '') + ')' : ''}.` : 'Aparece no Início dos administradores para conferir.') : 'Com o comprovante, a venda vai como paga para a planilha.'}</div>
       ${F.comprovante && X.ADMIN ? `<label class="fc" style="margin:6px 0"><input type="checkbox" id="fConf" ${F.conferido ? 'checked' : ''}><span>Conferido pelo financeiro</span></label>` : ''}
       ${htmlFalta()}
@@ -984,6 +1002,8 @@ export function editorFechamento(X, el, F, ctx) {
     const cc = el.querySelector('#fCompC'); if (cc) cc.onclick = () => colar(X, 'comprovante', F, desenha);
     F._proxAnexo = () => F.comprovante ? null : { tipo: 'comprovante', alvo: F, depois: desenha };
     const ct = el.querySelector('#fCompT'); if (ct) ct.onclick = () => anexar(X, 'comprovante', F, () => { F.conferido = false; desenha(); });
+    // outro pagamento depois da conferência: volta para conferir, como na troca do comprovante
+    ligarMaisComp(X, el, F, () => { F.conferido = false; desenha(); }, 'fm');
     const cf = el.querySelector('#fConf'); if (cf) cf.onchange = () => { F.conferido = cf.checked; F.conferido_por = cf.checked ? X.meuId : null; F.conferido_em = cf.checked ? new Date().toISOString() : null; desenha(); };
     ligarFalta();
   };

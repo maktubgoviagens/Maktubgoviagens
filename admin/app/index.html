@@ -417,6 +417,12 @@ body.ac-com-barra #pagina{padding-bottom:150px}
 .vc-pax{border-left:3px solid var(--linha);padding-left:10px;margin:8px 0}
 .vc-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 10px}.vc-3>*{min-width:0}
 @media (max-width:520px){.vc-3{grid-template-columns:1fr 1fr}}
+.vc-ia{background:var(--creme-2);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:16px;color:var(--tinta)}
+.vc-ia p{margin:0 0 6px}.vc-ia ul{list-style:none;margin:0 0 6px;padding:0}
+.vc-ia li{display:flex;gap:8px;align-items:flex-start;margin:4px 0}
+.vc-ia-s{flex:0 0 22px;height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--branco)}
+.vc-ia li.ok .vc-ia-s{background:var(--verde)}.vc-ia li.nao .vc-ia-s{background:var(--alerta)}.vc-ia li.atencao .vc-ia-s{background:var(--dourado)}
+.vc-ia .vc-ia-fim{font-size:14px;color:var(--tinta-2);margin:6px 0 0}
 .vc-val summary{cursor:pointer;color:var(--verde);font-size:16px;padding:6px 0}
 .vc-bts .ac-sec{margin-top:6px}
 @media (prefers-reduced-motion:reduce){.ac-tg,.ac-tg:after{transition:none}}
@@ -1478,9 +1484,9 @@ import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
 import * as COT from '/admin/app/cotador.js?v=66';
 import { ligarBuscaAero } from '/admin/app/cot-colar.js?v=6';
-import * as VENDA from '/admin/app/venda.js?v=44';
-import * as FCH from '/admin/app/fechou.js?v=4';
-import * as CONF from '/admin/app/conferencia.js?v=4';
+import * as VENDA from '/admin/app/venda.js?v=45';
+import * as FCH from '/admin/app/fechou.js?v=5';
+import * as CONF from '/admin/app/conferencia.js?v=5';
 import * as ATV from '/admin/app/atividades.js?v=3';
 import * as CMP from '/admin/app/compromissos.js?v=23';
 import * as CX from '/admin/app/caixa.js?v=8';
@@ -7509,12 +7515,16 @@ function folhaComprovante(r, depois) {
   const { el, fechar } = abrirFolhaCt(`<div class="ac-ftit">${VENDA.numCard(r) ? esc(VENDA.numCard(r)) + ' · ' : ''}${esc(r.cliente)}</div>
     <p class="ac-fl"><b>${brl2(valCard(r))}</b>${formaCard(F) ? ' · ' + esc(formaCard(F)) : ''}${F.forma === 'cartao' && +F.bruto ? '<br>Cliente pagou ' + brl2(F.bruto) + ' no cartão' : ''}${F.forma === 'pix_cartao' ? '<br>' + brl2(F.pix_valor) + ' no Pix + ' + brl2(F.cartao_liq) + ' do cartão (cliente pagou ' + brl2(F.bruto) + ')' : ''}</p>
     <p class="ac-fl">${r.trecho ? esc(r.trecho) + '<br>' : ''}${nomeTime(r.responsavel_id) ? 'Vendedor: ' + esc(nomeTime(r.responsavel_id)) + '<br>' : ''}${qd ? 'Enviado em ' + dataBR(String(qd).slice(0, 10)) : ''}</p>
-    <p class="ac-fl" style="font-size:14px">Abra o comprovante, confira com o extrato e marque como conferido.</p>
-    <button type="button" class="ac-sec" id="cfVer">Ver comprovante</button>
+    ${CONF.htmlLeitura(esc, 'f', { carregando: true })}
+    <button type="button" class="ac-sec" id="cfVer">Ver comprovante${VENDA.comprovantesMais(F).length ? ' 1' : ''}</button>
+    ${VENDA.comprovantesMais(F).map((p, k) => `<button type="button" class="ac-sec" data-cfmais="${k}">Ver comprovante ${k + 2}</button>`).join('')}
     <button type="button" class="ac-prim" id="cfOk">Conferido</button>
     <button type="button" class="ac-sec" id="cfCard">Abrir o card</button><button type="button" class="ac-sec" data-x>Voltar</button>`);
   el.querySelectorAll('[data-x]').forEach(b => b.onclick = fechar);
   el.querySelector('#cfVer').onclick = () => VENDA.verArquivo(ctxVenda(), F.comprovante);
+  el.querySelectorAll('[data-cfmais]').forEach(b => b.onclick = () => VENDA.verArquivo(ctxVenda(), VENDA.comprovantesMais(F)[+b.dataset.cfmais]));
+  // a IA lê os comprovantes e mostra o que bate; quem marca Conferido continua sendo a pessoa, olhando o extrato
+  CONF.lerComprovante(sb, r.id).then(st => { const b = el.querySelector('[data-ia]'); if (b) b.outerHTML = CONF.htmlLeitura(esc, 'f', st); });
   el.querySelector('#cfCard').onclick = () => { fechar(); abrirAtendimento(r.id); };
   el.querySelector('#cfOk').onclick = async (ev) => {
     const b = ev.currentTarget; b.disabled = true;

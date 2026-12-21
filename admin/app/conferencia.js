@@ -16,6 +16,31 @@ export function lista(D, ehGestao) {
     .sort((a, b) => quando(a).localeCompare(quando(b)));
 }
 
+// leitura dos comprovantes pela IA (função ler-comprovante). Devolve { d } com o resultado ou { erro }.
+export async function lerComprovante(sb, id, compraId, arquivos) {
+  let d = null, erro = '';
+  try {
+    const { data, error } = await sb.functions.invoke('ler-comprovante', { body: { atendimento_id: id, ...(compraId ? { compra_id: compraId } : {}), ...(arquivos && arquivos.length ? { arquivos } : {}) } });
+    d = data;
+    if (error) {
+      if (error.context && error.context.status === 404) erro = 'A leitura pela IA ainda não está publicada no Supabase. Confira à mão.';
+      else if (error.context && typeof error.context.json === 'function') { try { erro = (await error.context.json()).erro || ''; } catch (_) { /* sem corpo */ } }
+    }
+  } catch (_) { /* sem rede */ }
+  return d && d.ok ? { d } : { erro: erro || (d && d.erro) || 'Não consegui ler o comprovante. Confira à mão.' };
+}
+// o que a IA leu e as checagens (✓ bate, ✗ não bate, ⚠ conferir). A IA não marca nada: quem marca é a pessoa, olhando o extrato.
+export function htmlLeitura(esc, chave, st) {
+  if (!st) return '';
+  const at = `class="vc-ia" data-ia="${esc(chave)}"`;
+  if (st.carregando) return `<div ${at}><p>Lendo o comprovante com a IA...</p></div>`;
+  if (st.erro) return `<div ${at}><p>${esc(st.erro)}</p></div>`;
+  const d = st.d, L = d.lidos || [], simb = (ok) => ok === true ? ['ok', '✓'] : ok === false ? ['nao', '✗'] : ['atencao', '!'];
+  return `<div ${at}>${L.map(l => `<p>${L.length > 1 ? `<b>Pagamento ${l.n}:</b> ` : ''}${esc(l.resumo)}</p>`).join('')}
+    <ul>${(d.checagens || []).map(c => { const [k, t] = simb(c.ok); return `<li class="${k}"><span class="vc-ia-s" aria-hidden="true">${t}</span><span>${esc(c.texto)}</span></li>`; }).join('')}</ul>
+    ${d.extrato ? `<p>${esc(d.extrato)}</p>` : ''}<p class="vc-ia-fim">Leitura da IA. Confira no extrato se caiu e marque Conferido.</p></div>`;
+}
+
 // bloco do Início: "Vendas a conferir (N)" com as mais antigas primeiro e "ver mais" (nunca a lista inteira de uma vez)
 export function htmlBloco(X, L, mostrar) {
   const { V, esc } = X, hoje = new Date(new Date().toDateString());
@@ -44,6 +69,8 @@ export function folha(X, r0) {
   const f0 = V.faltasConferencia({ itens: IT, fech: F });
   const comp = f0.some(p => p.i < 0);
   const porItem = new Map(); f0.filter(p => p.i >= 0).forEach(p => { if (!porItem.has(p.i)) porItem.set(p.i, new Set()); porItem.get(p.i).add(p.k); });
+  // leitura dos comprovantes pela IA (função ler-comprovante): só mostra o que bate e o que não bate; quem marca é a pessoa
+  const IA = new Map(); // chave: 'f' (fechamento) ou o compra_id
   return new Promise((fim) => {
     const el = document.createElement('div'); el.className = 'folha vc';
     el.innerHTML = '<div class="folha-fundo"></div><div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="vcTit"></div>';
@@ -65,6 +92,14 @@ export function folha(X, r0) {
     const seg = (i, k, ops, v) => `<div class="seg" style="margin:6px 0 4px">${ops.map(([val, l]) => `<button type="button" data-seg="${i}|${k}|${val}" class="${String(v ?? '') === String(val) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     const anexo = (i, x, rot) => `<div class="emchk vc-anexo"><button type="button" data-print="${i}" class="${x.print ? 'ok' : ''}"><span class="cx">${x.print ? '✓' : '+'}</span><span>${x.print ? rot + ' anexado' : 'Anexar ' + rot.toLowerCase()}</span></button>${x.print ? '' : `<button type="button" data-printcola="${i}"><span class="cx">⎘</span><span>Colar print</span></button>`}</div>`;
 
+    async function lerIA(chave) {
+      IA.set(chave, { carregando: true });
+      const G = chave === 'f' ? F : ((IT.find(x => x.compra_id === chave && x.fech_compra) || {}).fech_compra || {});
+      const st = await lerComprovante(X.sb, r.id, chave === 'f' ? null : chave, [G.comprovante, ...V.comprovantesMais(G)].filter(Boolean));
+      IA.set(chave, st);
+      if (!fechado) { const b = caixa.querySelector(`[data-ia="${chave}"]`); if (b) b.outerHTML = htmlIA(chave); }
+    }
+    const htmlIA = (chave) => htmlLeitura(esc, chave, IA.get(chave));
     function htmlItem(x, i, ks) {
       const h = [];
       if (ks.has('passageiros')) h.push(linha(i, 'passageiros', 'Quantidade de passageiros', inp(`data-k="passageiros" data-it="${i}" inputmode="numeric"`, 'Passageiros', x.passageiros)));
@@ -76,7 +111,7 @@ export function folha(X, r0) {
       if (ks.has('data_emissao')) h.push(linha(i, 'data_emissao', 'Data da emissão', inp(`data-k="data_emissao" data-it="${i}" type="date"`, 'Data da emissão', x.data_emissao)));
       if (ks.has('pagante')) h.push(linha(i, 'pagante', 'Valor pagante (base da economia no painel do cliente)', `<div class="duas-col">${inp(`data-k="pagante" data-it="${i}" inputmode="decimal"`, 'Valor pagante (R$)', x.pagante)}${inp(`data-k="rex" data-it="${i}" inputmode="decimal"`, 'Tarifa REX (R$, opcional)', x.rex)}</div>`));
       if (ks.has('taxas')) h.push(linha(i, 'taxas', 'Taxas pagas pela Maktub', inp(`data-k="taxas" data-it="${i}" inputmode="decimal"`, 'Taxas (R$)', x.taxas)));
-      if (ks.has('comprovante_compra')) { const G = x.fech_compra || {}; h.push(linha(i, 'comprovante_compra', `Comprovante desta compra (${X.dataBR(String(x.compra_em || '').slice(0, 10))}) conferido com o extrato`, `<div class="vc-bts"><button type="button" class="ac-sec" data-vercc="${i}">Ver comprovante</button><label class="fc" style="margin:8px 0"><input type="checkbox" data-cc="${i}" ${G.conferido ? 'checked' : ''}><span>Conferido com o extrato</span></label></div>`)); }
+      if (ks.has('comprovante_compra')) { const G = x.fech_compra || {}; h.push(linha(i, 'comprovante_compra', `Comprovante desta compra (${X.dataBR(String(x.compra_em || '').slice(0, 10))}) conferido com o extrato`, `${htmlIA(x.compra_id)}<div class="vc-bts"><button type="button" class="ac-sec" data-vercc="${i}">Ver comprovante</button><label class="fc" style="margin:8px 0"><input type="checkbox" data-cc="${i}" ${G.conferido ? 'checked' : ''}><span>Conferido com o extrato</span></label></div>${V.htmlMaisComp(X, G, 'vc' + i)}`)); }
       if (ks.has('taxas_pago_em')) h.push(linha(i, 'taxas_pago_em', 'Data em que a Maktub pagou as taxas', inp(`data-k="taxas_pago_em" data-it="${i}" type="date"`, 'Pago em', x.taxas_pago_em)));
       return h.join('');
     }
@@ -96,7 +131,7 @@ export function folha(X, r0) {
         <p class="ac-fl">${[r.fechado_em ? 'Fechada em ' + X.dataBR(String(r.fechado_em).slice(0, 10)) : '', quem ? 'por ' + esc(quem) : ''].filter(Boolean).join(' ')}${r.valor_fechado ? ' · ' + X.brl2(r.valor_fechado) : ''}</p>
         <p class="ac-fl vc-dica">Corrija no próprio lugar. Os itens em aberto estão marcados; o que tiver coluna na planilha atualiza a mesma linha.</p>
         <datalist id="vcPax">${(X.D.pessoas || []).slice(0, 3000).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
-        ${comp ? `<div class="vc-bl"><div class="vc-sec">Pagamento</div>${linha(-1, 'comprovante', 'Comprovante conferido com o extrato', `<div class="vc-bts"><button type="button" class="ac-sec" id="vcVerComp">Ver comprovante</button><label class="fc" style="margin:8px 0"><input type="checkbox" id="vcComp" ${F.conferido ? 'checked' : ''}><span>Conferido com o extrato</span></label></div>`)}</div>` : ''}
+        ${comp ? `<div class="vc-bl"><div class="vc-sec">Pagamento</div>${linha(-1, 'comprovante', 'Comprovante conferido com o extrato', `${htmlIA('f')}<div class="vc-bts"><button type="button" class="ac-sec" id="vcVerComp">Ver comprovante</button><label class="fc" style="margin:8px 0"><input type="checkbox" id="vcComp" ${F.conferido ? 'checked' : ''}><span>Conferido com o extrato</span></label></div>${V.htmlMaisComp(X, F, 'vm')}`)}</div>` : ''}
         ${[...porItem.entries()].map(([i, ks]) => `<div class="vc-bl"><div class="vc-sec">${esc(tit(IT[i]))}</div>${htmlItem(IT[i], i, ks)}</div>`).join('')}
         ${vendidos.length ? `<div class="vc-bl"><div class="vc-sec">Valores</div>${vendidos.map(([x, i]) => `${vendidos.length > 1 ? `<div class="vc-rot" style="margin-top:8px"><span>${esc(tit(x))}</span></div>` : ''}${htmlValores(x, i)}`).join('')}</div>` : ''}
         <div class="fch-msg" role="alert">${msg ? esc(msg) : ''}</div>
@@ -137,6 +172,8 @@ export function folha(X, r0) {
       caixa.querySelectorAll('[data-carta]').forEach(c => c.onchange = () => { IT[+c.dataset.carta].carta = c.checked; marca(); });
       caixa.querySelectorAll('[data-print]').forEach(b => b.onclick = () => { const x = IT[+b.dataset.print]; return x.print ? V.verArquivo(X, x.print) : V.anexar(X, 'print', x, () => desenha()); });
       caixa.querySelectorAll('[data-printcola]').forEach(b => b.onclick = () => V.colar(X, 'print', IT[+b.dataset.printcola], () => desenha()));
+      V.ligarMaisComp(X, caixa, F, () => { lerIA('f'); desenha(); }, 'vm');
+      IT.forEach((x, i) => { if (x.fech_compra && caixa.querySelector(`[data-vc${i}add]`)) V.ligarMaisComp(X, caixa, x.fech_compra, () => { lerIA(x.compra_id); desenha(); }, 'vc' + i); });
       const vc = caixa.querySelector('#vcVerComp'); if (vc) vc.onclick = () => F.comprovante ? V.verArquivo(X, F.comprovante) : X.aviso('Esta venda não tem comprovante anexado.');
       // comprovante de compra adicionada depois: marca em todos os blocos da mesma compra
       caixa.querySelectorAll('[data-vercc]').forEach(b => b.onclick = () => { const G = IT[+b.dataset.vercc].fech_compra || {}; return G.comprovante ? V.verArquivo(X, G.comprovante) : X.aviso('Esta compra não tem comprovante anexado.'); });
@@ -180,6 +217,8 @@ export function folha(X, r0) {
       X.aviso([est.conferencia_status === 'conferida' ? 'Venda conferida.' : 'Conferência salva. Ainda falta' + (n === 1 ? ' 1 item.' : 'm ' + n + ' itens.'), nFila ? 'A planilha atualiza em até 5 minutos.' : ''].filter(Boolean).join(' '));
       sair(true);
     }
+    if (comp && F.comprovante) lerIA('f');
+    [...new Set([...porItem.entries()].filter(([, ks]) => ks.has('comprovante_compra')).map(([i]) => IT[i].compra_id).filter(Boolean))].forEach(lerIA);
     desenha();
     document.body.appendChild(el);
   });

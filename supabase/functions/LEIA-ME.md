@@ -42,3 +42,22 @@ Usa o segredo `ANTHROPIC_API_KEY`, que já existe no projeto (o mesmo das funç�
 ## Como conferir
 
 Depois que o botão "Mensagem pronta" entrar no app, abra um card em "Cotação enviada", toque no botão e veja a mensagem aparecer. Erros aparecem em **Edge Functions > followup-mensagem > Logs**.
+
+# Função que lê os comprovantes (Vendas a conferir)
+
+| Função | Para que serve | Verify JWT |
+|---|---|---|
+| `ler-comprovante` | Lê, com a IA, os comprovantes de pagamento de uma venda (um ou vários) e compara com a venda: valor somando todos os pagamentos, recebedor, data e situação (Pix agendado não é pagamento). Não grava nada e não marca "Conferido": quem marca é a pessoa, depois de olhar o extrato. | Ligado (o padrão) |
+
+Usa o segredo `ANTHROPIC_API_KEY`, que já existe no projeto. Não precisa criar nada.
+
+## Como publicar
+
+1. No Supabase, abra **Edge Functions**, clique em **Deploy a new function** e depois em **Via Editor**.
+2. Em nome, escreva exatamente `ler-comprovante`.
+3. Apague o exemplo do editor e cole todo o conteúdo de `ler-comprovante/index.ts`.
+4. Clique em **Deploy function**. Deixe o "Verify JWT" **ligado**, que é o padrão.
+
+## Como conferir
+
+Depois que a leitura entrar no app, abra uma venda em "Vendas a conferir": o resultado aparece no bloco do comprovante. Erros aparecem em **Edge Functions > ler-comprovante > Logs**.
