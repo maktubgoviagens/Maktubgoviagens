@@ -374,8 +374,8 @@ async function lista(P, X) {
   const { $, sb, esc } = X;
   P.innerHTML = `<button class="voltar" id="voltar">‹ Comercial</button><h1 class="titulo" style="margin-top:6px"><em>Cotações</em></h1>
     <div class="sub">Preencha só o que muda; o visual, a economia e as parcelas saem prontos. Nunca mostra o custo.</div>
-    <button class="zap grande" id="novoRap" style="width:100%;margin-top:12px">Cotação rápida: cole e envie ›</button>
-    <div class="botoes4" style="margin-top:8px"><button class="sec" id="novoGo">+ Maktub Go</button><button class="sec" id="novoCorp">+ Corporativo</button></div>
+    <button class="zap grande" id="novoRap" style="width:100%;margin-top:12px">Nova cotação ›</button>
+    <details class="gsec" style="margin-top:8px"><summary><span>Outro modelo<small>Maktub Go ou Corporativo</small></span></summary><div class="botoes4" style="margin:0 0 12px"><button class="sec" id="novoGo">+ Maktub Go</button><button class="sec" id="novoCorp">+ Corporativo</button></div></details>
     ${PRE ? `<div class="config" style="margin-top:10px">Cotação para <b>${esc(PRE.cliente || '')}</b>${PRE.destino ? ' · ' + esc(PRE.destino) : ''}. Ao enviar, o atendimento vai para "Cotação enviada" no funil.</div>` : ''}
     <div class="lista" id="lsC"><div class="vazio">Carregando...</div></div>`;
   $('voltar').onclick = () => X.ir('reunioes');
@@ -387,7 +387,7 @@ async function lista(P, X) {
   if (r.error) { $('lsC').innerHTML = '<div class="config">Rode o 1-cotador.sql no Supabase para guardar as cotações. Dá para montar e baixar mesmo sem ele.</div>'; LISTA = []; return; }
   LISTA = r.data || [];
   $('lsC').innerHTML = LISTA.length ? LISTA.map(c => `<button class="cli" data-c="${c.id}"><div><div class="nome">${esc(c.titulo || 'Sem título')}</div><div class="meta">${c.modelo === 'corp' ? 'Corporativo' : c.modelo === 'rapida' ? 'Rápida' : 'Maktub Go'}${c.cliente ? ' · ' + esc(c.cliente) : ''}${c.destino ? ' · ' + esc(c.destino) : ''}${(k => k ? ' · card ' + esc(numC(k).trim() || k.cliente) : ' · <span style="color:var(--alerta)">sem card</span>')(cardDe(X, c.dados && c.dados.reuniao_id))}</div></div><div class="val"><span>${new Date(c.atualizado_em).toLocaleDateString('pt-BR')}</span></div></button>`).join('')
-    : '<div class="vazio">Nenhuma cotação ainda. Comece pelo modelo Maktub Go ou Corporativo.</div>';
+    : '<div class="vazio">Nenhuma cotação ainda. Comece por Nova cotação.</div>';
   P.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const c = LISTA.find(x => String(x.id) === b.dataset.c); S = JSON.parse(JSON.stringify(c.dados)); S._id = c.id; ir(X, String(c.id)); });
 }
 

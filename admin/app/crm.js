@@ -162,6 +162,7 @@ function telaLista(P, X) {
     <label class="mais-busca"><span aria-hidden="true">⌕</span><input type="search" id="buscaP" placeholder="Buscar por nome, apelido, telefone ou e-mail" value="${esc(BUSCA)}" autocomplete="off"></label>
     <div class="chips" id="filP" style="margin-top:10px">${filtros.map(([k, l]) => `<button data-f="${k}" class="${k === FILTRO ? 'on' : ''}">${l}</button>`).join('')}</div>
     ${ADMIN && dups ? `<div class="ac-lista" style="margin-top:10px"><button type="button" class="ac-pes" id="irDups"><span><b>Fichas duplicadas para confirmar</b><small>Revisar e juntar</small></span><span class="kpill">${dups}</span></button></div>` : ''}
+    ${X.irAniversarios ? `<div class="ac-lista" style="margin-top:10px"><button type="button" class="ac-pes" id="irAniv"><span><b>Aniversários</b><small>Calendário com parabéns e lembretes</small></span>${X.anivHoje() ? `<span class="kpill">${X.anivHoje()}</span>` : '<i>›</i>'}</button></div>` : ''}
     ${X.irOrigens && X.IND.pendentes(X) ? `<div class="ac-lista" style="margin-top:10px"><button type="button" class="ac-pes" id="irOrigens"><span><b>Origens para marcar</b><small>Clientes sem origem definida</small></span><span class="kpill">${X.IND.pendentes(X)}</span></button></div>` : ''}
     ${semFiltro && !TODAS ? `<div class="secao">${recentes.length ? 'Vistos por último' : 'Clientes'}</div>` : `<div class="secao">${lista.length} ${lista.length === 1 ? 'ficha' : 'fichas'}</div>`}
     ${mostra.length ? `<div class="ac-lista">${mostra.map(linha).join('')}</div>` : `<div class="vazio">${BUSCA ? 'Ninguém encontrado. Toque em Novo cadastro para cadastrar.' : 'Nenhuma ficha neste filtro.'}</div>`}
@@ -196,6 +197,7 @@ function telaLista(P, X) {
     };
   };
   if ($('irDups')) $('irDups').onclick = () => ir(X, 'dups');
+  if ($('irAniv')) $('irAniv').onclick = () => X.irAniversarios();
   P.querySelectorAll('[data-p]').forEach(b => b.onclick = () => ir(X, 'ficha', b.dataset.p));
 }
 

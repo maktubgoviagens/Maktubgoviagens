@@ -1468,11 +1468,11 @@ import * as CART from '/admin/app/carteira.js?v=4';
 import * as CARTOES from '/admin/app/cartoes.js?v=32';
 import * as CALC from '/admin/app/cartoes-calculadora.js?v=5';
 import * as ACV from '/admin/app/acervo.js?v=9';
-import * as CRM from '/admin/app/crm.js?v=32';
+import * as CRM from '/admin/app/crm.js?v=33';
 import * as CAL from '/admin/app/calendario.js?v=2';
 import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
-import * as COT from '/admin/app/cotador.js?v=65';
+import * as COT from '/admin/app/cotador.js?v=66';
 import { ligarBuscaAero } from '/admin/app/cot-colar.js?v=6';
 import * as VENDA from '/admin/app/venda.js?v=44';
 import * as FCH from '/admin/app/fechou.js?v=4';
@@ -2364,6 +2364,7 @@ function ctxCRM() {
     copiarDiag: (id) => { const r = (D.reunioes || []).find(x => String(x.id) === String(id)); if (r) copiarDiag(r); },
     novaCotacao: (pre) => abrirAtendimento('nova', pre), abrirAtendimento, abrirReuniao, irPagar: podeAba('pagar') ? () => ir('pagar') : null,
     abrirFicha: (id) => abrirFicha(id), recarregar: () => carregar(true), irOrigens: () => ir('origens'), IND,
+    irAniversarios: podeAniv() ? () => irAniversarios() : null, anivHoje: () => aniversariosHoje().length,
     abrirAfiliado: podeAba('afiliados') ? (id) => ir('afiliados', () => AFI.abrir(id)) : null,
     fornecedores: podeAba('fornecedores') ? { doCliente: FORN.doCliente, lista: FORN.lista, TIPOS: FORN.TIPOS, avaliar: (pre) => ir('fornecedores', () => FORN.avaliar(pre)), abrir: (id) => ir('fornecedores', () => FORN.abrir(id)) } : null };
 }
@@ -5139,6 +5140,11 @@ async function fecharVenda(id) {
 // atendimentos da vista atual sem responsável (ou com alguém que saiu da equipe)
 // só cards em andamento: o histórico antigo (até setembro de 2026) fica como "histórico sem responsável"
 const semResp = () => D.reunioes.filter(r => daVista(r) && r.resultado === 'Em andamento' && (!r.responsavel_id || !D.time.some(t => t.user_id === r.responsavel_id)));
+const RE_SUBS = ['aniversarios', 'resultados'];
+// aniversários: as mesmas pessoas que viam a aba no Comercial
+const podeAniv = () => podeAba('reunioes') && podeAba('crm') && !!D.pessoas;
+// Voos sem horário mora na Operação (Check-ins); fica no Comercial só para quem não tem a Agenda
+const voosNoCom = () => podeVoosHr() && !podeAba('agenda');
 let RE_PARTE = (() => { try { return localStorage.getItem('maktub_re_parte') || 'funil'; } catch (_) { return 'funil'; } })();
 function telaReunioes(P) {
   document.body.classList.remove('ac-com-barra', 'cb-leitura', 'sem-valores');
@@ -5147,12 +5153,20 @@ function telaReunioes(P) {
     const x = RE_ED === 'nova' ? null : D.reunioes.find(r => r.id === RE_ED);
     if (x ? ehGestao(x) : RE_ED === 'nova' && RE_PRE && RE_PRE.produto === 'Gestão de Milhas') { ABA = 'gestao'; GE_FUNIL = true; history.replaceState(null, '', reHash(RE_ED)); marcarNav(); }
   }
+  // Aniversários e Resultados do Comercial: telas próprias (#reunioes/aniversarios, #reunioes/resultados), fora das abas
+  const SUB = ABA === 'reunioes' && RE_SUBS.includes(RE_ED) ? RE_ED : null;
+  if (SUB === 'aniversarios' && !podeAniv()) return ir('reunioes');
   if (ABA === 'gestao') RE_VISTA = 'gestao';
-  else if (!RE_ED || !pode('gestao')) RE_VISTA = 'viagens'; // sem a chave da Gestão, o Comercial mostra só viagens
-  if (RE_ED) return telaFormReuniao(P);
+  else if (!RE_ED || SUB || !pode('gestao')) RE_VISTA = 'viagens'; // sem a chave da Gestão, o Comercial mostra só viagens
+  if (RE_ED && !SUB) return telaFormReuniao(P);
   if (RE_PARTE === 'aniv' && !(podeAba('crm') && D.pessoas)) RE_PARTE = 'funil';
   if (RE_PARTE === 'voos' && (ABA === 'gestao' || !podeVoosHr())) RE_PARTE = 'funil';
-  const titulo = ABA === 'gestao' ? '<button class="voltar" id="voltarG">‹ Gestão</button><h1 class="titulo" style="margin-top:6px">Funil da <em>Gestão</em></h1>' : '<h1 class="titulo">Comercial</h1>';
+  // o Comercial tem só Funil e Calendário (Voos sem horário fica para quem não tem a Operação); a Gestão mantém as abas dela
+  if (ABA !== 'gestao' && (RE_PARTE === 'aniv' || RE_PARTE === 'res' || (RE_PARTE === 'voos' && !voosNoCom()))) RE_PARTE = 'funil';
+  const PARTE = SUB === 'aniversarios' ? 'aniv' : SUB === 'resultados' ? 'res' : RE_PARTE;
+  const titulo = SUB === 'aniversarios' ? '<button class="voltar" id="voltarSub">‹ Clientes</button><h1 class="titulo" style="margin-top:6px"><em>Aniversários</em></h1>'
+    : SUB === 'resultados' ? '<button class="voltar" id="voltarSub">‹ Números</button><h1 class="titulo" style="margin-top:6px">Resultados do <em>comercial</em></h1>'
+    : ABA === 'gestao' ? '<button class="voltar" id="voltarG">‹ Gestão</button><h1 class="titulo" style="margin-top:6px">Funil da <em>Gestão</em></h1>' : '<h1 class="titulo">Comercial</h1>';
   if (D.reErro) { P.innerHTML = titulo + tec('<div class="config" style="margin-top:12px">O comercial ainda não foi ativado no Supabase. Rode o 3-reunioes.sql do guia.</div>'); return; }
   const G = RE_VISTA === 'gestao';
   const abertos = D.reunioes.filter(r => (daVista(r) || (!G && ABA !== 'gestao' && pode('gestao') && ehGestao(r) && !r.assumido_por && etapaDe(r) === 'Novo lead')) && r.resultado === 'Em andamento')
@@ -5162,17 +5176,17 @@ function telaReunioes(P) {
   const c = conversao(base);
   const atrasados = abertos.filter(r => r.proximo_passo_data && r.proximo_passo_data <= hojeISO()).length;
   P.innerHTML = `${titulo}
-    <div class="re-cab"><div class="re-abas" id="reParte" role="tablist"><button data-p="funil" class="${RE_PARTE === 'funil' ? 'on' : ''}">${G ? 'Kanban' : 'Funil'} · ${abertos.length}</button><button data-p="cal" class="${RE_PARTE === 'cal' ? 'on' : ''}">Calendário</button>${podeAba('crm') && D.pessoas ? `<button data-p="aniv" class="${RE_PARTE === 'aniv' ? 'on' : ''}">Aniversários</button>` : ''}<button data-p="res" class="${RE_PARTE === 'res' ? 'on' : ''}">Resultados</button>${!G && ABA !== 'gestao' && podeVoosHr() ? (L => `<button data-p="voos" class="${RE_PARTE === 'voos' ? 'on' : ''}">Voos sem horário · <b style="${L.some(x => x.falta.some(em7)) ? 'color:var(--alerta);' : ''}font-weight:600">${L.length}</b></button>`)(voosHorarioLista()) : ''}</div>
-      <div class="re-cab-d"><select id="rePer" class="re-per" aria-label="Período">${opcoesPeriodo()}</select><button class="zap re-novo" id="novaR">${G ? '+ Atendimento da Gestão' : '+ Novo atendimento'}</button></div></div>
-    ${RE_PARTE === 'cal' ? htmlCalendario(ABA === 'gestao') : ''}
-    ${RE_PARTE === 'aniv' && podeAba('crm') && D.pessoas ? htmlAniversarios(ABA === 'gestao') : ''}
-    ${RE_PARTE === 'voos' ? htmlVoosHorario() : ''}
-    ${RE_PARTE !== 'funil' ? '' : `<div class="secao">Funil · ${abertos.length} em aberto${atrasados ? ` <span style="color:var(--alerta)">${atrasados} para retornar</span>` : ''}</div>
+    ${SUB === 'aniversarios' ? '' : `<div class="re-cab">${SUB ? '' : `<div class="re-abas" id="reParte" role="tablist"><button data-p="funil" class="${PARTE === 'funil' ? 'on' : ''}">${G ? 'Kanban' : 'Funil'} · ${abertos.length}</button><button data-p="cal" class="${PARTE === 'cal' ? 'on' : ''}">Calendário</button>${ABA === 'gestao' && podeAba('crm') && D.pessoas ? `<button data-p="aniv" class="${PARTE === 'aniv' ? 'on' : ''}">Aniversários</button>` : ''}${ABA === 'gestao' ? `<button data-p="res" class="${PARTE === 'res' ? 'on' : ''}">Resultados</button>` : ''}${!G && ABA !== 'gestao' && voosNoCom() ? (L => `<button data-p="voos" class="${PARTE === 'voos' ? 'on' : ''}">Voos sem horário · <b style="${L.some(x => x.falta.some(em7)) ? 'color:var(--alerta);' : ''}font-weight:600">${L.length}</b></button>`)(voosHorarioLista()) : ''}</div>`}
+      <div class="re-cab-d"><select id="rePer" class="re-per" aria-label="Período">${opcoesPeriodo()}</select>${SUB ? '' : `<button class="zap re-novo" id="novaR">${G ? '+ Atendimento da Gestão' : '+ Novo atendimento'}</button>`}</div></div>`}
+    ${PARTE === 'cal' ? htmlCalendario(ABA === 'gestao') : ''}
+    ${PARTE === 'aniv' && podeAba('crm') && D.pessoas ? htmlAniversarios(ABA === 'gestao') : ''}
+    ${PARTE === 'voos' ? htmlVoosHorario() : ''}
+    ${PARTE !== 'funil' ? '' : `<div class="secao">Funil · ${abertos.length} em aberto${atrasados ? ` <span style="color:var(--alerta)">${atrasados} para retornar</span>` : ''}</div>
     ${G ? '<div class="kdica">Arraste o card até outra etapa para mover (no celular, segure o card antes de arrastar). Deslize o funil para ver as etapas.</div>' : '<div class="kdica">Arraste o card para mudar de etapa (no celular, segure o card antes de arrastar). Toque no card para abrir.</div>'}
     ${G ? `<div class="chips" id="gePrio">${[['todas', 'Todas', abertos.length], ...PRIO_G.map(([v]) => [v, 'Prioridade ' + v, abertos.filter(r => prioDe(r) === v).length]), ['sem', 'Sem prioridade', abertos.filter(r => !prioDe(r)).length]].map(([v, l, n]) => `<button data-p="${v}" class="${GE_PRIO === v ? 'on' : ''}">${l} ${n}</button>`).join('')}</div>` : ''}
     <div class="kanban${G ? '' : ' kanban-c'}">${etapasDe(G).map(et => { const cs = abertos.filter(r => !G || GE_PRIO === 'todas' || (GE_PRIO === 'sem' ? !prioDe(r) : prioDe(r) === GE_PRIO)).filter(r => etapaDe(r) === et || (et === etapasDe(G)[0] && !etapasDe(G).includes(etapaDe(r)))); const v = soma(cs, 'valor_estimado'); return `<div class="kcol" data-ket="${esc(et)}"><h3>${esc(et)} <small>${cs.length}${v ? ' · ' + brlC(v) : ''}</small></h3>${cs.map(r => G ? htmlKCard(r, etapasDe(ehGestao(r))) : htmlKCardC(r)).join('') || '<div class="vazio" style="padding:6px 2px">Nada aqui.</div>'}</div>`; }).join('')}${G ? '' : colunasFinais().map(([et, L]) => `<div class="kcol kfim" data-ket="${esc(et)}"><h3>${esc(et)} <small>${L.length} · ${esc(mesCurtoKC())}</small></h3>${L.map(htmlKCardC).join('') || '<div class="vazio" style="padding:6px 2px">Nada aqui.</div>'}</div>`).join('')}</div>
 `}
-    ${RE_PARTE !== 'res' ? '' : `${htmlResultadosTopo(G, base)}
+    ${PARTE !== 'res' ? '' : `${htmlResultadosTopo(G, base)}
     ${ADMIN && !G ? blocoPagamentos(base) : ''}
     ${(ADMIN || GER()) && semResp().length ? `<section class="bloco"><h2>Sem responsável</h2><div class="sub" style="margin-top:0">${semResp().length} ${semResp().length === 1 ? 'atendimento' : 'atendimentos'} de ${G ? 'Gestão de Milhas' : 'viagens'}, de todos os períodos, sem ninguém definido (a maioria veio do Iddas).</div>
       <div class="duas-col" style="margin-top:8px"><label class="fl"><span>Passar para</span><select id="loteResp">${D.time.map(t => `<option value="${t.user_id}" ${t.user_id === D.meuId ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label><button class="zap" type="button" id="loteRespB" style="align-self:end">Definir para todos</button></div></section>` : ''}
@@ -5182,23 +5196,24 @@ function telaReunioes(P) {
     <div class="chips" id="reFiltro">${[['todos', 'Todos'], ['Fechou', 'Fechou'], ['Não fechou', 'Não fechou'], ['Não se aplica', 'Não se aplica']].map(([v, l]) => `<button data-f="${esc(v)}" class="${v === RE_FILTRO ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
     <div class="lista" style="margin-top:8px">${hist.length ? hist.map(htmlReuniao).join('') : '<div class="vazio">Nada decidido neste período.</div>'}</div>
     <div class="sub">Conversão = fechou ÷ (fechou + não fechou). Sem data de retorno, você recebe um aviso quando um atendimento fica 3 dias parado.</div>`}`;
-  { const on = $('reParte').querySelector('.on'); if (on && $('reParte').scrollWidth > $('reParte').clientWidth) $('reParte').scrollLeft = on.offsetLeft - 8; }
-  $('reParte').onclick = (e) => { const b = e.target.closest('button'); if (b) { RE_PARTE = b.dataset.p; try { localStorage.setItem('maktub_re_parte', RE_PARTE); } catch (_) {} telaReunioes(P); } };
-  document.body.classList.toggle('cal-largo', RE_PARTE === 'cal');
-  if (RE_PARTE === 'cal') ligarCalendario(P, ABA === 'gestao', () => telaReunioes(P));
-  if (RE_PARTE === 'voos') ligarVoosHorario(P, () => telaReunioes(P));
-  if (RE_PARTE === 'aniv' && $('calModo')) {
+  if ($('reParte')) { const on = $('reParte').querySelector('.on'); if (on && $('reParte').scrollWidth > $('reParte').clientWidth) $('reParte').scrollLeft = on.offsetLeft - 8; }
+  if ($('voltarSub')) $('voltarSub').onclick = () => SUB === 'aniversarios' ? voltarA('crm') : ir('mais', () => { MAIS_AREA = 'Números'; });
+  if ($('reParte')) $('reParte').onclick = (e) => { const b = e.target.closest('button'); if (b) { RE_PARTE = b.dataset.p; try { localStorage.setItem('maktub_re_parte', RE_PARTE); } catch (_) {} telaReunioes(P); } };
+  document.body.classList.toggle('cal-largo', PARTE === 'cal');
+  if (PARTE === 'cal') ligarCalendario(P, ABA === 'gestao', () => telaReunioes(P));
+  if (PARTE === 'voos') ligarVoosHorario(P, () => telaReunioes(P));
+  if (PARTE === 'aniv' && $('calModo')) {
     CAL.ligar(P, CAL_ST.aniv, { itens: CAL_ITENS }, () => telaReunioes(P), (it) => it && it.abrir && it.abrir());
     P.querySelectorAll('[data-anivok]').forEach(b => b.onclick = async (e) => { e.stopPropagation(); const [pid, ano] = b.dataset.anivok.split('|'); if (await marcarAnivEnviado(pid, ano)) telaReunioes(P); });
   }
   if ($('gePrio')) $('gePrio').onclick = (e) => { const b = e.target.closest('button'); if (b) { GE_PRIO = b.dataset.p; telaReunioes(P); } };
   if ($('reVista')) $('reVista').onclick = (e) => { const b = e.target.closest('button'); if (b) { RE_VISTA = b.dataset.v; RE_FILTRO = 'todos'; telaReunioes(P); } };
   if ($('voltarG')) $('voltarG').onclick = () => voltarA('gestao');
-  $('novaR').onclick = () => { if (!G) return escolherAtendimento(); RE_ED = 'nova'; history.pushState(null, '', reHash('nova')); telaReunioes(P); scrollTo(0, 0); };
+  if ($('novaR')) $('novaR').onclick = () => { if (!G) return escolherAtendimento(); RE_ED = 'nova'; history.pushState(null, '', reHash('nova')); telaReunioes(P); scrollTo(0, 0); };
   if ($('rePer')) $('rePer').onchange = (e) => { const [m, v] = e.target.value.split(':'); RE_MODO = m; EM_MES = m === 'ano' ? (v === mesKey(new Date()).slice(0, 4) ? mesKey(new Date()) : v + '-12') : v; telaReunioes(P); };
   P.querySelectorAll('[data-curva]').forEach(b => b.onclick = () => { RE_CURVA = b.dataset.curva; telaReunioes(P); });
   P.querySelectorAll('.curva-col').forEach(b => { const mostra = () => { const c = P.querySelector('#curvaInfo'); if (c) c.textContent = b.dataset.info; }; b.onmouseenter = mostra; b.onfocus = mostra; b.onclick = mostra; });
-  if ($('reAtras')) $('reAtras').onclick = () => { RE_PARTE = 'cal'; try { localStorage.setItem('maktub_re_parte', 'cal'); } catch (_) {} telaReunioes(P); };
+  if ($('reAtras')) $('reAtras').onclick = () => { RE_PARTE = 'cal'; try { localStorage.setItem('maktub_re_parte', 'cal'); } catch (_) {} if (SUB) ir('reunioes'); else telaReunioes(P); };
   if ($('reFiltro')) $('reFiltro').onclick = (e) => { const b = e.target.closest('button'); if (b) { RE_FILTRO = b.dataset.f; telaReunioes(P); } };
   ligarCardsReuniao(P);
   // funil do Comercial: nome abre a ficha, ⋯ abre as ações rápidas, o resto do card abre o card
@@ -7434,7 +7449,7 @@ const MAIS_GRUPOS = () => [
   ['Contas', [['pagar', 'Contas: a receber, a pagar e empréstimos'], ['conferir', 'Comprovantes para conferir'], ['compromissos', 'Contas a pagar: salários e contas'], ['caixa', 'Investimentos e caixa']]],
   ['Equipe e parceiros', [['custos', 'Salários e despesas fixas'], ['comissoes', 'Comissões'], ['afiliados', 'Afiliados: indicações, comissões e pagamentos'], ['comissao', 'Minha comissão']]],
   ['Números', [['empresa', 'Painel da empresa: números, metas e atalhos'], ['metas', 'Metas do mês'], ['indicacoes', 'Indicações e origem dos clientes'], ['atividades', ADMIN || GER() ? 'Atividades da equipe e tempo por etapa' : 'Minhas atividades e tempos'], ['site', 'Números do site']]],
-  ['Clientes', [['crm', 'Clientes: fichas, aniversários e duplicadas', ADMIN ? (D.dups || []).length : 0], ['origens', 'Origens para marcar', IND.pendentes(ctxIND())]]],
+  ['Clientes', [['crm', 'Clientes: fichas, família e duplicadas', ADMIN ? (D.dups || []).length : 0], ['origens', 'Origens para marcar', IND.pendentes(ctxIND())]]],
   ['Hotéis e roteiros', [['fornecedores', 'Hotéis e serviços'], ['acervo', 'Acervo de viagens: destinos e roteiros']]],
   ['Marketing', [['marketing', 'Marketing: posts, aprovação e estratégia']]],
   ['Configurações', [['acessos', 'Equipe e acessos'], ['avisos', 'Avisos no celular, Telegram e WhatsApp', ADMIN ? avisosNovos().length : 0]]],
@@ -7472,10 +7487,13 @@ function maisConta() {
 function maisAreas() {
   const A = MAIS_GRUPOS().map(([g, L]) => ({ g, itens: L.filter(x => itemMaisOk(x) && !naBarra(x[0])).map(([k, t, n]) => ({ k, t, n: +n || 0, rec: MAIS_RECOLHIDO.includes(k) })) }));
   const cfg = A.find(a => a.g === 'Configurações'); cfg.itens.push(...maisConta());
+  // telas do Comercial que saíram das abas dele: Resultados em Números, Aniversários em Clientes
+  if (podeAba('reunioes')) A.find(a => a.g === 'Números').itens.push({ k: 'reunioes', sub: 'resultados', t: 'Resultados do comercial', d: 'Conversão, curva e histórico do período', c: 'resultados do comercial' });
+  if (podeAniv()) A.find(a => a.g === 'Clientes').itens.push({ k: 'reunioes', sub: 'aniversarios', t: 'Aniversários', d: 'Calendário com parabéns e lembretes', c: 'aniversários' });
   return A.filter(a => a.itens.length);
 }
 // item que abre numa aba interna da tela (Currículos: Leads na aba Talentos)
-const maisSub = (b) => b.dataset.sub ? () => { LSUB = b.dataset.sub; } : undefined;
+const maisSub = (b) => b.dataset.sub ? () => { if ((b.dataset.ir || b.dataset.t) === 'reunioes') RE_ED = b.dataset.sub; else LSUB = b.dataset.sub; } : undefined;
 const maisLinha = (x) => { const [t, d] = x.k || x.href || x.b2b ? (x.d !== undefined ? [x.t, x.d] : maisPartes(x.t)) : [x.t, '']; return `<button class="ac-pes" type="button" ${x.k ? `data-ir="${x.k}"${x.sub ? ` data-sub="${x.sub}"` : ''}` : x.href ? `data-href="${x.href}"` : 'data-b2b'}><span><b>${esc(t)}</b>${d ? `<small>${esc(d)}</small>` : ''}</span>${x.n ? `<em class="mais-n">${x.n}</em>` : '<i>›</i>'}</button>`; };
 /* ---------- Arquivados: o que saiu das telas sem ser apagado. Só a administração vê e restaura. ---------- */
 let ARQ_TIPO = 'cards';
@@ -9941,8 +9959,11 @@ function telaAgenda(P) {
     const E = eventos().filter(e => e.ic === 'voo' && e.alerta);
     P.innerHTML = `${segOp('checkins')}<button class="voltar" id="voltarCk">‹ Agenda</button><h1 class="titulo" style="margin-top:6px">Check-ins <em>para fazer</em></h1>
       <div class="sub">Voos nas próximas 24 horas (sem horário: a partir das 7h do dia anterior) sem check-in marcado. Faça o check-in, envie o bilhete ao cliente e marque aqui.</div>
-      <div style="margin-top:6px">${E.length ? agrupar(E) : '<div class="vazio" style="margin-top:14px">Nenhum check-in pendente.</div>'}</div>`;
+      <div style="margin-top:6px">${E.length ? agrupar(E) : '<div class="vazio" style="margin-top:14px">Nenhum check-in pendente.</div>'}</div>
+      ${podeVoosHr() ? `<div style="margin-top:20px">${htmlVoosHorario()}</div>` : ''}`;
     $('voltarCk').onclick = () => { AG_VISTA = 'tudo'; telaAgenda(P); };
+    // voos sem horário (antes uma aba do Comercial): completar a hora aqui libera o aviso de check-in
+    if (podeVoosHr()) ligarVoosHorario(P, () => telaAgenda(P));
     return;
   }
   const CAL = AG_MODO === 'cal';
@@ -10282,7 +10303,7 @@ function blocoAnivHoje() {
 function ligarAnivHoje(P) { P.querySelectorAll('[data-ficha-aniv]').forEach(b => b.onclick = () => ir('crm', () => CRM.abrir(b.dataset.fichaAniv)));
   P.querySelectorAll('[data-ir-aniv]').forEach(b => b.onclick = () => irAniversarios());
   P.querySelectorAll('#anivHoje + .bloco [data-anivok]').forEach(b => b.onclick = async () => { const [pid, ano] = b.dataset.anivok.split('|'); if (await marcarAnivEnviado(pid, ano)) tela(); }); }
-const irAniversarios = () => { RE_PARTE = 'aniv'; try { localStorage.setItem('maktub_re_parte', 'aniv'); } catch (_) {} ir('reunioes'); };
+const irAniversarios = () => ir('reunioes', () => { RE_ED = 'aniversarios'; });
 const idadeAnos = (n) => { const d = new Date(n + 'T12:00:00'), h = new Date(); let a = h.getFullYear() - d.getFullYear(); if (h.getMonth() < d.getMonth() || (h.getMonth() === d.getMonth() && h.getDate() < d.getDate())) a--; return a; };
 const aniversariosHoje = () => { const h = new Date(); return (D.pessoas || []).filter(p => p.nascimento && +p.nascimento.slice(5, 7) === h.getMonth() + 1 && +p.nascimento.slice(8, 10) === h.getDate()); };
 const meuCal = () => ((D.cal || []).find(x => x.user_id === D.meuId) || {}).cal_link || '';
