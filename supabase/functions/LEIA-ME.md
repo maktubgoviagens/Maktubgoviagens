@@ -23,3 +23,22 @@ Os segredos `VAPID_PUBLIC`, `VAPID_PRIVATE` e `SUPABASE_SERVICE_ROLE_KEY` já ex
 
 - `avisos-afiliado`: em **Edge Functions > avisos-afiliado > Logs**, a cada 5 minutos só aparece chamada quando há aviso pendente para alguém com celular inscrito. Enquanto ninguém tiver ligado os avisos no portal, é normal não aparecer nada.
 - `afiliado-criar-login`: gere um convite na ficha de um afiliado no app (Mais > Afiliados > ficha > Gerar convite), abra o link num navegador anônimo e informe um e-mail. Deve chegar o e-mail para criar a senha.
+
+# Função da mensagem de follow-up (Comercial)
+
+| Função | Para que serve | Verify JWT |
+|---|---|---|
+| `followup-mensagem` | Escreve, com a IA, a mensagem de WhatsApp do próximo retorno de um card do Comercial (retorno da cotação, follow-up ou lembrete). Usa só o que está no card, não grava nada e a pessoa revisa antes de enviar. | Ligado (o padrão) |
+
+Usa o segredo `ANTHROPIC_API_KEY`, que já existe no projeto (o mesmo das funções `ler-print` e `resposta-avaliacao`). Não precisa criar nada.
+
+## Como publicar
+
+1. No Supabase, abra **Edge Functions**, clique em **Deploy a new function** e depois em **Via Editor**.
+2. Em nome, escreva exatamente `followup-mensagem`.
+3. Apague o exemplo do editor e cole todo o conteúdo de `followup-mensagem/index.ts`.
+4. Clique em **Deploy function**. Deixe o "Verify JWT" **ligado**, que é o padrão.
+
+## Como conferir
+
+Depois que o botão "Mensagem pronta" entrar no app, abra um card em "Cotação enviada", toque no botão e veja a mensagem aparecer. Erros aparecem em **Edge Functions > followup-mensagem > Logs**.
