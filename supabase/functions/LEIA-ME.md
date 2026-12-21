@@ -61,3 +61,22 @@ Usa o segredo `ANTHROPIC_API_KEY`, que já existe no projeto. Não precisa criar
 ## Como conferir
 
 Depois que a leitura entrar no app, abra uma venda em "Vendas a conferir": o resultado aparece no bloco do comprovante. Erros aparecem em **Edge Functions > ler-comprovante > Logs**.
+
+# Função da nota fiscal (com a nota automática)
+
+| Função | Para que serve | Verify JWT |
+|---|---|---|
+| `nota-fiscal` | Emite a NFS-e pela Notaas. Pelo app: prévia, emitir, atualizar e cancelar, com o login da equipe. Pelo banco, a cada 5 minutos (agendamento `nota-automatica`): atualiza as notas em andamento e emite sozinha a nota das vendas pagas desde a data em `nota_config.auto_desde`, com os mesmos dados que a folha do app sugere. Se falta algo, a nota não sai e o motivo aparece no cartão da venda como "Nota parada". Venda com fornecedor ainda não pago só espera. | **Desligado** (o código confere o login da equipe ou a chave interna do banco) |
+
+Usa o segredo `NOTAAS_API_KEY`, que já existe no projeto. Não precisa criar nada nem rodar SQL.
+
+## Como publicar (a função já existe: é só trocar o código)
+
+1. No Supabase, abra **Edge Functions** e clique em `nota-fiscal`.
+2. Abra a aba **Code**, apague o código que está lá e cole todo o conteúdo de `nota-fiscal/index.ts`.
+3. Clique em **Deploy**.
+4. Vá em **Details** (ou **Settings**), **desligue "Verify JWT"** e salve. Sem isso, o agendamento continua recebendo 401.
+
+## Como conferir
+
+Em **Edge Functions > nota-fiscal > Logs**, as chamadas de 5 em 5 minutos passam a voltar 200 (antes voltavam 401).
