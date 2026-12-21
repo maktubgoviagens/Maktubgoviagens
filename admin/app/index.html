@@ -2605,6 +2605,7 @@ function pendenciasInicio() {
     ...(ADMIN ? [['Salários e contas vencendo', CMP.alertas(ctxCMP()), () => ir('compromissos')]] : []),
     ...(ADMIN ? [['Rendimento do mês passado a lançar', CX.alertaRendimento(), () => ir('caixa')]] : []),
     ...(ADMIN ? [['Fornecedores a pagar', aPagar().length, () => ir('pagar')]] : []),
+    ...(ADMIN ? [['Repasses de parceiros a pagar', repassesAbertos().length, () => ir('pagar')]] : []),
     // Gestão: pagamento com data prevista que já chegou e o Matheus ainda não confirmou
     ...(ADMIN ? [['Pagamentos da Gestão previstos até hoje', pagGestaoVencidos().length, () => { const L = pagGestaoVencidos(); if (L.length === 1) abrirAtendimento(L[0].id); else ir('gestao'); }]] : []),
     // a conferência de comprovante entrou em "Vendas a conferir" (bloco do Início)
@@ -2772,6 +2773,7 @@ function financeiroInicio() {
     por('Clientes a receber', R.length, soma(R, faltaDe), () => ir('receber'));
     por('Reembolsos da Gestão a receber', RB.length, soma(RB, x => x.valor), () => ir('receber'));
     por('Pagamentos da Gestão previstos até hoje', G.length, '', () => { if (G.length === 1) abrirAtendimento(G[0].id); else ir('gestao'); }, true);
+    const RP = repassesAbertos(); por('Repasses de parceiros a pagar', RP.length, soma(RP, e => e.repasse) + ' · o cliente já viajou', () => ir('pagar'));
     por('Fornecedores a pagar', F.length, soma(F, e => e.custo) + (v ? ` · ${plural(v, 'vencido ou vence hoje', 'vencidos ou vencem hoje')}` : ''), () => ir('pagar'), v > 0);
     por('Salários e contas vencendo', +CMP.alertas(ctxCMP()) || 0, 'Vencidos ou nos próximos 3 dias', () => ir('compromissos'), true);
   }
@@ -2832,6 +2834,7 @@ function telaInicioAntigo(P) {
     ...(ADMIN ? [['Salários e contas vencendo', CMP.alertas(ctxCMP()), () => ir('compromissos')]] : []),
     ...(ADMIN ? [['Rendimento do mês passado a lançar', CX.alertaRendimento(), () => ir('caixa')]] : []),
     ...(ADMIN ? [['Fornecedores a pagar', aPagar().length, () => ir('pagar')]] : []),
+    ...(ADMIN ? [['Repasses de parceiros a pagar', repassesAbertos().length, () => ir('pagar')]] : []),
     ['Reuniões sem resumo', semResumo().length, () => ir('agenda', () => { AG_VISTA = 'reunioes'; })],
     ['Leads no funil esperando alguém assumir', D.reunioes.filter(r => r.resultado === 'Em andamento' && !r.assumido_por && etapaDe(r) === 'Novo lead').length, () => ir('reunioes')],
     ['Vendas fechadas aguardando emissão ou planilha', posVenda().length, () => ir('reunioes')],
@@ -6607,6 +6610,7 @@ function telaFinanceiro(P) {
     <section class="bloco"><h2>Pendências financeiras</h2>
       <button class="lin" data-receber><span>Pagamentos a receber (${aReceber.length})</span><span>${brl2(soma(aReceber, 'valor_receber'))}<b class="seta">›</b></span></button>
       <div class="lin"><span>Notas fiscais a emitir no ano</span><span>${semNota.length}</span></div>
+      ${ADMIN && repassesAbertos().length ? `<button class="lin" data-reppagar><span>Repasses de parceiros a pagar · ${repassesAbertos().length}</span><span>${brl2(soma(repassesAbertos(), 'repasse'))}<b class="seta">›</b></span></button>` : ''}
       ${ADMIN ? '<button class="lin" data-afipagar hidden><span>Comissões de afiliados a pagar (Gestão)</span><span><b class="seta">›</b></span></button>' : ''}
     </section>
     ${FIN_MODO === 'mes' && ADMIN ? `<button class="${fech ? 'sec' : 'zap'} grande" id="fechar" style="margin-top:14px;width:100%">${fech ? 'Reabrir o mês' : 'Fechar o mês e travar os valores'}</button>
@@ -6616,6 +6620,7 @@ function telaFinanceiro(P) {
   P.querySelectorAll('[data-receber]').forEach(b => b.onclick = () => ir('receber'));
   P.querySelectorAll('[data-irdre]').forEach(b => b.onclick = () => ir('dre'));
   // comissões de afiliados da Gestão: item à parte, fora do lucro, do DRE e das comissões da equipe
+  const repB = P.querySelector('[data-reppagar]'); if (repB) repB.onclick = () => ir('pagar');
   const afiB = P.querySelector('[data-afipagar]');
   if (afiB) { afiB.onclick = () => ir('afiliados', () => AFI.verComissoes()); AFI.aPagar(sb).then(r => { if (!r || !afiB.isConnected) return; afiB.firstElementChild.textContent = `Comissões de afiliados a pagar (Gestão) · ${r.n}`; afiB.lastElementChild.innerHTML = brl2(r.total) + '<b class="seta">›</b>'; afiB.hidden = false; }); }
   // cada número abre o que o compõe: no mês, a lista das vendas; no ano, o DRE do ano mês a mês; imposto e parceiros, venda a venda no DRE
@@ -7209,6 +7214,29 @@ const devePagar = (e) => (+e.custo || 0) > 0;
 // a receber: só o que ainda tem valor para o cliente pagar (cancelamento sem custo e linhas de ajuste não entram)
 function aReceberCli(e) { return !e.pago && (+e.valor_receber || 0) > 0.009 && !B2B.ehAjuste(e); }
 const aPagar = () => D.emissoes.filter(e => devePagar(e) && !e.pago_fornecedor);
+/* repasse dos parceiros (006-repasse-pago.sql): fica a pagar no dia da viagem (a ida; venda só de volta, a volta).
+   Antes disso aparece em "Repasses que vão liberar", fora do total. Pagar grava só repasse_pago_em, _valor e _por:
+   a conta do repasse, o DRE e o mês fechado não mudam. */
+const parcDe = (e) => e.parceiro_app || e.parceiro_id;
+const viagemDe = (e) => { const v = e.data_ida || e.data_volta; return v ? String(v).slice(0, 10) : ''; };
+const repasseAberto = (e) => (+e.repasse || 0) > 0.009 && !!parcDe(e) && !e.repasse_pago_em && !B2B.ehAjuste(e) && !B2B.ehCancelada(e, D);
+const repassesAbertos = () => (D.emissoes || []).filter(e => repasseAberto(e) && viagemDe(e) && viagemDe(e) <= hojeISO());
+const repassesFuturos = () => (D.emissoes || []).filter(e => repasseAberto(e) && !(viagemDe(e) && viagemDe(e) <= hojeISO()));
+const nomeParcOu = (id) => nomeParc(id) || 'Parceiro';
+const pixParceiro = (id) => { const f = (D.pessoas || []).find(p => p.parceiro_ref === id), d = f && (D.docs || []).find(x => x.pessoa_id === f.id); return (d && d.parceiro_pix) || ''; };
+// marca o repasse de cada venda como pago; com outro total, ele é dividido na proporção do repasse de cada venda
+async function pagarRepasses(L, quando, total) {
+  const base = soma(L, 'repasse'), alvo = total == null ? base : total, em = quando && quando !== hojeISO() ? new Date(quando + 'T12:00:00').toISOString() : new Date().toISOString();
+  let resto = Math.round(alvo * 100) / 100, erro = ''; const feitos = [];
+  for (let k = 0; k < L.length; k++) {
+    const e = L[k], v = k === L.length - 1 ? resto : Math.round((+e.repasse || 0) * alvo / (base || 1) * 100) / 100; resto = Math.round((resto - v) * 100) / 100;
+    const row = { repasse_pago_em: em, repasse_pago_valor: v, repasse_pago_por: D.meuId || null };
+    const { error } = await sb.from('emissoes').update(row).eq('id', e.id);
+    if (error) { erro = error.message || 'o banco não confirmou'; break; }
+    Object.assign(e, row); feitos.push(e.id);
+  }
+  return { feitos, erro };
+}
 let PG_CONF = null;
 // folha "Quando vence o pagamento?": data com atalhos contados da data da venda; devolve a data, '' para tirar ou null para voltar
 function folhaVencimento(titulo, base, atual) {
@@ -7273,6 +7301,15 @@ async function telaContasPagar(P) {
         sub: `Fornecedor · ${g.L.length} ${g.L.length === 1 ? 'venda' : 'vendas'}${vs.length < g.L.length ? ' · ' + (vs.length ? 'parte sem vencimento' : 'sem vencimento') : ''}` });
     });
   }
+  if (verForn) {
+    const G = {}; repassesAbertos().forEach(e => { const id = parcDe(e); (G[id] = G[id] || { k: 'p:' + id, id, nome: nomeParcOu(id), L: [] }).L.push(e); });
+    Object.values(G).forEach(g => {
+      g.L.sort((a, b) => viagemDe(a).localeCompare(viagemDe(b)));
+      itens.push({ k: 'p' + g.k, tipo: 'parc', g, venc: dia(viagemDe(g.L[0])), valor: soma(g.L, 'repasse'), titulo: g.nome,
+        sub: `Repasse de parceiro · ${g.L.length} ${g.L.length === 1 ? 'venda' : 'vendas'} · o cliente já viajou` });
+    });
+  }
+  const futRep = verForn ? repassesFuturos().sort((a, b) => (viagemDe(a) || '9').localeCompare(viagemDe(b) || '9')) : [];
   const conta = itens.filter(i => !i.nf), atras = conta.filter(i => i.venc && dd(i.venc) < 0), semana = conta.filter(i => i.venc && dd(i.venc) >= 0 && dd(i.venc) <= 7);
   const total = conta.reduce((t, i) => t + (+i.valor || 0), 0), somaL = (L) => L.reduce((t, i) => t + (+i.valor || 0), 0);
   const blocos = [['Atrasado', i => i.venc && dd(i.venc) < 0], ['Esta semana', i => i.venc && dd(i.venc) >= 0 && dd(i.venc) <= 7], ['Depois', i => i.venc && dd(i.venc) > 7], ['Sem data de vencimento', i => !i.venc]]
@@ -7282,13 +7319,16 @@ async function telaContasPagar(P) {
   const lim = Date.now() - 30 * 864e5;
   const pagosC = V && !V.erro ? V.pagos.filter(x => new Date(x.pago.pago_em) >= lim).map(x => ({ id: x.pago.id, t: x.titulo, d: x.desc, v: +x.pago.valor || x.valor, em: x.pago.pago_em, tipo: 'c' })) : [];
   const pagosF = verForn ? D.emissoes.filter(e => e.pago_fornecedor && e.pago_fornecedor_em && new Date(e.pago_fornecedor_em) >= lim).map(e => ({ id: e.id, t: e.fornecedor || 'Fornecedor', d: [e.comprador || e.servico, e.localizador].filter(Boolean).join(' · '), v: +e.custo || 0, em: e.pago_fornecedor_em, tipo: 'f' })) : [];
-  const pagos = pagosC.concat(pagosF).sort((a, b) => String(b.em).localeCompare(String(a.em)));
+  const pagosR = verForn ? D.emissoes.filter(e => e.repasse_pago_em && new Date(e.repasse_pago_em) >= lim).map(e => ({ id: e.id, t: 'Repasse · ' + nomeParcOu(parcDe(e)), d: [e.comprador || e.servico, e.localizador].filter(Boolean).join(' · '), v: e.repasse_pago_valor != null ? +e.repasse_pago_valor : +e.repasse || 0, em: e.repasse_pago_em, tipo: 'r' })) : [];
+  const pagos = pagosC.concat(pagosF, pagosR).sort((a, b) => String(b.em).localeCompare(String(a.em)));
   P.innerHTML = `${segContas('pagar')}
     <div class="ini-card" style="margin-top:12px"><span class="ini-rot">A pagar <button type="button" class="ac-i" id="ctAjuda" aria-label="O que entra aqui">?</button></span><b class="ini-num"><span class="cb-valor">${brl2(total)}</span></b>
       <span class="ini-txt">${atras.length ? `<span class="alerta" style="white-space:nowrap">Atrasado ${brl2(somaL(atras))}</span> · ` : 'Nada atrasado · '}<span style="white-space:nowrap">Esta semana ${brl2(somaL(semana))}</span></span></div>
-    <div class="sub" id="ctAjudaT" hidden>Aqui entram os fornecedores das vendas (o custo de cada venda), o fechamento de cada pessoa da equipe (salário fixo + 1ª metade da comissão das vendas do mês + 2ª metade das viagens que embarcaram no mês, pago no mês seguinte), as despesas fixas com dia de vencimento, as despesas do mês lançadas no DRE e as parcelas dos empréstimos para o caixa. Toque numa linha para pagar ou ver o detalhe.</div>
+    <div class="sub" id="ctAjudaT" hidden>Aqui entram os fornecedores das vendas (o custo de cada venda), o repasse dos parceiros (a partir do dia em que o cliente viaja), o fechamento de cada pessoa da equipe (salário fixo + 1ª metade da comissão das vendas do mês + 2ª metade das viagens que embarcaram no mês, pago no mês seguinte), as despesas fixas com dia de vencimento, as despesas do mês lançadas no DRE e as parcelas dos empréstimos para o caixa. Toque numa linha para pagar ou ver o detalhe.</div>
     ${V && V.erro ? `<div class="config" style="margin-top:10px">Os compromissos não carregaram agora. Os fornecedores aparecem abaixo.</div>` : ''}
     ${blocos.length ? blocos.map(([t, L]) => `<div class="secao">${t}${t === 'Atrasado' ? '' : ''}</div><div class="ac-lista">${L.map(linha).join('')}</div>`).join('') : '<div class="vazio" style="margin-top:12px">Nada a pagar por enquanto.</div>'}
+    ${futRep.length ? `<details class="gsec" style="margin-top:14px"><summary><span>Repasses que vão liberar<small>${futRep.length} ${futRep.length === 1 ? 'venda' : 'vendas'} · ${brl2(soma(futRep, 'repasse'))} · entram em A pagar no dia da viagem</small></span></summary>
+      ${futRep.map(e => `<div class="lin"><span>${esc(nomeParcOu(parcDe(e)))}<small style="display:block;color:var(--tinta-3)">${esc([e.comprador || e.servico, e.localizador].filter(Boolean).join(' · '))} · ${viagemDe(e) ? 'viaja em ' + dataBR(viagemDe(e)) : 'sem data da viagem'}</small></span><span style="white-space:nowrap">${brl2(e.repasse)}</span></div>`).join('')}</details>` : ''}
     ${pagos.length ? `<details class="gsec" style="margin-top:14px"><summary><span>Pagos nos últimos 30 dias<small>${pagos.length} ${pagos.length === 1 ? 'pagamento' : 'pagamentos'} · ${brl2(pagos.reduce((t, x) => t + x.v, 0))}</small></span></summary>
       ${pagos.map(x => `<div class="lin" style="align-items:center"><span>${esc(x.t)}<small style="display:block;color:var(--tinta-3)">${esc(x.d)} · pago em ${dataBR(String(x.em).slice(0, 10))}</small></span><span style="white-space:nowrap">${brl2(x.v)} <button class="mini" data-desf="${x.tipo}:${esc(x.id)}">desfazer</button></span></div>`).join('')}</details>` : ''}
     ${V && !V.erro ? `<details class="gsec"><summary><span>Previsão e ajustes<small>Próximos fechamentos, dia de pagamento de cada pessoa e o que falta preencher</small></span></summary>
@@ -7304,12 +7344,13 @@ async function telaContasPagar(P) {
   P.querySelectorAll('[data-cov]').forEach(b => b.onclick = () => { EM_MES = b.dataset.cok; ir('comissoes', () => { CO_VER = b.dataset.cov; }); });
   $('ctAjuda').onclick = () => { $('ctAjudaT').hidden = !$('ctAjudaT').hidden; };
   const de = () => telaContasPagar(P);
-  P.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { const i = itens.find(y => y.k === b.dataset.ct); if (i) (i.tipo === 'cmp' ? folhaCompromisso(i, de) : folhaFornecedor(i, de)); });
+  P.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { const i = itens.find(y => y.k === b.dataset.ct); if (i) (i.tipo === 'cmp' ? folhaCompromisso(i, de) : i.tipo === 'parc' ? folhaParceiro(i, de) : folhaFornecedor(i, de)); });
   P.querySelectorAll('[data-desf]').forEach(b => b.onclick = async () => {
     const [tipo, ...r] = b.dataset.desf.split(':'), id = r.join(':');
     if (!await pergunta('Desfazer este pagamento?\n\nEle volta para a lista de a pagar.', { sim: 'Desfazer' })) return;
     let error;
-    if (tipo === 'f') { ({ error } = await sb.from('emissoes').update({ pago_fornecedor: false, pago_fornecedor_em: null }).eq('id', id)); if (!error) { const e = D.emissoes.find(x => x.id === id); if (e) { e.pago_fornecedor = false; e.pago_fornecedor_em = null; } } }
+    if (tipo === 'r') { const lim = { repasse_pago_em: null, repasse_pago_valor: null, repasse_pago_por: null }; ({ error } = await sb.from('emissoes').update(lim).eq('id', id)); if (!error) { const e = D.emissoes.find(x => x.id === id); if (e) Object.assign(e, lim); } }
+    else if (tipo === 'f') { ({ error } = await sb.from('emissoes').update({ pago_fornecedor: false, pago_fornecedor_em: null }).eq('id', id)); if (!error) { const e = D.emissoes.find(x => x.id === id); if (e) { e.pago_fornecedor = false; e.pago_fornecedor_em = null; } } }
     else error = await CMP.desfazerPagamento(ctxCMP(), id);
     if (error) { aviso('Não desfez: ' + errCt(error)); return; }
     aviso('Voltou para a lista de a pagar.'); de();
@@ -7335,6 +7376,27 @@ function folhaCompromisso(i, depois) {
     if (error) { pb.disabled = false; aviso('Não salvou: ' + errCt(error)); return; }
     fechar(); aviso('Marcado como pago. Para desfazer, abra "Pagos nos últimos 30 dias".'); depois();
   };
+}
+// folha de um parceiro: as vendas com repasse liberado (o cliente já viajou), a chave Pix, pagar uma ou todas
+function folhaParceiro(i, depois) {
+  const g = i.g, tot = soma(g.L, 'repasse'), pix = pixParceiro(g.id), n = g.L.length;
+  const { el, fechar } = abrirFolhaCt(`<div class="ac-ftit">${esc(g.nome)}</div><p class="ac-fl">Repasse de ${n} ${n === 1 ? 'venda' : 'vendas'} · <b>${brl2(tot)}</b></p>
+    ${pix ? `<div class="lin" style="align-items:center"><span>Chave Pix<small style="display:block;color:var(--tinta-3)">${esc(pix)}</small></span><button type="button" class="mini" id="ctPix">Copiar</button></div>` : (D.docs || []).length ? '<p class="ac-fl" style="font-size:14px">Sem chave Pix na ficha do parceiro.</p>' : ''}
+    <div class="ct-vendas">${g.L.map(e => `<div class="lin" style="align-items:center"><span>${esc(e.comprador || e.produto || e.servico)}${e.localizador ? ' · ' + esc(e.localizador) : ''}<small style="display:block;color:var(--tinta-3)">viajou em ${dataBR(viagemDe(e))} · venda ${dataCurta(dia(e.data_negociacao))}</small></span><span style="white-space:nowrap">${brl2(e.repasse)} <button class="mini" data-pg1="${e.id}">marcar pago</button></span></div>`).join('')}</div>
+    <div id="ctOutro" hidden><label class="fl"><span>Valor pago (R$)</span><input id="ctVal" type="number" step="0.01" inputmode="decimal" value="${(+tot || 0).toFixed(2)}"></label><label class="fl"><span>Pago em</span><input id="ctDia" type="date" value="${hojeISO()}"></label></div>
+    <button type="button" class="ac-prim" id="ctPagaTudo">${n > 1 ? 'Pagar tudo: ' + brl2(tot) : 'Pago'}</button><button type="button" class="ac-sec" id="ctOutroB">Outro valor ou data</button><button type="button" class="ac-sec" data-x>Voltar</button>`);
+  el.querySelectorAll('[data-x]').forEach(b => b.onclick = fechar);
+  const cp = el.querySelector('#ctPix'); if (cp) cp.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(pix).then(() => aviso('Chave Pix copiada.'), () => aviso('Não copiou. Selecione a chave e copie.')); };
+  const pagar = async (L, quando, total, msg) => { const r = await pagarRepasses(L, quando, total); if (r.erro) aviso((r.feitos.length ? `Marcou ${r.feitos.length} de ${L.length}. ` : '') + limparTec('Não salvou: ' + r.erro)); else aviso(msg); fechar(); depois(); };
+  const ob = el.querySelector('#ctOutroB'); ob.onclick = () => { el.querySelector('#ctOutro').hidden = false; ob.remove(); el.querySelector('#ctPagaTudo').textContent = 'Salvar o pagamento'; };
+  el.querySelector('#ctPagaTudo').onclick = async () => {
+    const outro = !el.querySelector('#ctOutro').hidden, total = outro ? Number(String(el.querySelector('#ctVal').value).replace(',', '.')) : null, quando = outro ? el.querySelector('#ctDia').value : null;
+    if (outro && !(total >= 0)) { aviso('Valor inválido.'); return; }
+    if (outro && !quando) { el.querySelector('#ctDia').focus(); return; }
+    if (n > 1 && !outro && !await pergunta(`Marcar o repasse das ${n} vendas de ${g.nome} como pago?\n\nTotal ${brl2(tot)}. Dá para desfazer em "Pagos nos últimos 30 dias".`, { sim: 'Marcar como pago' })) return;
+    pagar(g.L, quando, total, n > 1 ? `Repasse das ${n} vendas marcado como pago.` : 'Repasse marcado como pago.');
+  };
+  el.querySelectorAll('[data-pg1]').forEach(b => b.onclick = () => pagar(g.L.filter(e => e.id === b.dataset.pg1), null, null, 'Repasse marcado como pago.'));
 }
 // folha de um fornecedor: as vendas a pagar, pagar uma ou todas e definir o vencimento
 function folhaFornecedor(i, depois) {
