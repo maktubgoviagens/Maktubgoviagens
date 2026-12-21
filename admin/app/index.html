@@ -1112,7 +1112,7 @@ button.cbf-trb{cursor:pointer}
 .kc3-t{flex:1 1 auto;min-width:0}
 .kc3-t .ki{display:block;font-size:14px;color:var(--tinta-3);line-height:1.35;margin:-2px 0 6px}
 .kc3-t .ki.kconf{color:var(--dourado);font-weight:500}
-.kc3-t .ki.kab{color:var(--verde)}.cbf-ab{color:var(--verde)}
+.kc3-t .ki.kab{color:var(--verde)}.cbf-ab{color:var(--verde)}.cbf-msg{width:100%;margin-top:8px;font-size:16px}
 .ki-tr .ki-d{white-space:nowrap}
 .kc .ki-tr .ki-d{display:block}
 .kc .ki-tr .ki-sep{display:none}
@@ -4711,12 +4711,53 @@ function folhaExcluirCard(r) {
     document.body.appendChild(el);
   });
 }
+/* ---------- mensagem pronta do retorno (função followup-mensagem do Supabase) ----------
+   A IA escreve a mensagem de WhatsApp com o que está no card; nada é gravado. A pessoa confere, abre o WhatsApp
+   e, ao voltar, registra o follow-up feito e o próximo retorno pela folha de sempre. */
+const PASSOS_MSG_IA = ['retorno_cotacao', 'follow_up', 'aguardando'];
+const podeMsgIA = (r) => !!r && r.resultado === 'Em andamento' && !ehGestao(r) && PASSOS_MSG_IA.includes(passoDe(r).tipo);
+async function mensagemIA(id) {
+  const r = D.reunioes.find(x => String(x.id) === String(id)); if (!r) return;
+  const el = document.createElement('div'); el.className = 'folha';
+  el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">${esc(r.cliente || 'Cliente')}</div>
+    <p class="ac-fl">Mensagem de ${esc(rotPasso(passoDe(r).tipo).toLowerCase())} escrita pela IA com o que está no card. Confira e ajuste antes de enviar.</p>
+    <div class="sub" id="msgSt">Escrevendo a mensagem...</div>
+    <label class="fl" id="msgBox" hidden><span>Mensagem</span><textarea id="msgTxt" rows="7" maxlength="1500"></textarea></label>
+    <div class="sub" id="msgConf" style="color:var(--alerta)" hidden></div>
+    <button type="button" class="ac-prim" id="msgZap" disabled style="margin-top:10px">Abrir o WhatsApp</button>
+    <button type="button" class="ac-sec" id="msgOutra" disabled style="width:100%;margin-top:8px">Gerar outra</button>
+    <button type="button" class="sec" id="msgVoltar" style="width:100%;margin-top:8px">Voltar</button></div>`;
+  document.body.appendChild(el);
+  const q = (s) => el.querySelector(s), fechar = () => el.remove();
+  q('.folha-fundo').onclick = fechar; q('#msgVoltar').onclick = fechar;
+  const gerar = async (anterior) => {
+    q('#msgSt').hidden = false; q('#msgSt').textContent = anterior ? 'Escrevendo outra...' : 'Escrevendo a mensagem...';
+    q('#msgZap').disabled = q('#msgOutra').disabled = true;
+    const { data, error } = await sb.functions.invoke('followup-mensagem', { body: { atendimento_id: r.id, ...(anterior ? { anterior } : {}) } });
+    if (!el.isConnected) return;
+    let msg = data && data.erro;
+    if (!msg && error) { try { msg = (await error.context.json()).erro; } catch (_) { msg = ''; } if (!msg && error.context && error.context.status === 404) msg = 'A mensagem pela IA ainda não está publicada no Supabase (função followup-mensagem).'; }
+    if (!data || !data.ok || !data.texto) { q('#msgSt').textContent = msg || 'Não consegui escrever a mensagem agora. Tente de novo.'; q('#msgOutra').disabled = false; q('#msgOutra').textContent = 'Tentar de novo'; return; }
+    q('#msgSt').hidden = true; q('#msgBox').hidden = false; q('#msgTxt').value = data.texto;
+    q('#msgConf').hidden = !data.confira; q('#msgConf').textContent = data.confira || '';
+    q('#msgOutra').textContent = 'Gerar outra'; q('#msgZap').disabled = q('#msgOutra').disabled = false;
+  };
+  q('#msgOutra').onclick = () => gerar(q('#msgTxt').value.trim());
+  q('#msgZap').onclick = () => {
+    const t = q('#msgTxt').value.trim(); if (!t) return;
+    window.open(zapLink(r.contato, r.cliente, t) || 'https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+    fechar(); acoesCard(r.id, { feito: true });
+  };
+  gerar();
+}
+document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-msgia]'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); mensagemIA(b.dataset.msgia); });
 /* ---------- ações rápidas do card no funil (botão ⋯): retorno, Fechou e Não fechou com poucos toques ---------- */
 function folhaAcoesCard(r, o = {}) {
   return new Promise((ok) => {
     const ativo = r.resultado === 'Em andamento', el = document.createElement('div'); el.className = 'folha';
     el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">${esc(r.cliente || 'Cliente')}</div>${o.feito ? `<p class="ac-fl">Follow-up feito${passoDe(r).txt ? ': ' + esc(passoDe(r).txt) : ''}. Qual o próximo retorno?</p>` : ''}
       <button type="button" class="folha-item" data-a="abrir">Abrir o card<span>›</span></button>
+      ${!o.feito && podeMsgIA(r) ? '<button type="button" class="folha-item" data-a="msg">Mensagem pronta para o WhatsApp<span>›</span></button>' : ''}
       ${ativo ? `<div class="folha-tit" style="margin-top:12px">${o.feito ? 'Próximo retorno' : 'Chamar de novo'}</div>
       <div class="td-dias">${[[1, 'Amanhã'], [3, 'Em 3 dias'], [7, 'Em 1 semana']].map(([n, t]) => `<button type="button" class="ac-sec" data-n="${n}">${t}</button>`).join('')}</div>
       ${o.feito ? '<button type="button" class="ac-sec" data-a="feito_sem" style="width:100%;margin-top:8px">Feito, sem novo retorno</button>' : ''}
@@ -4825,6 +4866,7 @@ async function acoesCard(id, o = {}) {
   if (r.resultado === 'Não fechou' && r.proximo_passo_data) return retomarCard(r);
   const v = await folhaAcoesCard(r, o); if (!v) return;
   if (v.a === 'abrir') return abrirAtendimento(r.id);
+  if (v.a === 'msg') return mensagemIA(r.id);
   if (v.a === 'fechou') return ehGestao(r) ? abrirAtendimento(r.id, { etapa: 'Fechou' }) : fecharVenda(r.id);
   if (v.a === 'perdeu') { if (ehGestao(r)) return abrirAtendimento(r.id, { etapa: 'Não fechou' }); if (await encerrarNaoFechou(r)) tela(); return; }
   // follow-up feito e nada mais a fazer agora: conclui a atividade, a etapa fica igual e o card vai para "sem retorno" (Cards incompletos)
@@ -6896,7 +6938,7 @@ function htmlCbPasso(r) {
   const et = etapaDe(r), hoje = hojeISO();
   if (r.resultado === 'Em andamento') {
     const p = passoDe(r), atras = p.data && p.data < hoje, falta = !p.txt && !p.data;
-    return `<div class="cbf-r"><span class="cbf-rot">Próximo passo</span></div><div class="cbf-c"><button type="button" class="cbf-passo${atras || falta ? ' alerta' : ''}" data-cbir="acomp">${falta ? 'Falta definir o próximo passo' : esc([p.txt, p.data ? ddmm(p.data) + (atras ? ' (atrasado)' : '') : ''].filter(Boolean).join(' · '))}</button>${(a => a ? `<div class="cbf-lin cbf-ab">${txtAberturas(a)}</div>` : '')(aberturas(cotsDe(r.id)))}</div>`;
+    return `<div class="cbf-r"><span class="cbf-rot">Próximo passo</span></div><div class="cbf-c"><button type="button" class="cbf-passo${atras || falta ? ' alerta' : ''}" data-cbir="acomp">${falta ? 'Falta definir o próximo passo' : esc([p.txt, p.data ? ddmm(p.data) + (atras ? ' (atrasado)' : '') : ''].filter(Boolean).join(' · '))}</button>${(a => a ? `<div class="cbf-lin cbf-ab">${txtAberturas(a)}</div>` : '')(aberturas(cotsDe(r.id)))}${podeMsgIA(r) ? `<button type="button" class="ac-sec cbf-msg" data-msgia="${esc(r.id)}">Mensagem pronta</button>` : ''}</div>`;
   }
   if (r.resultado === 'Fechou') { const v = cbProxVoo(r); if (!v) return '';
     return `<div class="cbf-r"><span class="cbf-rot">Próximo passo</span></div><div class="cbf-c"><div class="cbf-lin">Check-in ${esc(cbRota(v))} · voo ${ddmm(v.data)}${v.hora ? ' às ' + esc(String(v.hora).slice(0, 5)) : ''}</div></div>`; }
