@@ -377,6 +377,21 @@ body.ac-com-barra #pagina{padding-bottom:150px}
 /* tela curta do Fechou (fechou.js): só os campos do mínimo que faltam */
 .fch .folha-caixa{max-width:560px}
 .fch-bl{background:var(--branco);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;margin:12px 0}
+/* fase 4: voos com o botão de check-in (tela da emissão e passo Viajar) */
+.ck-voos h2{margin-bottom:6px}
+.ck-lin{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--linha)}
+.ck-lin>span{display:flex;flex-direction:column;font-size:18px;color:var(--verde)}
+.ck-lin small{font-size:16px;color:var(--tinta-2)}
+.ck-lin .ck{min-height:48px;padding:0 14px;border:1px solid var(--verde);border-radius:12px;background:var(--branco);color:var(--verde);font:inherit;font-size:16px;cursor:pointer;white-space:nowrap}
+.ck-lin .ck.feito{background:var(--verde);color:var(--creme)}
+/* fase 4: passos do Lançar venda */
+.fch-passos{display:flex;gap:6px;margin:4px 0 12px}
+.fch-passos span{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:16px;color:var(--tinta-3);padding-bottom:6px;border-bottom:3px solid var(--linha)}
+.fch-passos i{font-style:normal;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid var(--linha);background:var(--branco)}
+.fch-passos .on{color:var(--verde);font-weight:600;border-color:var(--verde)}
+.fch-passos .on i{background:var(--verde);color:var(--creme);border-color:var(--verde)}
+.fch-passos .feito i{background:var(--creme)}
+.fr-q{font-size:16px;font-weight:600;color:var(--verde);margin:12px 0 4px}
 .fch-sec{font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:var(--dourado);font-weight:600;margin:0 0 2px}
 .fch-rot{font-size:16px;color:var(--tinta-2);margin:10px 0 0}
 .fch .fl input{border-radius:12px}
@@ -1574,7 +1589,7 @@ import * as FORN from '/admin/app/fornecedores.js?v=15';
 import * as COT from '/admin/app/cotador.js?v=67';
 import { ligarBuscaAero } from '/admin/app/cot-colar.js?v=7';
 import * as VENDA from '/admin/app/venda.js?v=49';
-import * as FCH from '/admin/app/fechou.js?v=5';
+import * as FCH from '/admin/app/fechou.js?v=6';
 import * as CONF from '/admin/app/conferencia.js?v=6';
 import * as ATV from '/admin/app/atividades.js?v=4';
 import * as CMP from '/admin/app/compromissos.js?v=24';
@@ -1723,10 +1738,29 @@ function acoesNovo() {
   if (naGestao) L.push(['Novo card', 'Cliente novo da Gestão de Milhas', () => { if (sairOk()) abrirAtendimento('nova', { produto: 'Gestão de Milhas' }); }]);
   else if (pode('comercial') || pode('emissoes')) L.push(['Novo card', pode('comercial') ? 'Viagem, passagem ou passagem para agência parceira' : 'Passagem para agência parceira', () => escolherAtendimento()]);
   if (podeAba('cotador')) L.push(['Cotação rápida', 'Print do site e valor da Maktub', () => ir('cotador', () => COT.novaRapida())]);
-  if (podeAba('emissoes') && !modoPlanilha()) L.push(['Lançar venda', 'Venda fechada, para registrar a emissão', () => ir('emissoes', () => { EM_ED = 'nova'; })]);
-  if (modoPlanilha() && linkPlanilha()) L.push(['Lançar venda', 'Abre a planilha de vendas', () => window.open(linkPlanilha(), '_blank', 'noopener')]);
+  // fase 4: um caminho só para lançar venda (a venda do cliente sai do card; a da agência, da tela B2B)
+  if (pode('comercial') || podeAba('emissoes')) L.push(['Lançar venda', 'Venda de um cliente ou de agência parceira', () => folhaLancarVenda()]);
+  else if (modoPlanilha() && linkPlanilha()) L.push(['Lançar venda', 'Abre a planilha de vendas', () => window.open(linkPlanilha(), '_blank', 'noopener')]);
   if (podeAba('crm')) L.push(['Novo cadastro', 'Cliente, passageiro ou parceiro', () => ir('crm', () => CRM.novo())]);
   return L;
+}
+// fase 4: "Lançar venda" do +: os cards fechados esperando lançamento (cada um abre no passo Emitir) e a venda para agência parceira.
+// O formulário "Registrar emissão" continua na Operação, sem mudança; a planilha fica como link menor para a administração.
+function folhaLancarVenda() {
+  let L = []; try { L = PEND.posvenda.itens(); } catch (_) {}
+  const el = document.createElement('div'); el.className = 'folha';
+  el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="lvTit"><div class="ac-ftit" id="lvTit">Lançar venda</div>
+    ${pode('comercial') ? `<div class="fr-q">Venda de um cliente</div>${L.length ? L.map(x => `<button type="button" class="folha-item" data-lv="${esc(x.id)}"><span>${esc(x.t)}<small>${esc(String(x.q || '').replace(/^./, c => c.toUpperCase()))}</small></span><span class="seta">›</span></button>`).join('') : '<div class="sub" style="margin:0 0 8px">Nenhum card fechado esperando lançamento. A venda de um cliente sai do card: marque Fechou e depois toque em "Lançar venda".</div>'}` : ''}
+    <div class="fr-q">Venda para agência parceira</div><button type="button" class="folha-item" data-lv="b2b"><span>Passagem para agência parceira<small>Sem card, direto para a planilha</small></span><span class="seta">›</span></button>
+    ${(ADMIN || pode('emissoes')) && modoPlanilha() && linkPlanilha() ? '<button type="button" class="fch-link" data-lv="planilha" style="margin:12px 0 0">Abrir a planilha de vendas</button>' : ''}
+    <button type="button" class="ac-sec" data-lv="0" style="margin-top:12px">Voltar</button></div>`;
+  const fim = () => el.remove();
+  el.querySelector('.folha-fundo').onclick = fim;
+  el.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { fim(); const v = b.dataset.lv; if (v === '0') return;
+    if (v === 'b2b') return abrirB2B();
+    if (v === 'planilha') return window.open(linkPlanilha(), '_blank', 'noopener');
+    if (!sairOk()) return; RE_PASSO = { id: v, p: 'emitir' }; abrirAtendimento(v); });
+  document.body.appendChild(el);
 }
 // Novo atendimento: um botão só, com a escolha logo no início (cotação B2C no funil ou emissão B2B direta).
 // A emissão B2B mora no Comercial, onde o time trabalha; não depende do acesso à Operação.
@@ -1936,6 +1970,10 @@ window.addEventListener('popstate', () => {
   document.querySelectorAll('.folha').forEach(f => { f.hidden = true; });
   ANTERIOR = null; lerHash(); marcarNav(); tela();
 });
+// fase 4: check-in num lugar só. Este é o único caminho que grava (tela de Voos, tela da emissão e passo Viajar do card).
+// Com voos registrados um a um, grava no voo; o primeiro e o último espelham a ida e a volta (planilha ou milhas do cliente).
+// Sem voos registrados, grava na ida e na volta da emissão, ou do voo de milhas do cliente.
+const posCk = (b, feito) => { if (b.closest('form')) { b.classList.toggle('feito', feito); b.textContent = feito ? 'Check-in feito' : 'Fazer o check-in'; try { atualizarSino(); } catch (_) {} } else tela(); };
 $('pagina').addEventListener('click', async (e) => {
   const b = e.target.closest('.ck'); if (!b) return;
   e.preventDefault();
@@ -1952,14 +1990,18 @@ $('pagina').addEventListener('click', async (e) => {
     const vMc = (D.voosEm || []).find(x => x.id === b.dataset.id && x.milhas_cliente);
     if (lado && vMc) { const { error: e3 } = await sb.from('voos_milhas_cliente').update({ ['checkin_' + lado]: feito, updated_at: new Date().toISOString() }).eq('id', b.dataset.id); if (!e3) vMc['checkin_' + lado] = feito; }
     else if (lado) { const { error: e2 } = await sb.rpc('marcar_checkin', { p_id: b.dataset.id, p_trecho: lado, p_feito: feito }); if (!e2) { const v = D.voosEm.find(x => x.id === b.dataset.id); if (v) v['checkin_' + lado] = feito; const em = D.emissoes.find(x => x.id === b.dataset.id); if (em) em['checkin_' + lado] = feito; } }
-    aviso(feito ? 'Check-in marcado como feito.' : 'Check-in desmarcado.'); tela(); return;
+    aviso(feito ? 'Check-in marcado como feito.' : 'Check-in desmarcado.'); posCk(b, feito); return;
   }
   if (feito && !(await perguntarBilhete(tr, refEmissao(b.dataset.id)))) return;
+  // voo de milhas do cliente sem os voos registrados: grava no próprio voo (antes ia para a emissão, que não existe)
+  const vMc0 = (D.voosEm || []).find(x => x.id === b.dataset.id && x.milhas_cliente);
+  if (vMc0) { const { error: e4 } = await sb.from('voos_milhas_cliente').update({ ['checkin_' + tr]: feito, updated_at: new Date().toISOString() }).eq('id', b.dataset.id);
+    if (e4) { aviso(tec('Não salvou: ' + e4.message)); return; } vMc0['checkin_' + tr] = feito; aviso(feito ? 'Check-in marcado como feito.' : 'Check-in desmarcado.'); posCk(b, feito); return; }
   const { error } = await sb.rpc('marcar_checkin', { p_id: b.dataset.id, p_trecho: b.dataset.tr, p_feito: feito });
   if (error) { aviso('Não salvou: ' + error.message); return; }
   const v = D.voosEm.find(x => x.id === b.dataset.id); if (v) v['checkin_' + b.dataset.tr] = feito;
   const em = D.emissoes.find(x => x.id === b.dataset.id); if (em) em['checkin_' + b.dataset.tr] = feito;
-  aviso(feito ? 'Check-in marcado como feito.' : 'Check-in desmarcado.'); tela();
+  aviso(feito ? 'Check-in marcado como feito.' : 'Check-in desmarcado.'); posCk(b, feito);
 });
 /* vídeos que a pessoa foi escalada para gravar (marketing) */
 async function recarregarGravar() {
@@ -2036,6 +2078,7 @@ function paxSemDocs(emissaoId) {
   }
   return 0;
 }
+const cardDaEmissao = (id) => id ? (D.reunioes || []).find(r => (r.itens || []).some(x => String(x.planilha_id) === String(id) || String(x.ref) === String(id))) : null;
 function perguntarBilhete(tr, ref, voo) {
   return new Promise((ok) => {
     const semDocs = paxSemDocs(ref && ref.id);
@@ -2043,9 +2086,10 @@ function perguntarBilhete(tr, ref, voo) {
     el.className = 'folha';
     el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="folha-tit">Check-in ${voo ? `do voo ${voo.n} de ${voo.total}${voo.de || voo.para ? ' · ' + esc([voo.de, voo.para].filter(Boolean).join(' → ')) : ''}` : tr === 'volta' ? 'da volta' : 'da ida'}</div>
       <div style="font-size:17px;color:var(--verde);margin:4px 0 14px">O check-in só fecha com o bilhete enviado ao cliente.</div>
-      ${semDocs ? `<div class="config" style="margin:0 0 12px">${semDocs === 1 ? 'Falta CPF ou nascimento de 1 passageiro' : `Faltam CPF ou nascimento de ${semDocs} passageiros`} desta venda. Se a companhia pedir no check-in, complete na conferência da venda (Início, Vendas a conferir).</div>` : ''}
+      ${semDocs ? `<div class="config" style="margin:0 0 12px">${semDocs === 1 ? 'Falta CPF ou nascimento de 1 passageiro' : `Faltam CPF ou nascimento de ${semDocs} passageiros`} desta venda. Se a companhia pedir no check-in, complete na venda.${cardDaEmissao(ref && ref.id) ? '<button type="button" class="fch-link" id="bVenda" style="display:block;margin-top:6px">Abrir a venda</button>' : ''}</div>` : ''}
       ${ref && zapNum(ref.contato) ? `<button class="zap grande" type="button" id="bZap" style="width:100%;margin-bottom:8px">Enviar bilhete pelo WhatsApp</button><div class="sub" style="margin:-2px 0 10px">Abre a conversa com a mensagem pronta. Anexe o cartão de embarque e envie.</div>` : '<div class="sub" style="margin:0 0 10px">Esta venda não tem o WhatsApp do cliente: envie o bilhete pelo canal de sempre.</div>'}
       <div class="botoes4"><button class="sec" type="button" data-r="1">Já enviei o bilhete</button><button class="sec" type="button" data-r="0">Voltar</button></div></div>`;
+    const bv = el.querySelector('#bVenda'); if (bv) bv.onclick = () => { const c = cardDaEmissao(ref && ref.id); el.remove(); ok(false); if (c && sairOk()) { RE_PASSO = { id: c.id, p: 'emitir' }; abrirAtendimento(c.id); } };
     const bz = el.querySelector('#bZap'); if (bz) bz.onclick = () => {
       const de = voo ? voo.de : tr === 'volta' ? ref.destino : ref.origem, para = voo ? voo.para : tr === 'volta' ? ref.origem : ref.destino, dt = voo ? voo.data : tr === 'volta' ? ref.volta : ref.ida;
       const txt = `Oi, ${String(ref.nome || '').split(' ')[0]}! O check-in do seu voo ${[de, para].filter(Boolean).join(' → ')}${dt ? ' de ' + dataCurta(dia(dt)) : ''} está feito${ref.loc ? ' (localizador ' + ref.loc + ')' : ''}. Segue o seu cartão de embarque. Boa viagem!`;
@@ -2861,7 +2905,7 @@ function proximoVoo() {
 function htmlCheckins() {
   const CK = checkins48(), PS = checkinsPassaram(), px = proximoVoo(), V = voosPendentes();
   const evP = PS.map(t => ({ d: t.d, hora: t.hora || '', ic: 'voo', alerta: true, t: tituloTrecho(t), s: `${t.v.passageiro || 'Passageiro'}${t.v.localizador ? ' · loc. ' + t.v.localizador : ''}`,
-    href: t.v.milhas_cliente ? '' : (ADMIN || D.emissoes.some(x => x.id === t.id)) ? '#emissoes/' + t.id : '', ck: { id: t.id, tr: t.tr, feito: false } }));
+    href: t.v.milhas_cliente ? (t.v.atendimento_id ? '#reunioes/' + t.v.atendimento_id : '') : (ADMIN || D.emissoes.some(x => x.id === t.id)) ? '#emissoes/' + t.id : '', ck: { id: t.id, tr: t.tr, feito: false } }));
   return `<section class="ck-topo ${CK.length || PS.length ? 'tem' : ''}" id="ckTopo"><h2>Check-in${CK.length ? `<b>${plural(CK.length, 'para fazer', 'para fazer')}</b>` : ''}</h2>
     ${CK.length ? agrupar(CK) : `<p>Nenhum voo nas próximas 48 horas.${px ? ` O próximo é de <b>${esc(px.v.passageiro || 'passageiro')}</b>, ${esc(dataCurta(px.d))}${px.hora ? ' às ' + esc(px.hora) : ', sem horário'}.` : ''}</p>`}
     ${evP.length ? `<div class="ck-sub">Já saíram. Confirme se o check-in foi feito</div>${evP.map(htmlEvento).join('')}` : ''}
@@ -3516,7 +3560,6 @@ function telaFormEmissao(P) {
     <h1 class="titulo" style="margin-top:6px">${nova ? 'Registrar <em>emissão</em>' : esc(e.comprador || e.produto || 'Emissão')}</h1>
     ${daPlanilha ? `<div class="config" style="margin-top:12px">${ADMIN ? 'Comissão, parceiro, vendedor e serviço você define aqui embaixo. Pago, nota, check-in e o acompanhamento você marca aqui mesmo. Os demais dados vêm da planilha: para alterar, edite a linha nela; o app atualiza em até 5 minutos.' : 'Os dados desta venda vêm da planilha. Pago, nota, check-in e o acompanhamento você marca aqui mesmo.'}${D.cfg && D.cfg.planilha_url ? ` <a href="${esc(D.cfg.planilha_url)}" target="_blank" rel="noopener">Abrir a planilha</a>` : ''}</div>` : ''}
     ${daPlanilha ? blocoAjuste(e, travado) : ''}
-    ${B2B.blocoCancelar(e, { D, ADMIN, brl2, fechado: travado })}
     ${(() => { const at = D.reunioes.find(r => (r.itens || []).some(x => x.planilha_id === e.id)); if (!at) return ''; const x = at.itens.find(y => y.planilha_id === e.id);
       const l = (a, b) => b ? `<div class="lin"><span>${a}</span><span style="white-space:normal;text-align:right">${b}</span></div>` : '';
       return `<section class="bloco" style="margin-top:12px"><h2>Detalhes da venda <button type="button" data-r="${at.id}" style="font-size:16px;color:var(--verde);text-decoration:underline;padding:8px 0;margin:-8px 0">${VENDA.numCard(at) || 'abrir card'} ›</button></h2>
@@ -3575,15 +3618,17 @@ function telaFormEmissao(P) {
       <div class="grupo">Pagamento</div>
       <div class="duas-col"><label class="fl"><span>Forma</span><select name="forma_pagamento"><option value="">-</option>${['Pix', 'Cartão de crédito', 'Boleto', 'Transferência'].map(x => `<option ${String(e.forma_pagamento || '').toLowerCase() === x.toLowerCase() ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${campo('parcelas', 'Parcelas', e.parcelas, 'number')}</div>
 
+      ${!nova ? htmlCkVoos([e.id]) : ''}
       <div class="grupo">Acompanhamento</div>
-      <div class="caixas">${caixa('pago', 'Pago pelo cliente', e.pago)}${caixa('nota_gerada', 'Nota fiscal emitida', e.nota_gerada)}${caixa('checkin_ida', 'Check-in da ida feito', e.checkin_ida)}${caixa('checkin_volta', 'Check-in da volta feito', e.checkin_volta)}${caixa('monitorado', 'Voo monitorado', e.monitorado)}${caixa('voado', 'Voado', e.voado)}${caixa('feito_pos', 'Pós-venda feito', e.feito_pos)}</div>
+      <div class="caixas">${caixa('pago', 'Pago pelo cliente', e.pago)}${caixa('nota_gerada', 'Nota fiscal emitida', e.nota_gerada)}${caixa('monitorado', 'Voo monitorado', e.monitorado)}${caixa('voado', 'Voado', e.voado)}${caixa('feito_pos', 'Pós-venda feito', e.feito_pos)}</div>
       ${!nova ? `<div class="emchk" id="notaBloco" style="margin:4px 0 12px;border-top:1px solid var(--linha)">${notaBotoes(e, ADMIN || e.vendedor_id === D.meuId)}</div>` : ''}
       <label class="fl"><span>Observações</span><textarea name="observacoes" rows="3">${esc(e.observacoes || '')}</textarea></label>
 
       ${podeEditar ? `<button class="zap grande" type="submit" id="salvar">${nova ? 'Registrar emissão' : 'Salvar alterações'}</button>` : ''}
       ${ADMIN && !nova && !daPlanilha ? `<button class="sec grande" type="button" id="excluir" style="margin-top:8px;width:100%">Excluir emissão</button>` : ''}
       <div class="sub" id="msgEm" style="margin-top:8px"></div>
-    </form>`;
+    </form>
+    ${B2B.blocoCancelar(e, { D, ADMIN, brl2, fechado: travado })}`;
   const f = $('fEm');
   B2B.ligarCancelar(P, e, { D, sb, aviso, brl2, nomeTime, fechado: travado }, () => telaFormEmissao(P));
   if ($('hrSalvarV')) $('hrSalvarV').onclick = async () => {
@@ -3699,7 +3744,8 @@ function telaFormEmissao(P) {
       observacoes: g('observacoes') || null
     };
     if (g('pessoa_id')) row.pessoa_id = g('pessoa_id');
-    ['pago', 'nota_gerada', 'checkin_ida', 'checkin_volta', 'monitorado', 'voado', 'feito_pos'].forEach(n => row[n] = f.elements[n].checked);
+    // o check-in não é gravado aqui (fase 4): só pelo botão de check-in
+    ['pago', 'nota_gerada', 'monitorado', 'voado', 'feito_pos'].forEach(n => { if (f.elements[n]) row[n] = f.elements[n].checked; });
     if (ADMIN) { row.vendedor_id = g('vendedor_id') || null; row.comissao_manual = numOuNulo(g('comissao_manual')); row.repasse_manual = numOuNulo(g('repasse_manual')); row.comissao_pct_app = numOuNulo(g('comissao_pct_app')); row.parceiro_pct_app = numOuNulo(g('parceiro_pct_app')); }
     else if (nova) row.vendedor_id = D.meuId;
     if (travado) financeiros.forEach(n => delete row[n]);
@@ -4660,6 +4706,8 @@ const RE_FRASES = { 'Preço': ['Achou caro', 'Achou mais barato em outro lugar',
   'Desistiu ou adiou a viagem': ['Adiou a viagem', 'Mudou o destino', 'Motivo pessoal'], 'Parou de responder': ['Não respondeu depois da cotação', 'Sumiu no follow-up'],
   'Datas ou disponibilidade': ['Sem voo nas datas', 'Hotel sem disponibilidade', 'Tarifa acabou antes de fechar'], 'Outro': [] };
 let RE_ED = null, RE_FILTRO = 'todos', RE_MODO = 'mes', RE_PRE = null, RE_VISTA = 'viagens', RE_FOCO = null;
+// fase 4: etapas em que o card já mostra "Cobrar o cliente" (antes do Fechou)
+const ETAPAS_COBRAR = ['Cotação enviada', 'Follow-up'];
 const ETAPAS_V = ['Novo lead', 'Em cotação', 'Cotação enviada', 'Follow-up'];
 const ETAPAS_PROP = ['Reunião de proposta', 'Follow-up', 'Proposta enviada'];
 const ETAPAS_G = ['Novo lead', 'Qualificação', 'Diagnóstico agendado', 'Diagnóstico feito', 'Reunião de proposta', 'Follow-up'];
@@ -5221,7 +5269,7 @@ async function acoesCard(id, o = {}) {
   const v = await folhaAcoesCard(r, o); if (!v) return;
   if (v.a === 'abrir') return abrirAtendimento(r.id);
   if (v.a === 'msg') return mensagemIA(r.id);
-  if (v.a === 'fechou') return ehGestao(r) ? abrirAtendimento(r.id, { etapa: 'Fechou' }) : fecharVenda(r.id);
+  if (v.a === 'fechou') return ehGestao(r) || r.resultado !== 'Fechou' ? abrirAtendimento(r.id, { etapa: 'Fechou' }) : fecharVenda(r.id);
   if (v.a === 'perdeu') { if (ehGestao(r)) return abrirAtendimento(r.id, { etapa: 'Não fechou' }); if (await encerrarNaoFechou(r)) tela(); return; }
   // follow-up feito e nada mais a fazer agora: conclui a atividade, a etapa fica igual e o card vai para "sem retorno" (Cards incompletos)
   if (v.a === 'feito_sem') {
@@ -5375,7 +5423,8 @@ async function moverEtapa(id, etapa) {
   // Não fechou no funil do Comercial: só o motivo, numa folha, sem abrir o card
   if (etapa === 'Não fechou' && !ehGestao(r)) { await encerrarNaoFechou(r); tela(); return; }
   // Fechou no funil do Comercial (arrastar, botão ou menu do card): a venda é lançada na hora ou abre a tela curta do que falta
-  if (etapa === 'Fechou' && !ehGestao(r)) return fecharVenda(id);
+  // fase 4: arrastar para Fechou abre o card com a folha curta (opção, valor e forma); o lançamento fica para o "Lançar venda"
+  if (etapa === 'Fechou' && !ehGestao(r)) return r.resultado === 'Fechou' ? fecharVenda(id) : abrirAtendimento(id, { etapa: 'Fechou' });
   if (etapa === 'Fechou' || etapa === 'Não fechou') return abrirAtendimento(id, { etapa });
   if (ehGestao(r) && ['Diagnóstico agendado', 'Diagnóstico feito', 'Reunião de proposta'].includes(etapa)) return abrirAtendimento(id, { etapa });
   if (!etapasDe(ehGestao(r)).includes(etapa)) { aviso(ehGestao(r) ? 'Card da Gestão: assuma e siga pelas etapas da Gestão (diagnóstico, proposta).' : 'Essa etapa é do funil da Gestão.'); tela(); return; }
@@ -6058,9 +6107,13 @@ function montarPassosCard(P, f, r, base) {
   // Fechar: a etapa, com o Fechou e o Não fechou (no card que não fechou, o motivo vem escrito antes)
   if (r.resultado === 'Não fechou') painel.fechar.insertAdjacentHTML('beforeend', `<section class="cbf-s cb-perdeu"><b>Não fechou${diaNaoFechou(r) ? ' em ' + esc(diaNaoFechou(r)) : ''}</b><div>${r.motivo_perda ? 'Motivo: ' + esc(r.motivo_perda) + '.' : 'Sem motivo anotado.'}</div><div class="sub" style="margin:6px 0 0">Para voltar a falar com o cliente, use "Retomar contato" no alto.</div></section>`);
   poe('fechar', cbk('etapa'));
+  // fase 4: "Cobrar o cliente" desde Cotação enviada (e "Como o cliente fechou" no card fechado ainda sem lançar), aberto no passo Fechar
+  { const pre = r.resultado === 'Em andamento' && ETAPAS_COBRAR.includes(etapaDe(r)), semLancar = fechado && !VENDA.concluida(r);
+    if ((pre || semLancar) && $('blFechou')) { const s = document.createElement('section'); s.className = 'cbf-s cb-cobrar'; s.id = 'cbCobrar'; painel.fechar.prepend(s); s.appendChild($('blFechou')); f._cobrarAntes = pre; } }
   // Emitir: serviços e dados da emissão (depois do Fechou), custo e lucro, adicionar compra
   poe('emitir', fechado ? cbk('atend') : null, cbk('custo'), $('cbCompra'));
   // Viajar: a passagem e quem viaja, depois do Fechou
+  if (fechado) { const ids = cbItens(base).map(x => x.planilha_id).filter(Boolean), h = htmlCkVoos(ids, base.id); if (h) painel.viajar.insertAdjacentHTML('beforeend', h); }
   poe('viajar', fechado ? sec('passagem') : null, fechado ? sec('quem') : null, fechado ? sec('outros') : null);
   const vazio = { cotar: 'Ainda sem cotação. Use o botão verde do alto para montar.', emitir: 'A emissão aparece aqui depois que o cliente fechar.', viajar: 'Os voos e o check-in aparecem aqui depois da emissão.', entender: '', fechar: '' };
   PASSOS_CARD.forEach(([k]) => { if (![...painel[k].children].some(c => !c.hidden) && vazio[k]) painel[k].insertAdjacentHTML('beforeend', `<div class="vazio cb-pvazio">${vazio[k]}</div>`); });
@@ -6201,7 +6254,7 @@ function telaFormReuniao(P) {
       ${G ? `${G ? `<details class="gsec" style="order:-3" ${nova ? 'open' : ''}><summary><span>Contato e ficha<small>Cliente, contato, origem e responsável</small></span></summary>` : ''}<div class="grupo">Atendimento</div><input type="hidden" name="data" value="${esc(dl(r.data))}">${sel('tipo', 'Tipo', RE_TIPOS, r.tipo)}${G ? '<input type="hidden" name="produto" value="Gestão de Milhas">' : `<div id="reServicos"><label class="fl" style="margin-bottom:4px"><span>Produtos (marque todos que entram)</span></label><div class="chips" id="reProd" style="flex-wrap:wrap">${RE_PRODUTOS.map(o => `<button type="button" data-p="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="reItens"></div></div>`}${ADMIN || GER() ? `<label class="fl"><span>Responsável</span><select name="responsavel_id"><option value="" ${!r.responsavel_id || !D.time.some(t => t.user_id === r.responsavel_id) ? 'selected' : ''}>Sem responsável</option>${D.time.map(t => `<option value="${t.user_id}" ${t.user_id === r.responsavel_id ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label>` : ''}<div class="grupo">Cliente</div>${campo('cliente', 'Nome do cliente ou empresa', r.cliente, 'text', 'required list="dlCli"')}<datalist id="dlCli">${(D.pessoas || []).slice(0, 3000).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist><input type="hidden" name="pessoa_id" value="${esc(r.pessoa_id || '')}"><div class="sub" id="fichaRe">${r.pessoa_id && podeAba('crm') ? `<button type="button" id="abrirFichaRe" style="color:var(--verde);font-weight:600;text-decoration:underline">Abrir a ficha do cliente ›</button>` : ''}</div>${campo('contato', 'WhatsApp ou e-mail', r.contato)}<div id="cliResumo"></div><div id="cliNovo" hidden><div class="config" style="margin:6px 0">Cliente novo: a ficha é criada ao salvar. Já preencha o que tiver.</div><div class="duas-col">${campo('cn_nasc', 'Nascimento', '', 'date')}${campo('cn_email', 'E-mail', '', 'email')}</div></div>${temOrigemCol() ? `<div class="fl" style="margin-bottom:4px"><span>Como chegou</span></div><div id="reOrigem"></div><input type="hidden" name="origem" value="${esc(r.origem || '')}">` : `<label class="fl"><span>Como chegou</span><select name="origem"><option value="">-</option>${RE_ORIGENS.map(o => `<option ${o === r.origem ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`}${G ? '</details><div style="order:-4">' + (GB ? cbAbre('quem', 'Quem conduz', gbRes.quem) : '') + htmlGestaoSdr(r) + (GB ? cbFecha : '') + '</div><div style="order:-5">' + (GB ? cbAbre('etapa', 'Etapa e próximo passo', gbRes.etapa) : '') : ''}<div class="grupo">Etapa</div><div class="etapas" id="reRes">${[...etapasDe(G), ...FINAIS].map(x => `<button type="button" data-v="${x}" class="${x === etapaDe(r) ? 'on' : ''}">${x}</button>`).join('')}</div>` : `${CB ? cbAbre('cliente', 'Contato e ficha', cbRes.cliente) : '<div class="grupo">Cliente</div>'}<div class="cli-lado">${campo('cliente', 'Nome do cliente ou empresa', r.cliente, 'text', 'required list="dlCli"')}${campo('contato', 'WhatsApp ou e-mail', r.contato)}</div><datalist id="dlCli">${(D.pessoas || []).slice(0, 3000).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist><input type="hidden" name="pessoa_id" value="${esc(r.pessoa_id || '')}"><div class="sub" id="fichaRe">${r.pessoa_id && podeAba('crm') ? `<button type="button" id="abrirFichaRe" style="color:var(--verde);font-weight:600;text-decoration:underline">Abrir a ficha do cliente ›</button>` : ''}</div><div id="cliResumo"></div><div id="cliNovo" hidden><div class="config" style="margin:6px 0">Cliente novo: a ficha é criada ao salvar. Já preencha o que tiver.</div><div class="duas-col">${campo('cn_nasc', 'Nascimento', '', 'date')}${campo('cn_email', 'E-mail', '', 'email')}</div></div>${temOrigemCol() ? `<div class="fl" style="margin-bottom:4px"><span>Como chegou</span></div><div id="reOrigem"></div><input type="hidden" name="origem" value="${esc(r.origem || '')}">` : `<label class="fl"><span>Como chegou</span><select name="origem"><option value="">-</option>${RE_ORIGENS.map(o => `<option ${o === r.origem ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`}${CB ? cbFecha + cbAbre('etapa', 'Etapa', cbRes.etapa) : ''}<label class="fl"><span>Etapa</span><select id="reEtapaSel">${[...etapasDe(false), ...FINAIS].map(x => `<option value="${esc(x)}" ${x === etapaDe(r) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label><div class="etapas" id="reRes" hidden>${[...etapasDe(G), ...FINAIS].map(x => `<button type="button" data-v="${x}" class="${x === etapaDe(r) ? 'on' : ''}">${x}</button>`).join('')}</div>${sel('tipo', 'Tipo', RE_TIPOS, r.tipo)}<input type="hidden" name="data" value="${esc(dl(r.data))}">`}
       <input type="hidden" name="etapa" value="${esc(etapaDe(r))}">
       ${G ? `<div id="blEtapaG">${ETG(etapaDe(r))}</div>` : ''}
-      <div id="blFechou">${G ? (vf => campo('valor_fechado', 'Valor fechado (R$)', r.valor_fechado ?? (vf ? vf.v : ''), 'number') + (r.valor_fechado == null && vf ? `<div class="sub" style="margin:-4px 0 8px">Preenchido com o valor ${vf.de}. Dá para mudar.</div>` : ''))(valorFechouGestao(r)) : `<div class="grupo">Como o cliente fechou</div><div id="reDaCot"></div><div id="reResumoFech"></div><div id="reFech"></div>${campo('valor_fechado', 'Valor fechado (R$)', r.valor_fechado, 'number')}<div class="sub" id="reFechPend">${r.resultado === 'Fechou' && VENDA.concluida(r) ? 'Venda lançada na planilha.' + (r.conferencia_status === 'a_conferir' ? ' Está em Vendas a conferir.' : r.conferencia_status === 'conferida' ? ` Conferida${r.conferida_por && nomeTime(r.conferida_por) ? ' por ' + esc(nomeTime(r.conferida_por)) : ''}${r.conferida_em ? ' em ' + dataBR(String(r.conferida_em).slice(0, 10)) : ''}.` : '') : 'Ao salvar como Fechou, a venda vai sozinha para a planilha. Se faltar algo do mínimo (valor, custo, pagamento, comprovante, localizador ou horário dos voos), o app mostra só o que falta.'}</div>${!nova && r.resultado === 'Fechou' && !VENDA.concluida(r) ? '<button class="sec grande" type="button" id="reLancar" style="width:100%;margin-top:8px">Fechar venda</button>' : ''}`}</div>
+      <div id="blFechou">${G ? (vf => campo('valor_fechado', 'Valor fechado (R$)', r.valor_fechado ?? (vf ? vf.v : ''), 'number') + (r.valor_fechado == null && vf ? `<div class="sub" style="margin:-4px 0 8px">Preenchido com o valor ${vf.de}. Dá para mudar.</div>` : ''))(valorFechouGestao(r)) : `<div class="grupo">Como o cliente fechou</div><div id="reDaCot"></div><div id="reResumoFech"></div><div id="reFech"></div>${campo('valor_fechado', 'Valor fechado (R$)', r.valor_fechado, 'number')}<div class="sub" id="reFechPend">${r.resultado === 'Fechou' && VENDA.concluida(r) ? 'Venda lançada na planilha.' + (r.conferencia_status === 'a_conferir' ? ' Está em Vendas a conferir.' : r.conferencia_status === 'conferida' ? ` Conferida${r.conferida_por && nomeTime(r.conferida_por) ? ' por ' + esc(nomeTime(r.conferida_por)) : ''}${r.conferida_em ? ' em ' + dataBR(String(r.conferida_em).slice(0, 10)) : ''}.` : '') : 'Ao marcar Fechou, o card fica fechado com a opção, o valor e a forma de pagamento. Depois, "Lançar venda" manda para a planilha e pede só o que faltar (custo, onde comprou, localizador, horário dos voos ou comprovante).'}</div>${!nova && r.resultado === 'Fechou' && !VENDA.concluida(r) ? '<button class="sec grande" type="button" id="reLancar" style="width:100%;margin-top:8px">Lançar venda</button>' : ''}`}</div>
       <div id="blPerdeu"><div class="fl" style="margin-bottom:4px"><span>Motivo principal</span></div><div class="chips" id="motivoChips" style="flex-wrap:wrap">${RE_MOTIVOS.map(o => `<button type="button" data-motivo="${esc(o)}" class="${o === r.motivo_perda ? 'on' : ''}">${esc(o)}</button>`).join('')}</div><label class="fl" hidden><span>Motivo principal</span><input type="hidden" name="motivo_perda" value="${esc(r.motivo_perda || '')}"></label><div class="chips" id="frasesPerda" style="margin:2px 0 8px"></div><input type="hidden" name="motivo_frase" value=""><label class="fl"><span id="rotObsPerda">Observação (opcional)</span><textarea name="motivo_detalhe" rows="2" placeholder="Algo a mais que o cliente disse ou que podemos melhorar.">${esc(r.motivo_detalhe || '')}</textarea></label><div class="fl" style="margin:6px 0 4px"><span>Agendar retorno em (opcional)</span></div>${htmlPrazosRetorno('perdRet', 'ret_data', r.resultado === 'Não fechou' && r.proximo_passo_data ? String(r.proximo_passo_data).slice(0, 10) : '', 'Data do retorno (opcional)')}<div class="sub" style="margin:0 0 8px">O card fica como Não fechou. No dia, o retorno aparece em Coisas do dia com o botão Retomar.</div></div>
       ${G ? blAnd : ''}
       ${G ? (GB ? cbFecha : '') + '</div>' : ''}
@@ -6260,7 +6313,9 @@ function telaFormReuniao(P) {
     if ($('cbCom') && corpo('resp')) corpo('resp').prepend($('cbCom'));
     if ($('cbLig') && corpo('cliente')) corpo('cliente').prepend($('cbLig'));
   }
-  const mostrar = () => { const v = f.elements.etapa.value; $('blFechou').hidden = v !== 'Fechou'; $('blPerdeu').hidden = v !== 'Não fechou'; $('blAndamento').hidden = FINAIS.includes(v); if (f._modoFech) f._modoFech();
+  const mostrar = () => { const v = f.elements.etapa.value; $('blFechou').hidden = !(v === 'Fechou' || (f._cobrarAntes && ETAPAS_COBRAR.includes(v)));
+    if (!G && $('blFechou')) { const gt = $('blFechou').querySelector('.grupo'), pd = $('reFechPend'); if (gt) gt.textContent = v === 'Fechou' ? 'Como o cliente fechou' : 'Cobrar o cliente';
+      if (pd) { if (pd.dataset.orig == null) pd.dataset.orig = pd.innerHTML; pd.innerHTML = v === 'Fechou' ? pd.dataset.orig : 'Escolha a opção, confira o valor e a forma de pagamento e mande a cobrança. Quando o cliente confirmar, toque em "Fechou" no alto.'; } } $('blPerdeu').hidden = v !== 'Não fechou'; $('blAndamento').hidden = FINAIS.includes(v); if (f._modoFech) f._modoFech();
     if (G && f.elements.valor_estimado) f.elements.valor_estimado.closest('label').hidden = ETAPAS_PROP.includes(v); };
   // proposta da Gestão: Pix ou Cartão com um toque; no cartão, parcelas e a conta de cada uma (o bloco é redesenhado ao trocar de etapa)
   if (G) {
@@ -6604,7 +6659,7 @@ function telaFormReuniao(P) {
     };
     // a mesma rotina do Fechou pelo funil (cotador.js, aplicarCotacao): serviços, valor e, quando a cotação define, a forma de pagamento.
     // Automático (ao abrir no Fechou): o valor de venda digitado no card fica; tocar numa opção traz o valor dela.
-    const aplicarCot = (c, k, auto) => {
+    const aplicarCot = (c, k, auto, quieto) => {
       if (IT.some(VENDA.enviado)) { aviso('Esse fechamento já tem serviço na planilha.'); return; }
       const z = COT.aplicarCotacao(IT, F, c.dados, k, { manterVenda: !!auto });
       if (!z) { aviso('Essa cotação não tem voos nem hotéis para trazer. Preencha os serviços abaixo.'); return; }
@@ -6615,8 +6670,37 @@ function telaFormReuniao(P) {
       if (f._ratear) f._ratear();
       if (FECH) FECH.desenha();
       SEL = c.id + '|' + k; desenhaCot();
-      if (!auto) aviso('Venda preenchida com a cotação. Confira e salve.');
+      if (!auto && !quieto) aviso('Venda preenchida com a cotação. Confira e salve.');
     };
+    // fase 4: Fechou com 3 campos (a opção, o valor e a forma). O card fica fechado; custo, localizador e comprovante ficam para o "Lançar venda"
+    f._fechouRapido = () => new Promise(fim => {
+      const ops = opsCot(), el = document.createElement('div'); el.className = 'folha fch'; let forma = F.forma || '';
+      const num = (v) => Number(String(v || '').replace(/\./g, (m, i, t) => t.includes(',') ? '' : m).replace(',', '.')) || 0;
+      const val0 = () => num(f.elements.valor_fechado && f.elements.valor_fechado.value) || EDIT.tot().v || 0;
+      const sai = (ok) => { el.remove(); fim(ok); }, q = (x) => el.querySelector(x);
+      const desenha = (msg) => {
+        el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="frTit"><div class="ac-ftit" id="frTit">Fechou${g0('cliente') ? ' · ' + esc(g0('cliente')) : ''}</div>
+          ${ops.length > 1 ? `<div class="fr-q">Qual opção o cliente fechou?</div>${ops.map(({ c, k, o }) => `<button type="button" class="${SEL === c.id + '|' + k ? 'zap' : 'sec'}" data-frop="${c.id}|${k}" style="width:100%;margin-top:6px;text-align:left">${esc(c.titulo || 'Cotação')}${o.nome ? ' · ' + esc(o.nome) : ''}${o.valor ? ' · ' + brl2(o.valor) : ''}</button>`).join('')}` : ''}
+          <label class="fl" style="margin-top:12px"><span>Valor da venda (R$)</span><input id="frVal" inputmode="decimal" value="${val0() || ''}"></label>
+          <div class="fr-q">Forma de pagamento</div><div class="chips" id="frForma">${[['pix', 'Pix'], ['cartao', 'Cartão'], ['pix_cartao', 'Pix + Cartão']].map(([v, t]) => `<button type="button" data-frf="${v}" class="${forma === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+          ${msg ? `<div class="cb-erro" role="alert">${esc(msg)}</div>` : ''}
+          <div class="sub" style="margin:10px 0">Custo, onde comprou, localizador e comprovante ficam para depois, no "Lançar venda".</div>
+          <button type="button" class="ac-prim" id="frOk">Confirmar que fechou</button><button type="button" class="ac-sec" id="frNao">Voltar</button></div>`;
+        el.querySelector('.folha-fundo').onclick = () => sai(false); q('#frNao').onclick = () => sai(false);
+        el.querySelectorAll('[data-frop]').forEach(b => b.onclick = () => { const [id, k] = b.dataset.frop.split('|'); aplicarCot(CDADOS.find(c => String(c.id) === id), +k, false, true); forma = F.forma || forma; desenha(); });
+        el.querySelectorAll('[data-frf]').forEach(b => b.onclick = () => { forma = b.dataset.frf; el.querySelectorAll('[data-frf]').forEach(x => x.classList.toggle('on', x === b)); });
+        q('#frOk').onclick = () => {
+          const v = num(q('#frVal').value);
+          if (ops.length > 1 && !SEL) return desenha('Escolha a opção que o cliente fechou.');
+          if (!(v > 0)) return desenha('Informe o valor da venda.');
+          if (!forma) return desenha('Escolha a forma de pagamento.');
+          F.forma = forma; if (f.elements.valor_fechado) { f.elements.valor_fechado.value = v; f.elements.valor_fechado.dispatchEvent(new Event('input', { bubbles: true })); }
+          if (FECH) FECH.desenha(); sai(true);
+        };
+      };
+      const g0 = (n) => f.elements[n] ? f.elements[n].value.trim() : '';
+      desenha(); document.body.appendChild(el); setTimeout(() => { const b = q('#frOk'); if (b) b.focus(); }, 50);
+    });
     // a opção trocada na tela "Fechar venda" já foi aplicada lá: aqui só acompanha
     f._cotTrocada = (sel) => { SEL = sel; marcar(); desenhaCot(); };
     f._cotFolha = () => ({ cots: RCOT, sel: SEL, aplicada: !!SEL });
@@ -6627,14 +6711,15 @@ function telaFormReuniao(P) {
     const nomesCard = () => (f._vgAtual ? f._vgAtual().nomes : (V0 && V0.nomes)) || [];
     const prepFechou = async () => {
       if (f.elements.etapa.value === 'Fechou' && VENDA.nomesDoCard(XV, IT, nomesCard())) EDIT.desenha();
-      if (!CD.length || f.elements.etapa.value !== 'Fechou') return;
+      const antes = f._cobrarAntes && ETAPAS_COBRAR.includes(f.elements.etapa.value);
+      if (!CD.length || (f.elements.etapa.value !== 'Fechou' && !antes)) return;
       await COT.prepararAero();
       // a primeira é a última cotação enviada ao cliente (pelo histórico de envios); a escolha do cliente no link vem marcada
       // a frente do card já leu as cotações (horários da passagem): o Fechou usa a mesma leitura
       if (!RCOT) { RCOT = await (f._rcot || COT.cotacoesDoCard(sb, CD.map(c => c.id))).catch(() => null) || { L: [], ops: [], esc: null }; CDADOS = RCOT.L; ESC = RCOT.esc; }
       // sem dado da emissão nos serviços, a cotação preenche (valor digitado no card não impede mais)
       const ini = COT.opcaoInicial(RCOT);
-      if (!SEL && ini && !COT.temEmissao(IT, VENDA.enviado)) aplicarCot(ini.c, ini.k, true); else desenhaCot();
+      if (!antes && !SEL && ini && !COT.temEmissao(IT, VENDA.enviado)) aplicarCot(ini.c, ini.k, true); else desenhaCot();
     };
     // Fechou em dois passos. No Fechou: a opção da cotação, o valor e a forma de pagamento.
     // Os dados da emissão (custo, localizador, passageiros, print) ficam para o passo Emitiu, quando a passagem sai.
@@ -6666,6 +6751,8 @@ function telaFormReuniao(P) {
   if (f.elements.etapa.value === 'Fechou' && RE_PRE_FECHOU && $('blFechou')) {
     const cbE = $('blFechou').closest('.cb'); if (f._verPasso) f._verPasso(foco === 'comprovante' && $('fComp') ? $('fComp') : $('blFechou')); if (cbE && !cbE.classList.contains('aberto')) { cbE.classList.add('aberto'); const b = cbE.querySelector('.cb-ed'); if (b) { b.dataset.rot = b.dataset.rot || b.textContent; b.textContent = 'Fechar'; } }
     setTimeout(() => { const e = (foco === 'comprovante' && $('fComp')) || $('blFechou'); if (e) e.scrollIntoView({ behavior: 'smooth', block: foco === 'comprovante' ? 'center' : 'start' }); }, 300);
+    // fase 4: entrou pelo Fechou (funil ou menu): a folha curta já abre
+    if (CB && base.resultado !== 'Fechou' && foco !== 'comprovante') setTimeout(() => { if (document.body.contains(f)) f.requestSubmit($('salvarRe')); }, 450);
   }
   // frases do "não fechou": mudam com o motivo, um toque escolhe
   // motivo de perda com um toque (o mesmo input motivo_perda; a frase rápida reage ao change)
@@ -6718,6 +6805,11 @@ function telaFormReuniao(P) {
       if (dt !== antes && dt < hojeISO()) { $('msgRe').textContent = 'A data do retorno não pode ficar no passado.'; f.elements.proximo_passo_data.focus(); return; }
       if (PASSO_MAX_DIAS[tp] && dt > maisDias(PASSO_MAX_DIAS[tp])) { $('msgRe').textContent = `${rotPasso(tp)} vai até ${PASSO_MAX_DIAS[tp]} dias. Escolha uma data até ${ddmm(maisDias(PASSO_MAX_DIAS[tp]))}.`; f.elements.proximo_passo_data.focus(); return; }
     }
+    // fase 4: virar Fechou pede só a opção, o valor e a forma (a folha curta já confirma o Fechou); não lança na planilha
+    if (!G && res === 'Fechou' && base.resultado !== 'Fechou' && !f._lancar && f._fechouRapido) {
+      if (f._prepFechou) await Promise.resolve(f._prepFechou()).catch(() => {});
+      if (!await f._fechouRapido()) { const b0 = $('reRes') && [...$('reRes').querySelectorAll('[data-v]')].find(x => x.dataset.v === base.etapa); if (b0) b0.click(); if (!CB) $('msgRe').textContent = 'O card ainda não foi fechado. Confirme a opção, o valor e a forma de pagamento.'; return; }
+    }
     const row = { etapa: et, data: new Date(g('data')).toISOString(), tipo: g('tipo'), produto: IT ? produtoDosServicos(IT) : g('produto'), cliente: g('cliente'), contato: g('contato') || null, origem: g('origem') || null,
       resultado: res, valor_fechado: res === 'Fechou' ? n2(g('valor_fechado')) : null, motivo_perda: res === 'Não fechou' ? (g('motivo_perda') || null) : null,
       motivo_detalhe: res === 'Não fechou' ? ((fr, ob) => (fr && ob.startsWith(fr) ? ob : [fr, ob].filter(Boolean).join('. ')) || null)(g('motivo_frase'), g('motivo_detalhe')) : null,
@@ -6740,7 +6832,7 @@ function telaFormReuniao(P) {
     if (!G && IT) { const sep = VENDA.conferirSeparacao(IT); if (sep) { $('msgRe').textContent = sep; const e = $('vendaModo') || $('reItens'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; } }
     // venda já lançada com uma emissão nova (separada de outra ou acrescentada): a nova vai para a planilha ao salvar
     const parcial = !G && !!IT && base.resultado === 'Fechou' && IT.some(VENDA.enviado) && IT.some(x => !x.cancelado_em && !VENDA.ehCliente(x) && !VENDA.enviado(x));
-    const lancar = !G && !!IT && IT.length > 0 && res === 'Fechou' && (base.resultado !== 'Fechou' || f._lancar || parcial) && !VENDA.concluida({ ...base, resultado: 'Fechou', itens: IT, fech: row.fech });
+    const lancar = !G && !!IT && IT.length > 0 && res === 'Fechou' && (f._lancar || parcial) && !VENDA.concluida({ ...base, resultado: 'Fechou', itens: IT, fech: row.fech });
     f._lancar = false;
     if (lancar && VENDA.faltasMinimo({ itens: IT, fech: row.fech }).length) {
       const ok = await FCH.folhaFechar(ctxFechar(), { card: { ...base, cliente: g('cliente') }, IT, F: row.fech, cot: f._cot ? f._cot() : null, ...(f._cotFolha ? f._cotFolha() : {}), aoTrocar: f._cotTrocada });
@@ -6749,6 +6841,7 @@ function telaFormReuniao(P) {
       if (row.valor_fechado == null || f.elements.valor_fechado) { const v = IT.reduce((a, x) => a + VENDA.vendaDe(x), 0); if (v) row.valor_fechado = Math.round(v * 100) / 100; }
     }
     // ao virar Fechou, a data do Fechou é gravada sozinha
+    // (fase 4) Fechou sem lançar: o card fica fechado com o valor e a forma; vai para "Venda fechada para lançar"
     if (res === 'Fechou' && base.resultado !== 'Fechou' && !base.fechado_em) row.fechado_em = new Date().toISOString();
     if (f.elements.data_volta) row.data_volta = soIda ? null : (g('data_volta') || null);
     // viagem do card (002-card-viagem.sql): origem, destino, tipo, trechos, passageiros e bagagem
@@ -7306,7 +7399,8 @@ function cbAcao(r, base) {
   const et = etapaDe(r), IT = (r.itens || []).filter(x => !x.cancelado_em);
   if (r.resultado === 'Em andamento' && !r.assumido_por) return ['assumir', 'Ficar com este cliente'];
   if (et === 'Novo lead' || et === 'Em cotação') return podeAba('cotador') ? ['cotar', cotsDe(base.id).length ? 'Nova cotação' : 'Montar a cotação'] : ['etapa', 'Mudar etapa'];
-  if (et === 'Cotação enviada' || et === 'Follow-up') return ['fechou', 'Fechou'];
+  // fase 4: primeiro cobrar (link, Pix); depois da cobrança enviada ou paga, o Fechou
+  if (et === 'Cotação enviada' || et === 'Follow-up') { const F = r.fech || {}; return F.enviado_em || F.pago_infinitepay || F.ip_url || (F.ip_links || []).length ? ['fechou', 'Fechou'] : ['cobrar', 'Cobrar o cliente']; }
   // card em Fechou que ainda não foi lançado (de antes do Fechou automático): o botão abre a tela curta do que falta
   if (r.resultado === 'Fechou' && IT.length && !VENDA.concluida(r)) return ['lancar', 'Lançar venda'];
   // fase 3: card que não fechou tem a volta no alto
@@ -7550,7 +7644,8 @@ function ligarCardLeitura(P, f, r, base, V) {
     if (a === 'assumir' && $('assumirAt')) return $('assumirAt').click();
     if (a === 'cotar' && $('montarCot')) return $('montarCot').click();
     // Fechou: escolhe a etapa e salva; o Salvar lança a venda (ou abre a tela curta do que falta)
-    if (a === 'fechou') { const b = $('reRes') && $('reRes').querySelector('[data-v="Fechou"]'); if (b) b.click(); f._lancar = true; return Promise.resolve(f._prepFechou && f._prepFechou()).catch(() => {}).then(() => f.requestSubmit()); }
+    if (a === 'cobrar') { const el = $('cbCobrar') || $('blFechou'); if (el) { if (f._verPasso) f._verPasso(el); setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); } return; }
+    if (a === 'fechou') { const b = $('reRes') && $('reRes').querySelector('[data-v="Fechou"]'); if (b) b.click(); return Promise.resolve(f._prepFechou && f._prepFechou()).catch(() => {}).then(() => f.requestSubmit()); }
     if (a === 'lancar') { f._lancar = true; return f.requestSubmit(); }
     if (a === 'checkin') return ir('agenda', () => { AG_VISTA = 'checkins'; });
     if (a === 'retomar') return retomarCard(r);
@@ -8892,6 +8987,25 @@ function trechosEm() {
   return T;
 }
 const checkinsEm = () => trechosEm().filter(t => t.pendente);
+// fase 4: os voos de uma venda (emissões do card e voos de milhas do cliente), com o mesmo botão de check-in da tela de Voos
+function voosDoCheckin(ids, atendId) {
+  const L = [], S = new Set((ids || []).filter(Boolean).map(String));
+  (D.voosEm || []).forEach(v => { if (v.milhas_cliente && atendId && String(v.atendimento_id) === String(atendId)) S.add(String(v.id)); });
+  S.forEach(id => {
+    const R = ((D.trechos || {})[id] || []).slice().sort((a, b) => a.n - b.n);
+    if (R.length) { R.forEach(t => L.push({ id, tr: 't' + t.n, de: t.origem, para: t.destino, data: t.data, hora: t.hora ? String(t.hora).slice(0, 5) : '', feito: !!t.checkin })); return; }
+    const v = (D.voosEm || []).find(x => String(x.id) === id) || (D.emissoes || []).find(x => String(x.id) === id); if (!v || B2B.ehB2B(v)) return;
+    const H = (D.horas || {})[id] || {};
+    if (v.data_ida) L.push({ id, tr: 'ida', de: v.origem, para: v.destino, data: v.data_ida, hora: String(H.hora_ida || '').slice(0, 5), feito: !!v.checkin_ida });
+    if (v.data_volta) L.push({ id, tr: 'volta', de: v.destino, para: v.origem, data: v.data_volta, hora: String(H.hora_volta || '').slice(0, 5), feito: !!v.checkin_volta });
+  });
+  return L.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
+}
+function htmlCkVoos(ids, atendId) {
+  const L = voosDoCheckin(ids, atendId); if (!L.length) return '';
+  const pd = pode('checkin') || ADMIN;
+  return `<section class="bloco ck-voos"><h2>Voos e check-in</h2>${L.map(t => `<div class="ck-lin"><span><b>${esc([t.de, t.para].filter(Boolean).map(x => String(x).toUpperCase()).join(' → ') || 'Voo')}</b><small>${t.data ? dataCurta(dia(t.data)) : 'Sem data'}${t.hora ? ' · saída ' + t.hora : ''}</small></span>${pd ? `<button type="button" class="ck${t.feito ? ' feito' : ''}" data-id="${esc(t.id)}" data-tr="${t.tr}">${t.feito ? 'Check-in feito' : 'Fazer o check-in'}</button>` : `<span class="sub" style="margin:0">${t.feito ? 'Check-in feito' : 'Check-in a fazer'}</span>`}</div>`).join('')}</section>`;
+}
 // voos que ainda vão acontecer e não têm horário de saída (vendas antigas): sem horário, o aviso de check-in só chega às 7h do dia anterior
 function voosSemHorario(lista) {
   const L = [];
