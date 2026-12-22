@@ -2,7 +2,7 @@
 // Cada pessoa existe uma vez; leads, atendimentos, reuniões, emissões, carteira da Gestão e
 // indicações ficam pendurados na ficha. O vendedor é de cada venda, não do cliente.
 
-import { textoTrecho } from '/admin/app/venda.js?v=50';
+import { textoTrecho } from '/admin/app/venda.js?v=51';
 
 const verValor = (X) => X.ADMIN || (X.pode && X.pode('financeiro'));
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
