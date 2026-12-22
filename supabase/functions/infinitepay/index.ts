@@ -4,8 +4,11 @@
 //   criar { atendimento_id, forma: 'cartao' | 'pix_cartao', valor, parcelas?, descricao? } -> { url, cobranca }
 //     O link vai com o valor que entra na conta (o do Pix) e com repasse de taxas: o cliente escolhe as parcelas ao pagar.
 //     Um link novo no mesmo card marca o anterior como substituído (o link antigo não é cancelado na InfinitePay).
+//     Venda em vários cartões (sql/009): valores: [v1, ..., v5] gera um link por cartão, do mesmo grupo -> { url, cobranca, links: [{ url, cobranca, valor }] }.
+//     Também pode ser chamada de Contas a receber (cobrança tipo Venda), por quem tem o Comercial ou o Financeiro.
 // Ações de Contas a receber (com o login: administração ou quem tem o Financeiro). Precisa do sql/007-cobrancas-avulsas.sql.
-//   avulsa_criar { tipo: 'reembolso' | 'indicacao' | 'servico' | 'outro', descricao, valor, pessoa_id?, entra_resultado } -> { url, cobranca }
+//   avulsa_criar { tipo: 'servico' | 'outro' (reembolso e indicacao ficaram só para o que já existe), descricao, valor, pessoa_id?, atendimento_id?, entra_resultado } -> { url, cobranca }
+//     Com atendimento_id (sql/008): a cobrança fica ligada ao card, que recebe a anotação do link e do pagamento.
 //   avulsa_cancelar { id } -> marca como cancelada no app (o link não é cancelado na InfinitePay)
 // Aviso da InfinitePay (POST sem login, mandado para a webhook_url de cada link):
 //   grava em infinitepay_avisos, confirma o pagamento no /payment_check (o aviso não tem assinatura)
@@ -74,34 +77,46 @@ async function gerarLink(valor: number, descricao: string, order_nsu: string) {
 
 /* ---------- criar o link do card ---------- */
 async function criar(eu: { id: string }, b: Obj) {
-  // (o acesso ao Comercial é conferido antes)
+  // (o acesso ao Comercial ou ao Financeiro é conferido antes)
   const forma = String(b.forma || '');
   if (!['cartao', 'pix_cartao'].includes(forma)) throw new Error('O link é para Cartão ou Pix + Cartão.');
-  const valor = Math.round(Number(b.valor) * 100) / 100;
-  if (!(valor >= 1)) throw new Error('O valor do link precisa ser de pelo menos R$ 1,00.');
-  if (valor > 500000) throw new Error('Valor acima do limite do link. Confira.');
+  const r2 = (v: unknown) => Math.round(Number(v) * 100) / 100;
+  // um link, ou um link por cartão (2 a 5), do mesmo grupo, quando o cliente divide a venda
+  const valores = Array.isArray(b.valores) ? b.valores.map(r2) : [r2(b.valor)];
+  if (valores.length < 1 || valores.length > 5) throw new Error('A venda vai em 1 a 5 cartões.');
+  if (valores.some(v => !(v >= 1))) throw new Error('O valor de cada link precisa ser de pelo menos R$ 1,00.');
+  if (valores.reduce((t, v) => t + v, 0) > 500000) throw new Error('Valor acima do limite do link. Confira.');
   const parcelas = Number.isInteger(+b.parcelas) && +b.parcelas >= 1 && +b.parcelas <= 12 ? +b.parcelas : null;
   const { data: a } = await db.from('atendimentos').select('id, cliente').eq('id', b.atendimento_id).maybeSingle();
   if (!a) throw new Error('Card não encontrado. Salve o card e tente de novo.');
   const descricao = String(b.descricao || '').trim().replace(/\s+/g, ' ').slice(0, 120) || 'Viagem Maktub Go';
+  const grupo = valores.length > 1 ? crypto.randomUUID() : null;
 
-  const { data: c, error } = await db.from('vendas_cobrancas').insert({ atendimento_id: a.id, forma, valor, parcelas, descricao, criado_por: eu.id }).select().single();
-  if (error) throw new Error('Não gravou o link: ' + error.message);
-
-  const { url, erro, resposta } = await gerarLink(valor, descricao, c.order_nsu);
-  if (erro) {
-    // nada é apagado: o registro fica como substituído, com a resposta para conferir
-    await db.from('vendas_cobrancas').update({ status: 'substituida', link_resposta: resposta }).eq('id', c.id);
-    throw new Error(erro);
+  const links: { url: string; cobranca: string; valor: number }[] = [];
+  for (let i = 0; i < valores.length; i++) {
+    const valor = valores[i], desc = grupo ? descricao + ' (cartão ' + (i + 1) + ' de ' + valores.length + ')' : descricao;
+    const { data: c, error } = await db.from('vendas_cobrancas').insert({ atendimento_id: a.id, forma, valor, parcelas, descricao: desc, criado_por: eu.id, ...(grupo ? { grupo } : {}) }).select().single();
+    if (error) throw new Error('Não gravou o link: ' + error.message);
+    const { url, erro, resposta } = await gerarLink(valor, desc, c.order_nsu);
+    if (erro) {
+      // nada é apagado: o registro fica como substituído, com a resposta para conferir (e o outro link do grupo também)
+      await db.from('vendas_cobrancas').update({ status: 'substituida', link_resposta: resposta }).eq('id', c.id);
+      if (links.length) await db.from('vendas_cobrancas').update({ status: 'substituida' }).in('id', links.map(l => l.cobranca));
+      throw new Error(erro);
+    }
+    await db.from('vendas_cobrancas').update({ link_url: url, link_resposta: resposta }).eq('id', c.id);
+    links.push({ url, cobranca: c.id, valor });
   }
-  await db.from('vendas_cobrancas').update({ link_url: url, link_resposta: resposta }).eq('id', c.id);
-  // o link anterior do mesmo card deixa de valer para os lembretes
-  await db.from('vendas_cobrancas').update({ status: 'substituida' }).eq('atendimento_id', a.id).eq('status', 'aberta').neq('id', c.id);
-  return { url, cobranca: c.id, com_chave: !!CHAVE };
+  // os links anteriores do mesmo card deixam de valer para os lembretes (se forem pagos, o pagamento entra igual)
+  await db.from('vendas_cobrancas').update({ status: 'substituida' }).eq('atendimento_id', a.id).eq('status', 'aberta').not('id', 'in', '(' + links.map(l => l.cobranca).join(',') + ')');
+  if (b.origem === 'contas') {
+    await db.from('atendimento_anotacoes').insert({ atendimento_id: a.id, texto: (grupo ? links.length + ' links da InfinitePay gerados' : 'Link da InfinitePay gerado') + ' em Contas a receber: ' + links.map(l => l.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })).join(' + ') + '. Quando o cliente pagar, entra aqui sozinho.', autor_id: eu.id, autor_rotulo: 'InfinitePay', origem: 'card' });
+  }
+  return { url: links[0].url, cobranca: links[0].cobranca, links, com_chave: !!CHAVE };
 }
 
 /* ---------- cobrança de Contas a receber (sem card) ---------- */
-const TIPOS = ['reembolso', 'indicacao', 'servico', 'outro'];
+const TIPOS = ['servico', 'outro']; // venda vai pelo criar (no card); reembolso e indicação saíram da lista
 async function avulsaCriar(eu: { id: string }, b: Obj) {
   const tipo = String(b.tipo || '');
   if (!TIPOS.includes(tipo)) throw new Error('Escolha o tipo da cobrança.');
@@ -112,7 +127,13 @@ async function avulsaCriar(eu: { id: string }, b: Obj) {
   if (valor > 500000) throw new Error('Valor acima do limite do link. Confira.');
   const pessoa_id = /^[0-9a-f-]{36}$/i.test(String(b.pessoa_id || '')) ? b.pessoa_id : null;
   const entra_resultado = tipo === 'reembolso' ? false : !!b.entra_resultado;
-  const { data: c, error } = await db.from('cobrancas_avulsas').insert({ tipo, descricao, valor, pessoa_id, entra_resultado, criado_por: eu.id }).select().single();
+  let atendimento_id: string | null = null;
+  if (b.atendimento_id) {
+    const { data: a } = await db.from('atendimentos').select('id').eq('id', b.atendimento_id).maybeSingle();
+    if (!a) throw new Error('Card não encontrado. Escolha o card da lista ou deixe em branco.');
+    atendimento_id = a.id;
+  }
+  const { data: c, error } = await db.from('cobrancas_avulsas').insert({ tipo, descricao, valor, pessoa_id, entra_resultado, criado_por: eu.id, ...(atendimento_id ? { atendimento_id } : {}) }).select().single();
   if (error) throw new Error(/cobrancas_avulsas/.test(error.message) ? 'Rode o sql/007-cobrancas-avulsas.sql no Supabase.' : 'Não gravou a cobrança: ' + error.message);
   const { url, erro, resposta } = await gerarLink(valor, 'Maktub Go: ' + descricao, c.order_nsu);
   if (erro) {
@@ -120,6 +141,10 @@ async function avulsaCriar(eu: { id: string }, b: Obj) {
     throw new Error(erro);
   }
   await db.from('cobrancas_avulsas').update({ link_url: url, link_resposta: resposta }).eq('id', c.id);
+  if (atendimento_id) {
+    const tipoTxt = ({ reembolso: 'Reembolso', indicacao: 'Comissão de indicação', servico: 'Serviço avulso' } as Obj)[tipo] || 'Cobrança avulsa';
+    await db.from('atendimento_anotacoes').insert({ atendimento_id, texto: 'Link de cobrança gerado em Contas a receber (' + tipoTxt + '): ' + descricao + ', ' + valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '. Não muda o valor da venda.', autor_id: eu.id, autor_rotulo: 'InfinitePay', origem: 'card' });
+  }
   return { url, cobranca: c.id, com_chave: !!CHAVE };
 }
 async function avulsaCancelar(eu: { id: string }, b: Obj) {
@@ -182,7 +207,7 @@ Deno.serve(async (req) => {
     const eu = await quem(req);
     if (!eu) return json(req, { erro: 'Sem acesso para gerar link de pagamento.' }, 403);
     const b: Obj = await req.json().catch(() => ({}));
-    if (b.acao === 'criar') return eu.comercial ? json(req, await criar(eu, b)) : json(req, { erro: 'Sem acesso ao Comercial.' }, 403);
+    if (b.acao === 'criar') return eu.comercial || eu.financeiro ? json(req, await criar(eu, b)) : json(req, { erro: 'Sem acesso ao Comercial.' }, 403);
     if (b.acao === 'avulsa_criar' || b.acao === 'avulsa_cancelar') {
       if (!eu.financeiro) return json(req, { erro: 'Sem acesso ao Financeiro.' }, 403);
       return json(req, b.acao === 'avulsa_criar' ? await avulsaCriar(eu, b) : await avulsaCancelar(eu, b));

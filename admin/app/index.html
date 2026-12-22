@@ -1431,21 +1431,35 @@ a.cal-ok{text-decoration:none;display:inline-flex;align-items:center}
     });
     itens = lista.slice(0, 30).map(o => o.v);
     if (!itens.length) return fechar();
-    if (!caixa) { caixa = document.createElement('div'); caixa.className = 'sug'; document.body.appendChild(caixa); }
+    const nova = !caixa || caixa.previousElementSibling !== inp;
+    if (!caixa) { caixa = document.createElement('div'); caixa.className = 'sug'; }
+    // a caixa vai logo depois do campo, dentro do mesmo bloco: fica sempre colada embaixo dele,
+    // dentro ou fora de folhas e com o teclado do celular aberto (sem conta de posição na tela)
+    if (nova) {
+      const pai = inp.parentElement;
+      if (getComputedStyle(pai).position === 'static') pai.style.position = 'relative';
+      inp.insertAdjacentElement('afterend', caixa);
+    }
     alvo = inp; ativo = -1;
     caixa.innerHTML = itens.map((v, i) => {
       const k = tira(v).indexOf(q);
       const h = k < 0 ? esc(v) : esc(v.slice(0, k)) + '<b>' + esc(v.slice(k, k + q.length)) + '</b>' + esc(v.slice(k + q.length));
       return `<button type="button" data-i="${i}">${h}</button>`;
     }).join('');
-    const r = inp.getBoundingClientRect();
-    caixa.style.left = (r.left + window.scrollX) + 'px';
-    caixa.style.top = (r.bottom + window.scrollY) + 'px';
-    caixa.style.width = r.width + 'px';
-    // dentro de folhas com rolagem própria, posiciona como fixo
-    const fixo = inp.closest('.folha,.folha-caixa,[style*="position:fixed"]');
-    if (fixo) { caixa.style.position = 'fixed'; caixa.style.left = r.left + 'px'; caixa.style.top = r.bottom + 'px'; }
-    else caixa.style.position = 'absolute';
+    caixa.style.position = 'absolute';
+    caixa.style.left = inp.offsetLeft + 'px';
+    caixa.style.top = (inp.offsetTop + inp.offsetHeight + 4) + 'px';
+    caixa.style.width = inp.offsetWidth + 'px';
+    // a lista aparece inteira: se o fim dela ficar escondido (teclado ou fim da tela), rola só o necessário
+    if (nova) requestAnimationFrame(() => {
+      if (!caixa) return;
+      const vv = window.visualViewport, fimVis = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      let rol = caixa.parentElement;
+      while (rol && rol !== document.body && !(/(auto|scroll)/.test(getComputedStyle(rol).overflowY) && rol.scrollHeight > rol.clientHeight)) rol = rol.parentElement;
+      const limite = rol && rol !== document.body ? Math.min(rol.getBoundingClientRect().bottom, fimVis) : fimVis;
+      const falta = caixa.getBoundingClientRect().bottom + 8 - limite;
+      if (falta > 0) { if (rol && rol !== document.body) rol.scrollTop += falta; else window.scrollBy(0, falta); }
+    });
   };
   document.addEventListener('focusin', e => { const t = e.target; if (t.tagName === 'INPUT' && (t.dataset.lista || t.getAttribute('list'))) { prepara(t); if (t.value) mostrar(t); } });
   document.addEventListener('input', e => { const t = e.target; if (t.tagName === 'INPUT' && t.dataset.lista && t === document.activeElement) mostrar(t); });
@@ -1465,7 +1479,6 @@ a.cal-ok{text-decoration:none;display:inline-flex;align-items:center}
     else if (e.key === 'Escape') fechar();
   });
   document.addEventListener('focusout', e => { if (e.target === alvo) setTimeout(() => { if (document.activeElement !== alvo) fechar(); }, 150); });
-  document.addEventListener('scroll', e => { if (caixa && alvo && !caixa.contains(e.target)) mostrar(alvo); }, true);
   window.addEventListener('resize', () => { if (caixa && alvo) mostrar(alvo); });
 })();
 </script>
@@ -1484,7 +1497,7 @@ import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
 import * as COT from '/admin/app/cotador.js?v=66';
 import { ligarBuscaAero } from '/admin/app/cot-colar.js?v=6';
-import * as VENDA from '/admin/app/venda.js?v=46';
+import * as VENDA from '/admin/app/venda.js?v=48';
 import * as FCH from '/admin/app/fechou.js?v=5';
 import * as CONF from '/admin/app/conferencia.js?v=6';
 import * as ATV from '/admin/app/atividades.js?v=3';
@@ -7494,6 +7507,9 @@ async function carregarCobrancas() {
 const CA_TIPOS = [['indicacao', 'Comissão de indicação'], ['servico', 'Serviço avulso'], ['reembolso', 'Reembolso'], ['outro', 'Outro']];
 const caTipo = (t) => (CA_TIPOS.find(x => x[0] === t) || [, 'Cobrança'])[1];
 const caPessoa = (id) => id ? (D.pessoas || []).find(p => p.id === id) || null : null;
+// card ligado à cobrança (sql/008): o pagamento vira anotação no card e o aviso leva até ele
+const caCard = (id) => id ? (D.reunioes || []).find(r => r.id === id) || null : null;
+const caCardNome = (r) => (VENDA.numCard(r) ? VENDA.numCard(r) + ' · ' : '') + (r.cliente || 'Card sem nome');
 async function salvarConferido(id, ok) {
   const r = D.reunioes.find(x => x.id === id); if (!r) return false;
   const fech = Object.assign({}, r.fech, ok ? { conferido: true, conferido_por: D.meuId, conferido_em: new Date().toISOString() } : { conferido: false, conferido_por: null, conferido_em: null });
@@ -7529,7 +7545,7 @@ async function telaContasReceber(P) {
     ${RB.length ? `<div class="secao">Reembolso de taxas · Gestão</div><div class="ac-lista">${RB.map(r => linha('rb', r.id, nomeRb(r), r.descricao || 'Taxas da emissão com milhas do cliente', +r.valor || 0, 'pago em ' + dataCurta(dia(r.pago_em)), false)).join('')}</div>` : ''}
     ${verVendas ? `<div class="secao">Cobranças da InfinitePay</div>
       ${CA_LISTA === null ? '<div class="config">As cobranças não carregaram agora. Se for a primeira vez, falta rodar o sql/007-cobrancas-avulsas.sql.</div>' : ''}
-      ${CAab.length ? `<div class="ac-lista">${CAab.map(c => linha('ca', c.id, c.descricao, [caTipo(c.tipo), (caPessoa(c.pessoa_id) || {}).nome].filter(Boolean).join(' · '), +c.valor || 0, 'link ' + haDias(dias(c.criado_em)), dias(c.criado_em) > 3)).join('')}</div>` : CA_LISTA === null ? '' : '<div class="vazio">Nenhuma cobrança aberta.</div>'}
+      ${CAab.length ? `<div class="ac-lista">${CAab.map(c => linha('ca', c.id, c.descricao, [caTipo(c.tipo), (caPessoa(c.pessoa_id) || {}).nome, caCard(c.atendimento_id) && 'card ' + (VENDA.numCard(caCard(c.atendimento_id)) || caCard(c.atendimento_id).cliente)].filter(Boolean).join(' · '), +c.valor || 0, 'link ' + haDias(dias(c.criado_em)), dias(c.criado_em) > 3)).join('')}</div>` : CA_LISTA === null ? '' : '<div class="vazio">Nenhuma cobrança aberta.</div>'}
       <button type="button" class="ac-sec" id="caNova">Nova cobrança pela InfinitePay</button>
       ${CApg.length ? `<details class="gsec" style="margin-top:14px"><summary><span>Pagas nos últimos 30 dias<small>${CApg.length} ${CApg.length === 1 ? 'cobrança' : 'cobranças'} · entrou ${brl2(CApg.reduce((t, c) => t + (+c.entrou || 0), 0))}</small></span></summary>
         ${CApg.map(c => `<div class="lin" style="align-items:center"><span>${esc(c.descricao)}<small style="display:block;color:var(--tinta-3)">${esc(caTipo(c.tipo))} · pago em ${dataBR(String(c.pago_em).slice(0, 10))}${c.entra_resultado ? ' · outras receitas no DRE' : ' · fora do resultado'}</small></span><button type="button" class="mini" data-cav="${esc(c.id)}">${brl2(c.entrou)}</button></div>`).join('')}</details>` : ''}` : ''}
@@ -7589,46 +7605,104 @@ function ligarLinkCa(el, c) {
   const cp = el.querySelector('[data-cacop]'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(txt); aviso('Mensagem copiada. É só colar no WhatsApp.'); } catch (_) { aviso('O navegador não deixou copiar. Copie o link do campo.'); } };
   const zp = el.querySelector('[data-cazap]'); if (zp) zp.onclick = () => { const l = zapLink(p.celular, p.nome, txt); if (l) window.open(l, '_blank'); else aviso('A ficha não tem um WhatsApp válido.'); };
 }
-// nova cobrança fora de um card: tipo, descrição, valor que entra na conta e, se quiser, de quem
+// nova cobrança pela InfinitePay: venda (do card, em 1 a 5 cartões, dá baixa sozinha no card) ou serviço avulso e outro
+const CA_TIPOS_NOVA = [['venda', 'Venda'], ['servico', 'Serviço avulso'], ['outro', 'Outro']];
+const numBR = (t) => { t = String(t || '').trim(); return Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t) || 0; };
 function folhaNovaCobranca(depois) {
-  const N = { tipo: 'indicacao', dre: true };
+  const N = { tipo: 'venda', dre: true, dois: false }, SC = { n: 2, vals: [] };
   const nomes = (D.pessoas || []).filter(p => !p.arquivado_em).map(p => p.nome).filter(Boolean);
+  const cards = new Map(); (D.reunioes || []).forEach(r => { const k = caCardNome(r); if (!cards.has(k)) cards.set(k, r); });
   const { el, fechar } = abrirFolhaCt(`<div class="ac-ftit">Nova cobrança pela InfinitePay</div>
-    <p class="ac-fl">Para o que não é venda de viagem. A venda é cobrada no próprio card.</p>
     <div class="sub" style="margin:10px 0 4px">Tipo</div>
-    <div class="seg-2x2"><div class="seg" id="caTipo">${CA_TIPOS.map(([k, t]) => `<button type="button" data-t="${k}" class="${k === N.tipo ? 'on' : ''}">${t}</button>`).join('')}</div></div>
-    <label class="fl"><span>Descrição</span><input id="caDesc" maxlength="100" placeholder="Ex.: comissão do hotel pela indicação"></label>
+    <div class="seg" id="caTipo">${CA_TIPOS_NOVA.map(([k, t]) => `<button type="button" data-t="${k}" class="${k === N.tipo ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <label class="fl"><span id="caCardR">Card</span><input id="caCard" list="caCardL" autocomplete="off" placeholder="Número do card ou nome do cliente"></label>
+    <datalist id="caCardL">${[...cards.keys()].slice(0, 3000).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div id="caAvulso">
+      <label class="fl"><span>Descrição</span><input id="caDesc" maxlength="100" placeholder="Ex.: consultoria de roteiro"></label>
+      <label class="fl"><span>De quem (opcional)</span><input id="caPes" list="caPesL" autocomplete="off" placeholder="Nome da ficha do cliente ou parceiro"></label>
+      <datalist id="caPesL">${nomes.slice(0, 3000).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    </div>
     <label class="fl"><span>Valor que entra na conta (R$)</span><input id="caVal" inputmode="decimal" placeholder="0,00"></label>
-    <label class="fl"><span>De quem (opcional)</span><input id="caPes" list="caPesL" autocomplete="off" placeholder="Nome da ficha do cliente ou parceiro"></label>
-    <datalist id="caPesL">${nomes.slice(0, 3000).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    <label class="fc" style="margin:10px 0 4px"><input type="checkbox" id="caDre" checked><span>Entra no resultado (DRE) como receita</span></label>
-    <div class="sub" id="caDreT" style="margin:0"></div>
-    <div class="sub">O link vai com repasse de taxas: o cliente escolhe as parcelas e paga a taxa. Quando ele pagar, a cobrança fica paga sozinha e você recebe o aviso.</div>
+    <div id="caVenda">
+      <label class="fc" style="margin:6px 0 4px"><input type="checkbox" id="caDois"><span>Dividir em cartões</span></label>
+      <div id="caDoisC" hidden></div>
+    </div>
+    <div id="caDreB"><label class="fc" style="margin:10px 0 4px"><input type="checkbox" id="caDre" checked><span>Entra no resultado (DRE) como receita</span></label>
+    <div class="sub" id="caDreT" style="margin:0"></div></div>
+    <div class="sub" id="caInfo"></div>
     <button type="button" class="ac-prim" id="caGerar">Gerar o link</button><button type="button" class="ac-sec" data-x>Voltar</button>`);
   el.querySelectorAll('[data-x]').forEach(b => b.onclick = fechar);
-  const dre = el.querySelector('#caDre'), dreT = el.querySelector('#caDreT');
+  const q = (id) => el.querySelector('#' + id), dre = q('caDre');
   const marca = () => {
+    const venda = N.tipo === 'venda';
     el.querySelectorAll('#caTipo [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === N.tipo));
-    dre.disabled = N.tipo === 'reembolso'; if (N.tipo === 'reembolso') dre.checked = false;
-    dreT.textContent = N.tipo === 'reembolso' ? 'Reembolso devolve um gasto: fica fora do resultado.' : dre.checked ? 'Soma no DRE como "Outras receitas", no mês em que for pago.' : 'Fica fora do resultado.';
+    q('caAvulso').hidden = venda; q('caDreB').hidden = venda; q('caVenda').hidden = !venda; q('caDoisC').hidden = !(venda && N.dois);
+    q('caCardR').textContent = venda ? 'Card da venda' : 'Card (opcional)';
+    q('caDreT').textContent = dre.checked ? 'Soma no DRE como "Outras receitas", no mês em que for pago.' : 'Fica fora do resultado.';
+    // vários cartões: a pessoa digita cada um e o último fica com o resto
+    if (venda && N.dois) { q('caDoisC').innerHTML = VENDA.htmlCartoes(SC, numBR(q('caVal').value), 'cac', esc, brl2); VENDA.ligarCartoes(q('caDoisC'), SC, () => numBR(q('caVal').value), 'cac', brl2, marca); }
+    q('caInfo').textContent = venda
+      ? (N.dois ? 'Sai um link para cada cartão, com repasse de taxas: em cada cartão o cliente escolhe as parcelas. Cada pagamento dá baixa sozinho no card.' : 'O link vai com repasse de taxas: o cliente escolhe as parcelas e paga a taxa. Quando ele pagar, dá baixa sozinho no card, como o link gerado no próprio card.')
+      : 'O link vai com repasse de taxas: o cliente escolhe as parcelas e paga a taxa. Quando ele pagar, a cobrança fica paga sozinha e você recebe o aviso.' + (q('caCard').value.trim() ? ' Com card, o pagamento aparece no card e o aviso leva até ele.' : '');
+    q('caGerar').textContent = venda && N.dois ? `Gerar os ${SC.n} links` : 'Gerar o link';
   };
-  el.querySelectorAll('#caTipo [data-t]').forEach(b => b.onclick = () => { N.tipo = b.dataset.t; if (N.tipo === 'indicacao' || N.tipo === 'servico') dre.checked = true; if (N.tipo === 'outro') dre.checked = false; marca(); });
-  dre.onchange = marca; marca();
-  el.querySelector('#caGerar').onclick = async (ev) => {
-    const desc = el.querySelector('#caDesc').value.trim(), vtxt = el.querySelector('#caVal').value.trim();
-    const valor = Number(vtxt.includes(',') ? vtxt.replace(/\./g, '').replace(',', '.') : vtxt) || 0;
-    const pn = el.querySelector('#caPes').value.trim(), pes = pn ? (D.pessoas || []).find(p => String(p.nome || '').trim().toLowerCase() === pn.toLowerCase()) : null;
-    if (desc.length < 3) { aviso('Escreva a descrição.'); return; }
+  el.querySelectorAll('#caTipo [data-t]').forEach(b => b.onclick = () => { N.tipo = b.dataset.t; dre.checked = N.tipo === 'servico'; marca(); });
+  dre.onchange = marca; q('caDois').onchange = () => { N.dois = q('caDois').checked; marca(); };
+  q('caVal').addEventListener('input', () => { const e = q('cacResto'); if (e) e.textContent = `Cartão ${SC.n}: ${brl2(Math.max(VENDA.restoCartoes(SC, numBR(q('caVal').value)), 0))} (o resto)`; });
+  // escolheu o card: se "De quem" estiver vazio, vem a ficha do cliente do card
+  q('caCard').addEventListener('change', () => {
+    const r = cards.get(q('caCard').value.trim()), pi = q('caPes'), pf = r && caPessoa(r.pessoa_id);
+    if (pf && pf.nome && !pi.value.trim()) pi.value = pf.nome;
+    marca();
+  });
+  marca();
+  q('caGerar').onclick = async (ev) => {
+    const venda = N.tipo === 'venda', valor = Math.round(numBR(q('caVal').value) * 100) / 100;
+    const cn = q('caCard').value.trim(), card = cn ? cards.get(cn) : null;
+    if (venda && !cn) { aviso('Escolha o card da venda.'); return; }
+    if (cn && !card) { aviso('Não achei esse card. Escolha um da lista' + (venda ? '.' : ' ou deixe em branco.')); return; }
     if (!(valor >= 1)) { aviso('O valor precisa ser de pelo menos R$ 1,00.'); return; }
-    if (pn && !pes) { aviso('Não achei essa ficha. Escolha um nome da lista ou deixe em branco.'); return; }
-    const b = ev.currentTarget; b.disabled = true; b.textContent = 'Gerando o link...';
-    const { data, error } = await sb.functions.invoke('infinitepay', { body: { acao: 'avulsa_criar', tipo: N.tipo, descricao: desc, valor, pessoa_id: pes ? pes.id : null, entra_resultado: dre.checked } });
+    const b = ev.currentTarget, txtB = b.textContent;
+    let body, pes = null, desc = '';
+    if (venda) {
+      const vals = N.dois ? VENDA.valoresCartoes(SC, valor) : null;
+      if (N.dois && !vals) { aviso('Informe quanto vai em cada cartão. Cada um precisa de pelo menos R$ 1,00, e o último fica com o resto.'); return; }
+      desc = 'Viagem Maktub Go: ' + (card.cliente || '');
+      body = { acao: 'criar', origem: 'contas', atendimento_id: card.id, forma: 'cartao', ...(N.dois ? { valores: vals } : { valor }), descricao: desc };
+      pes = caPessoa(card.pessoa_id);
+    } else {
+      desc = q('caDesc').value.trim();
+      const pn = q('caPes').value.trim(); pes = pn ? (D.pessoas || []).find(p => String(p.nome || '').trim().toLowerCase() === pn.toLowerCase()) : null;
+      if (desc.length < 3) { aviso('Escreva a descrição.'); return; }
+      if (pn && !pes) { aviso('Não achei essa ficha. Escolha um nome da lista ou deixe em branco.'); return; }
+      body = { acao: 'avulsa_criar', tipo: N.tipo, descricao: desc, valor, pessoa_id: pes ? pes.id : null, ...(card ? { atendimento_id: card.id } : {}), entra_resultado: dre.checked };
+    }
+    b.disabled = true; b.textContent = 'Gerando...';
+    const { data, error } = await sb.functions.invoke('infinitepay', { body });
     let erro = data && data.erro;
     if (error && !erro) { try { erro = (await error.context.json()).erro; } catch (_) { erro = error.message; } }
-    if (erro || !data || !data.url) { aviso('Não gerou o link: ' + (erro || 'tente de novo.')); b.disabled = false; b.textContent = 'Gerar o link'; return; }
+    if (erro || !data || !data.url) { aviso('Não gerou o link: ' + (erro || 'tente de novo.')); b.disabled = false; b.textContent = txtB; return; }
+    if (venda) {
+      const L = Array.isArray(data.links) ? data.links : [{ url: data.url, cobranca: data.cobranca, valor }];
+      el.querySelector('.folha-caixa').innerHTML = `<div class="ac-ftit">${L.length > 1 ? `Os ${L.length} links foram gerados` : 'Link gerado'}</div>
+        <p class="ac-fl">Venda · <b>${brl2(valor)}</b><br>Card ${esc(caCardNome(card))}.${L.length > 1 ? '<br>' + L.map((l, i) => `Cartão ${i + 1}: ${brl2(l.valor)}`).join(' · ') : ''}</p>
+        ${L.map((l, i) => `<label class="fl"><span>${L.length > 1 ? 'Link do cartão ' + (i + 1) : 'Link de pagamento'}</span><input readonly value="${esc(l.url)}"></label>`).join('')}
+        <button type="button" class="ac-sec" data-cacop>Copiar a mensagem com ${L.length > 1 ? 'os links' : 'o link'}</button>
+        ${pes && pes.celular ? `<button type="button" class="ac-sec" data-cazap>Enviar pelo WhatsApp para ${esc(pes.nome || '')}</button>` : ''}
+        <button type="button" class="ac-sec" id="caAbreCard">Abrir o card</button><button type="button" class="ac-sec" data-x>Fechar</button>`;
+      const nome = String((pes && pes.nome) || card.cliente || '').split(' ')[0];
+      const txt = L.length > 1
+        ? `Oi${nome ? ', ' + nome : ''}! Segue o pagamento da sua viagem, ${brl2(valor)}, dividido em ${L.length} cartões. Em cada um, você escolhe em quantas vezes na hora de pagar, e as taxas do parcelamento entram no total.\n${L.map((l, i) => `Cartão ${i + 1}, ${brl2(l.valor)}:\n${l.url}`).join('\n')}`
+        : `Oi${nome ? ', ' + nome : ''}! Segue o link para o pagamento da sua viagem, ${brl2(valor)}. No cartão, você escolhe em quantas vezes na hora de pagar, e as taxas do parcelamento entram no total.\n${L[0].url}`;
+      const cp = el.querySelector('[data-cacop]'); cp.onclick = async () => { try { await navigator.clipboard.writeText(txt); aviso('Mensagem copiada. É só colar no WhatsApp.'); } catch (_) { aviso('O navegador não deixou copiar. Copie o link do campo.'); } };
+      const zp = el.querySelector('[data-cazap]'); if (zp) zp.onclick = () => { const l = zapLink(pes.celular, pes.nome, txt); if (l) window.open(l, '_blank'); else aviso('A ficha não tem um WhatsApp válido.'); };
+      el.querySelector('#caAbreCard').onclick = () => { fechar(); location.hash = '#reunioes/' + card.id; };
+      el.querySelectorAll('[data-x]').forEach(x => x.onclick = () => { fechar(); depois(); });
+      return;
+    }
     const c = { id: data.cobranca, tipo: N.tipo, descricao: desc, valor, pessoa_id: pes ? pes.id : null, link_url: data.url };
     el.querySelector('.folha-caixa').innerHTML = `<div class="ac-ftit">Link gerado</div>
-      <p class="ac-fl">${esc(caTipo(c.tipo))} · <b>${brl2(c.valor)}</b><br>${esc(c.descricao)}</p>${htmlLinkCa(c)}
+      <p class="ac-fl">${esc(caTipo(c.tipo))} · <b>${brl2(c.valor)}</b><br>${esc(c.descricao)}${card ? '<br>Ligada ao card ' + esc(caCardNome(card)) + '.' : ''}</p>${htmlLinkCa(c)}
       <button type="button" class="ac-sec" data-x>Fechar</button>`;
     el.querySelectorAll('[data-x]').forEach(x => x.onclick = () => { fechar(); depois(); });
     ligarLinkCa(el, c);
@@ -7636,17 +7710,18 @@ function folhaNovaCobranca(depois) {
 }
 // cobrança da lista: aberta (link, enviar, cancelar) ou paga (o que entrou e o recibo)
 function folhaCobranca(c, depois) {
-  const p = caPessoa(c.pessoa_id), paga = c.status === 'paga';
+  const p = caPessoa(c.pessoa_id), paga = c.status === 'paga', card = caCard(c.atendimento_id);
   const { el, fechar } = abrirFolhaCt(`<div class="ac-ftit">${esc(c.descricao)}</div>
-    <p class="ac-fl">${esc(caTipo(c.tipo))}${p ? ' · ' + esc(p.nome) : ''} · <b>${brl2(c.valor)}</b><br>Link gerado em ${dataBR(String(c.criado_em).slice(0, 10))}${nomeTime(c.criado_por) ? ' por ' + esc(nomeTime(c.criado_por)) : ''}.</p>
+    <p class="ac-fl">${esc(caTipo(c.tipo))}${p ? ' · ' + esc(p.nome) : ''} · <b>${brl2(c.valor)}</b><br>Link gerado em ${dataBR(String(c.criado_em).slice(0, 10))}${nomeTime(c.criado_por) ? ' por ' + esc(nomeTime(c.criado_por)) : ''}.${card ? '<br>Ligada ao card ' + esc(caCardNome(card)) + '.' : ''}</p>
     ${paga ? `<p class="ac-fl">Pago em ${dataBR(String(c.pago_em).slice(0, 10))}: o cliente pagou ${brl2(c.valor_pago)} ${c.forma_paga === 'pix' ? 'no Pix' : 'no cartão em ' + (c.parcelas || 1) + 'x'} e entrou <b>${brl2(c.entrou)}</b>.${c.taxa_com_maktub ? ' A taxa do cartão ficou com a Maktub.' : ''}</p>
       <p class="ac-fl" style="font-size:14px">${c.entra_resultado ? 'Soma no DRE como "Outras receitas".' : 'Fica fora do resultado.'}</p>
       ${c.recibo_url ? '<button type="button" class="ac-sec" id="caRec">Ver o recibo da InfinitePay</button>' : ''}`
     : `${htmlLinkCa(c)}<button type="button" class="ac-sec" id="caCanc">Cancelar a cobrança</button>`}
-    <button type="button" class="ac-sec" data-x>Voltar</button>`);
+    ${card ? '<button type="button" class="ac-sec" id="caAbreCard">Abrir o card</button>' : ''}<button type="button" class="ac-sec" data-x>Voltar</button>`);
   el.querySelectorAll('[data-x]').forEach(b => b.onclick = fechar);
   if (!paga) ligarLinkCa(el, c);
   const rc = el.querySelector('#caRec'); if (rc) rc.onclick = () => window.open(c.recibo_url, '_blank');
+  const ac = el.querySelector('#caAbreCard'); if (ac) ac.onclick = () => { fechar(); location.hash = '#reunioes/' + card.id; };
   const cc = el.querySelector('#caCanc'); if (cc) cc.onclick = async () => {
     fechar();
     if (!await confirmarFolha('Cancelar esta cobrança?', [`${esc(c.descricao)} · ${brl2(c.valor)}.`, 'Ela sai da lista. O link não é cancelado na InfinitePay: se o cliente pagar mesmo assim, o pagamento entra e a administração é avisada.'], 'Cancelar a cobrança', true, 'Voltar')) return;
