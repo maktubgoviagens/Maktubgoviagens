@@ -107,16 +107,20 @@ export function folhaFechar(X, o) {
         ${livres().length ? `<div class="lin fch-tot"><span>Entra na conta (vai para a planilha)</span><b>${X.brl2(totalVenda())}</b></div>` : ''}</div>`;
     }
 
-    function htmlItem(x, i, ks) {
+    // fase 4: a folha em passos. "serv" = valor, custo e onde comprou; "voo" = localizador, datas e horários
+    const KSV = new Set(['localizador', 'voos']);
+    const ksDa = (ks, parte) => new Set([...ks].filter(k => parte === 'voo' ? KSV.has(k) : !KSV.has(k)));
+    function htmlItem(x, i, ks0, parte = 'serv') {
+      const ks = ksDa(ks0, parte); if (!ks.size && !(parte === 'serv' && x.grupo)) return '';
       const milhas = V.usaMilhas(x), voo = V.ehVoo(x), cli = V.ehCliente(x), h = [];
       const sug = x.custo_dia != null && x.custo_dia !== '' ? +x.custo_dia : null;
-      if (podeDividir(x)) h.push(`<label class="fc" style="margin:0 0 8px"><input type="checkbox" data-fbl="${i}"><span>Ida e volta com fornecedores diferentes</span></label>${x.sugere_blocos ? '<div class="sub" style="margin:-4px 0 8px">A ida e a volta estão em companhias diferentes. Se cada uma foi comprada com um fornecedor, ligue esta opção.</div>' : ''}`);
+      if (parte === 'serv' && podeDividir(x)) h.push(`<label class="fc" style="margin:0 0 8px"><input type="checkbox" data-fbl="${i}"><span>Ida e volta com fornecedores diferentes</span></label>${x.sugere_blocos ? '<div class="sub" style="margin:-4px 0 8px">A ida e a volta estão em companhias diferentes. Se cada uma foi comprada com um fornecedor, ligue esta opção.</div>' : ''}`);
       if (ks.has('venda')) h.push(inp(`data-it="${i}" data-k="venda" inputmode="decimal" placeholder="0,00"`, 'Valor de venda (R$)', x.venda));
-      if (x.grupo) {
+      if (x.grupo && parte === 'serv') {
         h.push(`<div class="duas-col">${inp(`data-it="${i}" data-k="cia_emissora" autocomplete="off" placeholder="Gol"`, 'Companhia', x.cia_emissora)}<div></div></div>`);
         h.push(`<div class="fch-rot">Forma de compra</div><div class="seg-2x2">${seg(`data-compra="${i}"`, V.COMPRAS.map(([v, l]) => [v, l]), V.compraDe(x))}</div>`);
       }
-      if (cli) {
+      if (parte === 'voo') { /* só localizador e voos, abaixo */ } else if (cli) {
         if (ks.has('programa')) h.push(inp(`data-it="${i}" data-k="programa" autocomplete="off"`, 'Programa', x.programa));
         if (ks.has('milhas')) h.push(inp(`data-it="${i}" data-k="milhas" inputmode="numeric"`, 'Milhas usadas', x.milhas));
       } else {
@@ -147,8 +151,9 @@ export function folhaFechar(X, o) {
           h.push('<div class="sub">O horário de saída é o local do aeroporto. É dele que sai o aviso de check-in.</div>');
         }
       }
-      if (x.grupo) h.push(`<div class="sub" data-parte="${i}">${parteTxt(x)}</div>`);
-      return `${x.grupo && V.blocosDe(IT, x.grupo)[0] === x ? htmlGrupo(x.grupo) : ''}<div class="fch-bl"><div class="fch-sec">${esc(x.grupo ? (V.PARTES[x.parte] || '') + (x.origem || x.destino ? ` · ${up(x.origem)} → ${up(x.destino)}` : '') : titItem(x))}</div>${h.join('')}</div>`;
+      if (x.grupo && parte === 'serv') h.push(`<div class="sub" data-parte="${i}">${parteTxt(x)}</div>`);
+      if (!h.length) return '';
+      return `${parte === 'serv' && x.grupo && V.blocosDe(IT, x.grupo)[0] === x ? htmlGrupo(x.grupo) : ''}<div class="fch-bl"><div class="fch-sec">${esc(x.grupo ? (V.PARTES[x.parte] || '') + (x.origem || x.destino ? ` · ${up(x.origem)} → ${up(x.destino)}` : '') : titItem(x))}</div>${h.join('')}</div>`;
     }
     const parteTxt = (x) => `Custo ${X.brl2(V.custoDe(x))} · parte do valor ${X.brl2(+x.venda || 0)}`;
     // topo do grupo: desligar e, quando o valor ainda não veio, o valor de venda da passagem inteira
@@ -209,18 +214,26 @@ export function folhaFechar(X, o) {
         ${aplicada && L.length ? `<button type="button" class="fch-link" id="fchEd">${editando ? 'Pronto' : 'Editar o que veio da cotação'}</button>` : ''}</div>`;
     }
 
+    // fase 4: até três passos (Serviços, Voos e Pagamento), só os que têm algo a preencher
+    const ROT_P = { serv: 'Serviços', voo: 'Voos', pag: 'Pagamento' };
+    let passo = 0;
+    const itensDa = (parte) => IT.filter(x => porItem.has(x)).map(x => htmlItem(x, IT.indexOf(x), porItem.get(x), parte)).join('');
+    const partes = () => { const L = [], cot = htmlCot(), sv = itensDa('serv'), vo = itensDa('voo'), pg = htmlPag();
+      if (cot || sv) L.push(['serv', cot + sv]); if (vo) L.push(['voo', vo]); if (pg) L.push(['pag', pg]); return L; };
+    const parteDaFalta = (p) => p.i < 0 ? 'pag' : KSV.has(p.k) ? 'voo' : 'serv';
     function desenha(msg) {
-      const forn = X.fornecedores ? X.fornecedores() : [];
-      caixa.innerHTML = `<div class="ac-ftit" id="fchTit">${esc(o.titulo || 'Fechar venda')}${card.cliente ? ' · ' + esc(card.cliente) : ''}</div>
-        <p class="ac-fl">${o.intro ? esc(o.intro) : (cotAtual() || R.ops.length ? 'Confira o que veio da cotação e complete o que falta para lançar.' : 'Falta só isto para lançar.') + ' O resto (passageiros, CPF, bagagem, print) dá para completar depois, na conferência.'}</p>
+      const forn = X.fornecedores ? X.fornecedores() : [], P = partes(); if (passo > P.length - 1) passo = Math.max(0, P.length - 1);
+      const ult = passo >= P.length - 1, [k, html] = P[passo] || ['serv', ''];
+      caixa.innerHTML = `<div class="ac-ftit" id="fchTit">${esc(o.titulo || 'Lançar venda')}${card.cliente ? ' · ' + esc(card.cliente) : ''}</div>
+        ${P.length > 1 ? `<div class="fch-passos" aria-label="Passo ${passo + 1} de ${P.length}">${P.map(([q], j) => `<span class="${j === passo ? 'on' : j < passo ? 'feito' : ''}"><i>${j < passo ? '✓' : j + 1}</i>${ROT_P[q]}</span>`).join('')}</div>` : ''}
+        ${passo === 0 ? `<p class="ac-fl">${o.intro ? esc(o.intro) : (cotAtual() || R.ops.length ? 'Confira o que veio da cotação e complete o que falta para lançar.' : 'Falta só isto para lançar.') + ' O resto (passageiros, CPF, bagagem, print) dá para completar depois, na conferência.'}</p>` : ''}
         <datalist id="fchForn">${forn.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-        ${htmlCot()}
-        ${htmlPag()}
-        ${IT.filter(x => porItem.has(x)).map(x => htmlItem(x, IT.indexOf(x), porItem.get(x))).join('')}
+        ${html}
         <div class="fch-msg" role="alert">${msg ? esc(msg) : ''}</div>
-        <button type="button" class="ac-prim" id="fchOk">${esc(o.botao || 'Fechar venda')}</button>
-        <button type="button" class="ac-sec" id="fchVolta">${esc(o.voltar || 'Voltar sem fechar')}</button>`;
-      liga();
+        <button type="button" class="ac-prim" id="fchOk">${ult ? esc(o.botao || 'Lançar venda') : 'Próximo: ' + ROT_P[P[passo + 1][0]]}</button>
+        <button type="button" class="ac-sec" id="fchVolta">${passo > 0 ? 'Voltar' : esc(o.voltar || 'Voltar sem lançar')}</button>`;
+      caixa.dataset.parte = k; liga();
+      if (msg || passo) caixa.scrollTop = 0;
     }
     // atualiza só o que depende da conta (sem redesenhar: o teclado não fecha e a tela não pula)
     const conta = () => {
@@ -310,10 +323,16 @@ export function folhaFechar(X, o) {
         const [i, k, c] = e.dataset.cv.split('|');
         e.oninput = () => { const v = IT[+i].voos[+k]; v[c] = c === 'o' || c === 'd' ? up(e.value) : e.value; };
       });
-      caixa.querySelector('#fchVolta').onclick = () => sair(false);
+      caixa.querySelector('#fchVolta').onclick = () => { if (passo > 0) { passo--; desenha(); } else sair(false); };
       caixa.querySelector('#fchOk').onclick = () => {
+        const P = partes();
+        if (passo < P.length - 1) { passo++; desenha(); return; }
         const f = V.pendenciasMinimo({ itens: IT, fech: F });
-        if (f.length) { desenha('Ainda falta: ' + f.join('; ') + '.'); const m = caixa.querySelector('.fch-msg'); if (m) m.scrollIntoView({ block: 'center' }); return; }
+        if (f.length) {
+          // leva ao primeiro passo que ainda tem falta
+          const pf = V.faltasMinimo({ itens: IT, fech: F }).map(parteDaFalta), j = P.findIndex(([q]) => pf.includes(q)); if (j >= 0) passo = j;
+          desenha('Ainda falta: ' + f.join('; ') + '.'); const m = caixa.querySelector('.fch-msg'); if (m) m.scrollIntoView({ block: 'center' }); return;
+        }
         sair(true);
       };
     }
