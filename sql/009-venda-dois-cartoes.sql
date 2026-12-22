@@ -1,10 +1,10 @@
--- 009. Venda dividida em 2 cartões (links da InfinitePay do mesmo card que somam)
+-- 009. Venda dividida em vários cartões, de 2 a 5 (links da InfinitePay do mesmo card que somam)
 --
 -- O que faz (só acréscimo):
 --   - vendas_cobrancas ganha a coluna grupo (vazia nos links de sempre). Nenhum registro muda.
 --   - a função venda_pagamento_confirmar é refeita com a mesma regra do 006 e mais isto:
 --       * os links do mesmo grupo somam: total pago e taxa do card são do grupo inteiro;
---       * enquanto o outro cartão não for pago, o aviso diz "falta o outro cartão" (e não "pagou a menos");
+--       * enquanto faltar cartão, o aviso diz quantos faltam (e não "pagou a menos");
 --       * todos os pagamentos ficam guardados no card (pagos_infinitepay), não só o último.
 -- Depende do SQL 006.
 -- Para voltar atrás: rode o sql/009-desfazer.sql.
@@ -48,8 +48,8 @@ begin
          valor_pago = p_valor_pago, parcelas_pagas = n, forma_paga = p_forma, recibo_url = p_recibo
    where id = c.id;
 
-  -- 2 cartões (sql/009): os links do mesmo grupo somam. O total pago e a taxa do card são do grupo inteiro
-  -- e, enquanto o outro link não for pago, o aviso diz que falta o outro cartão (não é "pagou a menos").
+  -- vários cartões (sql/009): os links do mesmo grupo somam. O total pago e a taxa do card são do grupo inteiro
+  -- e, enquanto faltar link do grupo, o aviso diz quantos cartões faltam (não é "pagou a menos").
   if c.grupo is not null then
     select coalesce(sum(valor_pago), 0), coalesce(sum(valor), 0) into g_pago, g_valor
       from public.vendas_cobrancas where grupo = c.grupo and status = 'paga';
@@ -118,7 +118,8 @@ begin
   detalhe := case situacao
     when 'confere' then 'Valor confere: a venda foi quitada em Contas a receber.'
     when 'menor' then 'Lançado em Contas a receber. Ainda faltam ' || public.brl(falta_total - entra) || ' nesta venda.'
-                      || case when g_abertos > 0 then ' O outro cartão ainda não foi pago.' else '' end
+                      || case when g_abertos = 1 then ' O outro cartão ainda não foi pago.'
+                              when g_abertos > 1 then ' Faltam ' || g_abertos || ' cartões.' else '' end
     when 'maior' then 'Entrou ' || public.brl(entra - falta_total) || ' a mais do que faltava receber. A venda foi quitada e a sobra não foi lançada: confira.'
     else 'A venda ainda não está na planilha. Ao fechar a venda no card, ela vai como paga.' end;
   if absorveu then
@@ -182,12 +183,14 @@ begin
           || ' e entrou ' || public.brl(entra) || '. ' || detalhe || case when tudo then ' Conferido sozinho.' else '' end,
           'InfinitePay (automático)', 'card');
 
-  perform public.avisar_pessoa(quem, 'pagamento', case when g_abertos > 0 then 'Venda paga, falta o outro cartão: ' else 'Venda paga: ' end || nome || ', ' || public.brl(entra) || ', ' || forma_txt,
+  perform public.avisar_pessoa(quem, 'pagamento', case when g_abertos = 1 then 'Venda paga, falta o outro cartão: '
+                                                    when g_abertos > 1 then 'Venda paga, faltam ' || g_abertos || ' cartões: ' else 'Venda paga: ' end || nome || ', ' || public.brl(entra) || ', ' || forma_txt,
     detalhe || case when c.forma = 'pix_cartao' then ' O Pix continua para conferir.' else '' end,
     link_card, 'vl-pago:' || c.id);
   perform public.avisar('pagamento',
     case when absorveu then 'Conferir: a taxa ficou com a Maktub: ' when situacao = 'maior' then 'Conferir: pagou a mais: '
-         when g_abertos > 0 then 'Venda paga, falta o outro cartão: '
+         when g_abertos = 1 then 'Venda paga, falta o outro cartão: '
+         when g_abertos > 1 then 'Venda paga, faltam ' || g_abertos || ' cartões: '
          when situacao = 'menor' and c.forma = 'cartao' then 'Conferir: pagou a menos: ' else 'Venda paga: ' end
       || nome || ', ' || public.brl(entra) || ', ' || forma_txt,
     'Confirmado pela InfinitePay. ' || detalhe, link_card, 'vl-pago-adm:' || c.id);

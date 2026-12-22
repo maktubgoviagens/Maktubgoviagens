@@ -4,7 +4,7 @@
 //   criar { atendimento_id, forma: 'cartao' | 'pix_cartao', valor, parcelas?, descricao? } -> { url, cobranca }
 //     O link vai com o valor que entra na conta (o do Pix) e com repasse de taxas: o cliente escolhe as parcelas ao pagar.
 //     Um link novo no mesmo card marca o anterior como substituído (o link antigo não é cancelado na InfinitePay).
-//     Venda em 2 cartões (sql/009): valores: [v1, v2] gera 2 links do mesmo grupo -> { url, cobranca, links: [{ url, cobranca, valor }] }.
+//     Venda em vários cartões (sql/009): valores: [v1, ..., v5] gera um link por cartão, do mesmo grupo -> { url, cobranca, links: [{ url, cobranca, valor }] }.
 //     Também pode ser chamada de Contas a receber (cobrança tipo Venda), por quem tem o Comercial ou o Financeiro.
 // Ações de Contas a receber (com o login: administração ou quem tem o Financeiro). Precisa do sql/007-cobrancas-avulsas.sql.
 //   avulsa_criar { tipo: 'servico' | 'outro' (reembolso e indicacao ficaram só para o que já existe), descricao, valor, pessoa_id?, atendimento_id?, entra_resultado } -> { url, cobranca }
@@ -81,9 +81,9 @@ async function criar(eu: { id: string }, b: Obj) {
   const forma = String(b.forma || '');
   if (!['cartao', 'pix_cartao'].includes(forma)) throw new Error('O link é para Cartão ou Pix + Cartão.');
   const r2 = (v: unknown) => Math.round(Number(v) * 100) / 100;
-  // um link, ou 2 links do mesmo grupo quando o cliente divide em 2 cartões
+  // um link, ou um link por cartão (2 a 5), do mesmo grupo, quando o cliente divide a venda
   const valores = Array.isArray(b.valores) ? b.valores.map(r2) : [r2(b.valor)];
-  if (valores.length < 1 || valores.length > 2) throw new Error('A venda vai em 1 ou 2 cartões.');
+  if (valores.length < 1 || valores.length > 5) throw new Error('A venda vai em 1 a 5 cartões.');
   if (valores.some(v => !(v >= 1))) throw new Error('O valor de cada link precisa ser de pelo menos R$ 1,00.');
   if (valores.reduce((t, v) => t + v, 0) > 500000) throw new Error('Valor acima do limite do link. Confira.');
   const parcelas = Number.isInteger(+b.parcelas) && +b.parcelas >= 1 && +b.parcelas <= 12 ? +b.parcelas : null;
@@ -110,7 +110,7 @@ async function criar(eu: { id: string }, b: Obj) {
   // os links anteriores do mesmo card deixam de valer para os lembretes (se forem pagos, o pagamento entra igual)
   await db.from('vendas_cobrancas').update({ status: 'substituida' }).eq('atendimento_id', a.id).eq('status', 'aberta').not('id', 'in', '(' + links.map(l => l.cobranca).join(',') + ')');
   if (b.origem === 'contas') {
-    await db.from('atendimento_anotacoes').insert({ atendimento_id: a.id, texto: (grupo ? '2 links da InfinitePay gerados' : 'Link da InfinitePay gerado') + ' em Contas a receber: ' + links.map(l => l.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })).join(' + ') + '. Quando o cliente pagar, entra aqui sozinho.', autor_id: eu.id, autor_rotulo: 'InfinitePay', origem: 'card' });
+    await db.from('atendimento_anotacoes').insert({ atendimento_id: a.id, texto: (grupo ? links.length + ' links da InfinitePay gerados' : 'Link da InfinitePay gerado') + ' em Contas a receber: ' + links.map(l => l.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })).join(' + ') + '. Quando o cliente pagar, entra aqui sozinho.', autor_id: eu.id, autor_rotulo: 'InfinitePay', origem: 'card' });
   }
   return { url: links[0].url, cobranca: links[0].cobranca, links, com_chave: !!CHAVE };
 }

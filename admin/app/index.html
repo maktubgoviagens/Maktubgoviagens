@@ -1497,7 +1497,7 @@ import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
 import * as COT from '/admin/app/cotador.js?v=66';
 import { ligarBuscaAero } from '/admin/app/cot-colar.js?v=6';
-import * as VENDA from '/admin/app/venda.js?v=47';
+import * as VENDA from '/admin/app/venda.js?v=48';
 import * as FCH from '/admin/app/fechou.js?v=5';
 import * as CONF from '/admin/app/conferencia.js?v=6';
 import * as ATV from '/admin/app/atividades.js?v=3';
@@ -7605,11 +7605,11 @@ function ligarLinkCa(el, c) {
   const cp = el.querySelector('[data-cacop]'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(txt); aviso('Mensagem copiada. É só colar no WhatsApp.'); } catch (_) { aviso('O navegador não deixou copiar. Copie o link do campo.'); } };
   const zp = el.querySelector('[data-cazap]'); if (zp) zp.onclick = () => { const l = zapLink(p.celular, p.nome, txt); if (l) window.open(l, '_blank'); else aviso('A ficha não tem um WhatsApp válido.'); };
 }
-// nova cobrança pela InfinitePay: venda (do card, em 1 ou 2 cartões, dá baixa sozinha no card) ou serviço avulso e outro
+// nova cobrança pela InfinitePay: venda (do card, em 1 a 5 cartões, dá baixa sozinha no card) ou serviço avulso e outro
 const CA_TIPOS_NOVA = [['venda', 'Venda'], ['servico', 'Serviço avulso'], ['outro', 'Outro']];
 const numBR = (t) => { t = String(t || '').trim(); return Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t) || 0; };
 function folhaNovaCobranca(depois) {
-  const N = { tipo: 'venda', dre: true, dois: false };
+  const N = { tipo: 'venda', dre: true, dois: false }, SC = { n: 2, vals: [] };
   const nomes = (D.pessoas || []).filter(p => !p.arquivado_em).map(p => p.nome).filter(Boolean);
   const cards = new Map(); (D.reunioes || []).forEach(r => { const k = caCardNome(r); if (!cards.has(k)) cards.set(k, r); });
   const { el, fechar } = abrirFolhaCt(`<div class="ac-ftit">Nova cobrança pela InfinitePay</div>
@@ -7624,8 +7624,8 @@ function folhaNovaCobranca(depois) {
     </div>
     <label class="fl"><span>Valor que entra na conta (R$)</span><input id="caVal" inputmode="decimal" placeholder="0,00"></label>
     <div id="caVenda">
-      <label class="fc" style="margin:6px 0 4px"><input type="checkbox" id="caDois"><span>Dividir em 2 cartões</span></label>
-      <div id="caDoisC" hidden><div class="duas-col"><label class="fl"><span>1º cartão (entra na conta)</span><input id="caV1" inputmode="decimal" placeholder="0,00"></label><div class="sub" id="caV2" style="align-self:end;margin:0 0 12px"></div></div></div>
+      <label class="fc" style="margin:6px 0 4px"><input type="checkbox" id="caDois"><span>Dividir em cartões</span></label>
+      <div id="caDoisC" hidden></div>
     </div>
     <div id="caDreB"><label class="fc" style="margin:10px 0 4px"><input type="checkbox" id="caDre" checked><span>Entra no resultado (DRE) como receita</span></label>
     <div class="sub" id="caDreT" style="margin:0"></div></div>
@@ -7639,16 +7639,16 @@ function folhaNovaCobranca(depois) {
     q('caAvulso').hidden = venda; q('caDreB').hidden = venda; q('caVenda').hidden = !venda; q('caDoisC').hidden = !(venda && N.dois);
     q('caCardR').textContent = venda ? 'Card da venda' : 'Card (opcional)';
     q('caDreT').textContent = dre.checked ? 'Soma no DRE como "Outras receitas", no mês em que for pago.' : 'Fica fora do resultado.';
-    const v2 = numBR(q('caVal').value) - numBR(q('caV1').value);
-    q('caV2').textContent = '2º cartão: ' + brl2(Math.max(Math.round(v2 * 100) / 100, 0));
+    // vários cartões: a pessoa digita cada um e o último fica com o resto
+    if (venda && N.dois) { q('caDoisC').innerHTML = VENDA.htmlCartoes(SC, numBR(q('caVal').value), 'cac', esc, brl2); VENDA.ligarCartoes(q('caDoisC'), SC, () => numBR(q('caVal').value), 'cac', brl2, marca); }
     q('caInfo').textContent = venda
-      ? (N.dois ? 'Saem 2 links com repasse de taxas: em cada cartão o cliente escolhe as parcelas. Cada pagamento dá baixa sozinho no card.' : 'O link vai com repasse de taxas: o cliente escolhe as parcelas e paga a taxa. Quando ele pagar, dá baixa sozinho no card, como o link gerado no próprio card.')
+      ? (N.dois ? 'Sai um link para cada cartão, com repasse de taxas: em cada cartão o cliente escolhe as parcelas. Cada pagamento dá baixa sozinho no card.' : 'O link vai com repasse de taxas: o cliente escolhe as parcelas e paga a taxa. Quando ele pagar, dá baixa sozinho no card, como o link gerado no próprio card.')
       : 'O link vai com repasse de taxas: o cliente escolhe as parcelas e paga a taxa. Quando ele pagar, a cobrança fica paga sozinha e você recebe o aviso.' + (q('caCard').value.trim() ? ' Com card, o pagamento aparece no card e o aviso leva até ele.' : '');
-    q('caGerar').textContent = venda && N.dois ? 'Gerar os 2 links' : 'Gerar o link';
+    q('caGerar').textContent = venda && N.dois ? `Gerar os ${SC.n} links` : 'Gerar o link';
   };
   el.querySelectorAll('#caTipo [data-t]').forEach(b => b.onclick = () => { N.tipo = b.dataset.t; dre.checked = N.tipo === 'servico'; marca(); });
   dre.onchange = marca; q('caDois').onchange = () => { N.dois = q('caDois').checked; marca(); };
-  ['caVal', 'caV1'].forEach(id => q(id).addEventListener('input', marca));
+  q('caVal').addEventListener('input', () => { const e = q('cacResto'); if (e) e.textContent = `Cartão ${SC.n}: ${brl2(Math.max(VENDA.restoCartoes(SC, numBR(q('caVal').value)), 0))} (o resto)`; });
   // escolheu o card: se "De quem" estiver vazio, vem a ficha do cliente do card
   q('caCard').addEventListener('change', () => {
     const r = cards.get(q('caCard').value.trim()), pi = q('caPes'), pf = r && caPessoa(r.pessoa_id);
@@ -7665,10 +7665,10 @@ function folhaNovaCobranca(depois) {
     const b = ev.currentTarget, txtB = b.textContent;
     let body, pes = null, desc = '';
     if (venda) {
-      const v1 = Math.round(numBR(q('caV1').value) * 100) / 100, v2 = Math.round((valor - v1) * 100) / 100;
-      if (N.dois && !(v1 >= 1 && v2 >= 1)) { aviso('Informe quanto vai no 1º cartão. Cada cartão precisa de pelo menos R$ 1,00.'); return; }
+      const vals = N.dois ? VENDA.valoresCartoes(SC, valor) : null;
+      if (N.dois && !vals) { aviso('Informe quanto vai em cada cartão. Cada um precisa de pelo menos R$ 1,00, e o último fica com o resto.'); return; }
       desc = 'Viagem Maktub Go: ' + (card.cliente || '');
-      body = { acao: 'criar', origem: 'contas', atendimento_id: card.id, forma: 'cartao', ...(N.dois ? { valores: [v1, v2] } : { valor }), descricao: desc };
+      body = { acao: 'criar', origem: 'contas', atendimento_id: card.id, forma: 'cartao', ...(N.dois ? { valores: vals } : { valor }), descricao: desc };
       pes = caPessoa(card.pessoa_id);
     } else {
       desc = q('caDesc').value.trim();
@@ -7684,7 +7684,7 @@ function folhaNovaCobranca(depois) {
     if (erro || !data || !data.url) { aviso('Não gerou o link: ' + (erro || 'tente de novo.')); b.disabled = false; b.textContent = txtB; return; }
     if (venda) {
       const L = Array.isArray(data.links) ? data.links : [{ url: data.url, cobranca: data.cobranca, valor }];
-      el.querySelector('.folha-caixa').innerHTML = `<div class="ac-ftit">${L.length > 1 ? 'Os 2 links foram gerados' : 'Link gerado'}</div>
+      el.querySelector('.folha-caixa').innerHTML = `<div class="ac-ftit">${L.length > 1 ? `Os ${L.length} links foram gerados` : 'Link gerado'}</div>
         <p class="ac-fl">Venda · <b>${brl2(valor)}</b><br>Card ${esc(caCardNome(card))}.${L.length > 1 ? '<br>' + L.map((l, i) => `Cartão ${i + 1}: ${brl2(l.valor)}`).join(' · ') : ''}</p>
         ${L.map((l, i) => `<label class="fl"><span>${L.length > 1 ? 'Link do cartão ' + (i + 1) : 'Link de pagamento'}</span><input readonly value="${esc(l.url)}"></label>`).join('')}
         <button type="button" class="ac-sec" data-cacop>Copiar a mensagem com ${L.length > 1 ? 'os links' : 'o link'}</button>
@@ -7692,7 +7692,7 @@ function folhaNovaCobranca(depois) {
         <button type="button" class="ac-sec" id="caAbreCard">Abrir o card</button><button type="button" class="ac-sec" data-x>Fechar</button>`;
       const nome = String((pes && pes.nome) || card.cliente || '').split(' ')[0];
       const txt = L.length > 1
-        ? `Oi${nome ? ', ' + nome : ''}! Segue o pagamento da sua viagem, ${brl2(valor)}, dividido em 2 cartões. Em cada um, você escolhe em quantas vezes na hora de pagar, e as taxas do parcelamento entram no total.\n${L.map((l, i) => `Cartão ${i + 1}, ${brl2(l.valor)}:\n${l.url}`).join('\n')}`
+        ? `Oi${nome ? ', ' + nome : ''}! Segue o pagamento da sua viagem, ${brl2(valor)}, dividido em ${L.length} cartões. Em cada um, você escolhe em quantas vezes na hora de pagar, e as taxas do parcelamento entram no total.\n${L.map((l, i) => `Cartão ${i + 1}, ${brl2(l.valor)}:\n${l.url}`).join('\n')}`
         : `Oi${nome ? ', ' + nome : ''}! Segue o link para o pagamento da sua viagem, ${brl2(valor)}. No cartão, você escolhe em quantas vezes na hora de pagar, e as taxas do parcelamento entram no total.\n${L[0].url}`;
       const cp = el.querySelector('[data-cacop]'); cp.onclick = async () => { try { await navigator.clipboard.writeText(txt); aviso('Mensagem copiada. É só colar no WhatsApp.'); } catch (_) { aviso('O navegador não deixou copiar. Copie o link do campo.'); } };
       const zp = el.querySelector('[data-cazap]'); if (zp) zp.onclick = () => { const l = zapLink(pes.celular, pes.nome, txt); if (l) window.open(l, '_blank'); else aviso('A ficha não tem um WhatsApp válido.'); };
