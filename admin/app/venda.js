@@ -395,7 +395,7 @@ function htmlItem(X, x, i, ctx) {
   let det = ref ? `<div class="sub" style="margin:0 0 6px">${ref}</div>` : '';
   if (ehVoo(x)) {
     // print da emissão (bilhete, e-mail da companhia, tela do programa): a IA preenche o que ainda estiver vazio
-    det += `<div class="botoes4" style="margin:2px 0 4px"><button type="button" class="sec" data-lercola="${i}">Colar print da emissão</button><label class="sec" style="display:block;text-align:center;cursor:pointer;padding:10px">Escolher da galeria<input type="file" accept="image/*" multiple data-lerarq="${i}" style="display:none"></label></div>
+    det += `<div class="botoes4" style="margin:2px 0 4px"><button type="button" class="sec" data-lercola="${i}">Colar print da emissão</button><label class="sec" style="display:block;text-align:center;cursor:pointer;padding:10px">Escolher print ou PDF<input type="file" accept="image/*,application/pdf" multiple data-lerarq="${i}" style="display:none"></label></div>
       <div class="sub" style="margin:0 0 8px">${x.lido_em ? 'Preenchido pelo print. Confira cada campo.' + (x.lido_obs ? ' ' + X.esc(x.lido_obs) : '') : 'O print da emissão preenche localizador, companhia, datas, saída e chegada de cada voo e passageiros' + (usaMilhas(x) ? ', milhas e taxas' : '') + '. Só o que estiver vazio.'}</div>`;
     det += `${x.grupo ? '' : `<div class="sub" style="margin:6px 0 0">Trecho</div>${seg('tipo_trecho', i, [['iv', 'Ida e volta'], ['ida', 'Só ida'], ['multi', 'Várias cidades']], x.tipo_trecho || ctx.tipoPadrao)}${htmlInterruptor(X, x, i, trava, ctx)}`}
       ${dupla(inp(X, 'origem', i, 'Origem', x.origem, 's', 'maxlength="40" placeholder="Cidade ou código" data-aero="cod" autocomplete="off"'), inp(X, 'destino', i, 'Destino', x.destino, 's', 'maxlength="40" placeholder="Cidade ou código" data-aero="cod" autocomplete="off"'))}
@@ -455,7 +455,7 @@ function htmlCliente(X, x, i, ctx) {
       <div class="botoes4" style="margin-top:8px">${mudou ? `<button type="button" class="zap" data-clatual="${i}">Atualizar na Gestão</button>` : ''}${ctx.verFicha ? `<button type="button" class="sec" data-clficha="${i}">Ver na ficha</button>` : ''}<button type="button" class="sec" data-clcanc="${i}">Cancelar esta emissão</button></div></div>` : '';
   const det = `${seg('pago_em', i, [['milhas', 'Milhas'], ['pagante', 'Comprado em dinheiro'], ['cliente_gestao', 'Milhas do cliente da Gestão']], 'cliente_gestao')}
     <div class="config" style="margin:6px 0 8px"><b>Milhas de ${X.esc(nome)} · Gestão</b><br>Não é venda: fica fora de metas, comissão e planilha. Ao fechar, entra sozinho no Uso de milhas da ficha da Gestão e o voo vai para o check-in.</div>
-    ${canc ? '' : `<div class="botoes4" style="margin:2px 0 4px"><button type="button" class="zap" data-lercola="${i}">Colar print da emissão</button><label class="sec" style="display:block;text-align:center;cursor:pointer;padding:10px">Escolher da galeria<input type="file" accept="image/*" multiple data-lerarq="${i}" style="display:none"></label></div>
+    ${canc ? '' : `<div class="botoes4" style="margin:2px 0 4px"><button type="button" class="zap" data-lercola="${i}">Colar print da emissão</button><label class="sec" style="display:block;text-align:center;cursor:pointer;padding:10px">Escolher print ou PDF<input type="file" accept="image/*,application/pdf" multiple data-lerarq="${i}" style="display:none"></label></div>
     <div class="sub" style="margin:0 0 8px">${x.lido_em ? 'Preenchido pelo print. Confira cada campo.' + (x.lido_obs ? ' ' + X.esc(x.lido_obs) : '') : 'O print da emissão preenche voos, localizador, passageiros, programa, milhas e taxas. No computador, Ctrl+V também lê.'}</div>`}
     <datalist id="dlProgG${i}">${progs.map(p => `<option value="${X.esc(p.programa)}">`).join('')}</datalist>
     ${dupla(inp(X, 'data_emissao', i, 'Data da emissão', x.data_emissao, 'd', dis), t('programa', 'Programa', x.programa, `list="dlProgG${i}" autocomplete="off"`))}
@@ -960,6 +960,23 @@ export async function juntarPagoIP(X, id, F) {
 }
 
 // bloco do fechamento: pagamento, link, comprovante, conferência do financeiro
+// fase 7: lê os comprovantes do fechamento (função ler-comprovante) e marca conferido só quando todas as checagens batem.
+// Qualquer dúvida (valor diferente, recebedor que não parece a Maktub, agendamento, data longe) deixa para a pessoa conferir.
+async function conferirPelaLeitura(X, F, id, desenha) {
+  if (!id || !F.comprovante || F.conferido) return;
+  const arquivos = [F.comprovante, ...comprovantesMais(F)].filter(p => /^comprovante\//.test(String(p || '')));
+  if (!arquivos.length) return;
+  const chave = arquivos.join('|');
+  let d = null;
+  try { ({ data: d } = await X.sb.functions.invoke('ler-comprovante', { body: { atendimento_id: id, arquivos } })); } catch (_) { return; }
+  // a pessoa trocou o comprovante ou marcou à mão enquanto a IA lia: vale o que está na tela
+  if (!d || !d.ok || F.conferido || [F.comprovante, ...comprovantesMais(F)].filter(p => /^comprovante\//.test(String(p || ''))).join('|') !== chave) return;
+  const ch = d.checagens || [];
+  if (!ch.length || !ch.every(c => c && c.ok === true) || (d.lidos || []).length !== arquivos.length) return;
+  F.conferido = true; F.conferido_auto = 'leitura'; F.conferido_por = null; F.conferido_em = new Date().toISOString();
+  desenha(); if (X.rascunho) X.rascunho(true);
+  X.aviso('Comprovante conferido pela leitura: valor, recebedor e data batem.');
+}
 export function editorFechamento(X, el, F, ctx) {
   const pixGuardado = () => { try { return localStorage.getItem('mk_pix') || ''; } catch (_) { return ''; } };
   // no cartão o cliente paga o total da maquininha, mas a venda (o que vai para a planilha) é sempre o que entra na conta
@@ -1030,7 +1047,7 @@ export function editorFechamento(X, el, F, ctx) {
       ${F.forma ? `<button type="button" class="zap" id="fEnviar" style="width:100%;margin-top:8px">${F.enviado_em ? 'Enviar de novo ao cliente' : 'Enviar o pagamento ao cliente'}</button>${F.enviado_em ? `<div class="sub">Enviado em ${new Date(F.enviado_em).toLocaleDateString('pt-BR')}.</div>` : ''}` : ''}
       <div class="emchk" style="margin:10px 0 4px;border-top:1px solid var(--linha)"><button type="button" id="fComp" class="${F.comprovante ? 'ok' : ''}"><span class="cx">${F.comprovante ? '✓' : '+'}</span><span>${F.comprovante ? 'Comprovante anexado (tocar para ver)' : 'Anexar comprovante de pagamento'}</span></button>${F.comprovante ? '<button type="button" id="fCompT" style="font-size:16px;text-decoration:underline;color:var(--tinta-2)">trocar</button>' : '<button type="button" id="fCompC"><span class="cx">⎘</span><span>Colar print</span></button>'}</div>
       ${htmlMaisComp(X, F, 'fm')}
-      <div class="sub" style="margin-top:0">${F.comprovante ? (F.conferido ? (F.conferido_auto === 'infinitepay' && !F.conferido_por ? 'Conferido pela InfinitePay.' : `Conferido pelo financeiro${F.conferido_por ? ' (' + X.esc(X.nomeTime(F.conferido_por) || '') + ')' : ''}.`) : 'Aparece no Início dos administradores para conferir.') : 'Com o comprovante, a venda vai como paga para a planilha.'}</div>
+      <div class="sub" style="margin-top:0">${F.comprovante ? (F.conferido ? (F.conferido_auto === 'infinitepay' && !F.conferido_por ? 'Conferido pela InfinitePay.' : F.conferido_auto === 'leitura' && !F.conferido_por ? 'Conferido pela leitura do comprovante: valor, recebedor e data batem.' : `Conferido pelo financeiro${F.conferido_por ? ' (' + X.esc(X.nomeTime(F.conferido_por) || '') + ')' : ''}.`) : 'Aparece no Início dos administradores para conferir.') : 'Com o comprovante, a venda vai como paga para a planilha.'}</div>
       ${F.comprovante && X.ADMIN ? `<label class="fc" style="margin:6px 0"><input type="checkbox" id="fConf" ${F.conferido ? 'checked' : ''}><span>Conferido pelo financeiro</span></label>` : ''}
       ${htmlFalta()}
     </div>`;
@@ -1103,12 +1120,14 @@ export function editorFechamento(X, el, F, ctx) {
       if (!link) { X.aviso('O atendimento não tem WhatsApp do cliente.'); return; }
       F.enviado_em = new Date().toISOString(); window.open(link, '_blank'); desenha();
     };
-    const comp = el.querySelector('#fComp'); if (comp) comp.onclick = () => F.comprovante ? verArquivo(X, F.comprovante) : anexar(X, 'comprovante', F, desenha);
-    const cc = el.querySelector('#fCompC'); if (cc) cc.onclick = () => colar(X, 'comprovante', F, desenha);
-    F._proxAnexo = () => F.comprovante ? null : { tipo: 'comprovante', alvo: F, depois: desenha };
-    const ct = el.querySelector('#fCompT'); if (ct) ct.onclick = () => anexar(X, 'comprovante', F, () => { F.conferido = false; desenha(); });
+    // fase 7: comprovante anexado é lido na hora; se valor, recebedor e data batem, fica "Conferido pela leitura"
+    const lido = () => { desenha(); conferirPelaLeitura(X, F, ctx.id && ctx.id(), desenha); };
+    const comp = el.querySelector('#fComp'); if (comp) comp.onclick = () => F.comprovante ? verArquivo(X, F.comprovante) : anexar(X, 'comprovante', F, lido);
+    const cc = el.querySelector('#fCompC'); if (cc) cc.onclick = () => colar(X, 'comprovante', F, lido);
+    F._proxAnexo = () => F.comprovante ? null : { tipo: 'comprovante', alvo: F, depois: lido };
+    const ct = el.querySelector('#fCompT'); if (ct) ct.onclick = () => anexar(X, 'comprovante', F, () => { F.conferido = false; F.conferido_auto = null; lido(); });
     // outro pagamento depois da conferência: volta para conferir, como na troca do comprovante
-    ligarMaisComp(X, el, F, () => { F.conferido = false; desenha(); }, 'fm');
+    ligarMaisComp(X, el, F, () => { F.conferido = false; F.conferido_auto = null; lido(); }, 'fm');
     const cf = el.querySelector('#fConf'); if (cf) cf.onchange = () => { F.conferido = cf.checked; F.conferido_por = cf.checked ? X.meuId : null; F.conferido_em = cf.checked ? new Date().toISOString() : null; desenha(); };
     ligarFalta();
   };
@@ -1374,6 +1393,7 @@ export async function salvarPassageiros(X, itens) {
 
 // ---------- emissão com milhas do cliente: leitura do print, lançamento na Gestão, voos e cancelamento ----------
 const lerDataURL = (file) => new Promise(ok => { const img = new Image(); img.onload = () => { const k = Math.min(1, 2400 / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.88)); URL.revokeObjectURL(img.src); }; img.onerror = () => ok(null); img.src = URL.createObjectURL(file); });
+const lerPdfURL = (file) => new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result || '').replace(/^data:[^;]*;/, 'data:application/pdf;')); fr.onerror = () => ok(null); fr.readAsDataURL(file); });
 // "SANTOS/ANA MARIA MRS" (como as companhias escrevem) vira "Ana Maria Santos"
 function nomePax(n) {
   let t = String(n || '').trim(); const m = /^([^/]+)\/(.+)$/.exec(t);
@@ -1467,10 +1487,13 @@ function comFoco(fn) {
   return r;
 }
 export async function lerEmissao(X, x, files, ctx, depois) {
-  files = [...(files || [])].filter(f => f && /^image\//.test(f.type)).slice(0, 4);
-  if (!files.length) { X.aviso('Escolha uma imagem da emissão.'); return; }
-  X.aviso(files.length > 1 ? `Lendo ${files.length} prints...` : 'Lendo o print...');
-  const imagens = (await Promise.all(files.map(lerDataURL))).filter(Boolean);
+  // fase 7: aceita também o PDF da emissão (a ler-emissao lê PDF desde a versão 6)
+  files = [...(files || [])].filter(f => f && (/^image\//.test(f.type) || f.type === 'application/pdf')).slice(0, 4);
+  if (!files.length) { X.aviso('Escolha o print ou o PDF da emissão.'); return; }
+  if (files.some(f => f.type === 'application/pdf' && f.size > 8 * 1024 * 1024)) { X.aviso('PDF acima de 8 MB. Envie um print da tela.'); return; }
+  const temPdf = files.some(f => f.type === 'application/pdf');
+  X.aviso(temPdf ? 'Lendo o PDF...' : files.length > 1 ? `Lendo ${files.length} prints...` : 'Lendo o print...');
+  const imagens = (await Promise.all(files.map(f => f.type === 'application/pdf' ? lerPdfURL(f) : lerDataURL(f)))).filter(Boolean);
   const { data, error } = await X.sb.functions.invoke('ler-emissao', { body: { imagens } });
   let msg = data && data.erro;
   if (!msg && error && error.context && typeof error.context.json === 'function') { try { msg = (await error.context.json()).erro; } catch (_) { /* sem corpo */ } }
@@ -1480,7 +1503,7 @@ export async function lerEmissao(X, x, files, ctx, depois) {
   comFoco(depois);
   if (!x.print) await subir(X, 'print', x, depois, files[0]);
   if (X.rascunho) X.rascunho(true);
-  X.aviso(ehCliente(x) ? 'Print lido. Confira os campos e digite o valor pagante.' : 'Print lido. Confira os campos: só o que estava vazio foi preenchido.');
+  X.aviso((temPdf ? 'PDF lido.' : 'Print lido.') + (ehCliente(x) ? ' Confira os campos e digite o valor pagante.' : ' Confira os campos: só o que estava vazio foi preenchido.'));
 }
 // cada voo da emissão vira uma linha em voos_emissao (mesma tabela das vendas): check-in voo a voo e bilhete obrigatório
 export async function salvarVoosCliente(X, x) {

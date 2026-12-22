@@ -1589,13 +1589,13 @@ import * as CART from '/admin/app/carteira.js?v=4';
 import * as CARTOES from '/admin/app/cartoes.js?v=33';
 import * as CALC from '/admin/app/cartoes-calculadora.js?v=6';
 import * as ACV from '/admin/app/acervo.js?v=10';
-import * as CRM from '/admin/app/crm.js?v=35';
+import * as CRM from '/admin/app/crm.js?v=36';
 import * as CAL from '/admin/app/calendario.js?v=3';
 import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=15';
-import * as COT from '/admin/app/cotador.js?v=68';
+import * as COT from '/admin/app/cotador.js?v=69';
 import { ligarBuscaAero } from '/admin/app/cot-colar.js?v=7';
-import * as VENDA from '/admin/app/venda.js?v=50';
+import * as VENDA from '/admin/app/venda.js?v=51';
 import * as FCH from '/admin/app/fechou.js?v=7';
 import * as CONF from '/admin/app/conferencia.js?v=6';
 import * as ATV from '/admin/app/atividades.js?v=4';
@@ -1778,6 +1778,7 @@ function abrirB2B() {
 function escolherAtendimento() {
   const L = [];
   if (pode('comercial')) L.push(['Para um cliente', 'Viagem ou passagem: entra no funil', () => ir('reunioes', () => { RE_ED = 'nova'; RE_VISTA = 'viagens'; })]);
+  if (pode('comercial')) L.push(['Colar conversa do WhatsApp', 'A IA lê o pedido e preenche o card para você conferir', colarConversa]);
   if (pode('comercial') || pode('emissoes')) L.push(['Passagem para agência parceira', 'Emissão direta para a agência, sem passar pelo funil', abrirB2B]);
   if (!L.length) return;
   if (L.length === 1) { L[0][2](); scrollTo(0, 0); return; }
@@ -1787,6 +1788,33 @@ function escolherAtendimento() {
   $('folhaBusca').hidden = true; $('folhaMais').hidden = false;
 }
 window.escolherAtendimento = escolherAtendimento;
+// fase 7: card a partir da conversa do WhatsApp (função card-conversa). A IA só preenche: nada é gravado até a pessoa salvar o card
+function colarConversa() {
+  const { el, fechar } = abrirFolhaCt(`<div class="ac-ftit">Colar conversa do WhatsApp</div>
+    <p class="ac-fl">No WhatsApp, segure a mensagem do cliente, toque em Copiar e cole aqui. Pode colar a conversa inteira.</p>
+    <label class="fl"><span>Conversa</span><textarea id="ccTxt" rows="8" placeholder="Cole aqui a conversa com o cliente"></textarea></label>
+    <button type="button" class="ac-prim" id="ccOk" style="margin-top:12px">Preencher o card</button>
+    <button type="button" class="ac-sec" id="ccNao" style="margin-top:8px">Cancelar</button>`);
+  const txt = el.querySelector('#ccTxt'), ok = el.querySelector('#ccOk');
+  el.querySelector('#ccNao').onclick = fechar;
+  setTimeout(() => txt.focus(), 50);
+  ok.onclick = async () => {
+    const texto = txt.value.trim();
+    if (texto.length < 10) { aviso('Cole a conversa do WhatsApp.'); txt.focus(); return; }
+    ok.disabled = true; ok.textContent = 'Lendo a conversa...';
+    const { data, error } = await sb.functions.invoke('card-conversa', { body: { texto, produtos: RE_PRODUTOS, hoje: hojeISO() } });
+    let msg = data && data.erro;
+    if (!msg && error && error.context && typeof error.context.json === 'function') { try { msg = (await error.context.json()).erro; } catch (_) { /* sem corpo */ } }
+    if (!data || !data.ok) { ok.disabled = false; ok.textContent = 'Preencher o card'; aviso(limparTec(msg || 'Não consegui ler a conversa. Tente de novo ou preencha à mão.')); return; }
+    const nota = [data.resumo, data.quem_viaja ? 'Quem viaja: ' + data.quem_viaja : ''].filter(Boolean).join('\n');
+    const pre = { cliente: data.cliente || '', contato: data.telefone || data.email || '', nota_inicial: nota, observacoes: nota,
+      viagem: { origem: data.origem || '', destino: data.destino || '', tipo: data.tipo === 'ida' ? 'ida' : 'iv', pax: data.passageiros || null },
+      data_viagem: data.ida || null, data_volta: data.tipo === 'ida' ? null : (data.volta || null) };
+    fechar();
+    ir('reunioes', () => { RE_ED = 'nova'; RE_VISTA = 'viagens'; RE_PRE = pre; });
+    aviso('Card preenchido pela conversa. Confira os campos e salve.');
+  };
+}
 $('fab').onclick = () => {
   document.querySelector('#folhaMais .folha-tit').textContent = 'Novo';
   const L = acoesNovo();
@@ -5060,7 +5088,7 @@ function htmlNotaItem(n) {
 // no card novo: só o campo da primeira anotação. No card existente: botão Nova anotação e a lista, a mais recente no topo
 function htmlNotas(r, nova) {
   if (D.notas === null) return `<label class="fl"><span>Anotações gerais</span><textarea name="observacoes" rows="3">${esc(r.observacoes || '')}</textarea></label>`;
-  if (nova) return `<label class="fl"><span>Anotação (opcional)</span><textarea name="nota_inicial" rows="3" placeholder="Ex.: trechos, datas, quantas pessoas, o que o cliente pediu"></textarea></label>`;
+  if (nova) return `<label class="fl"><span>Anotação (opcional)</span><textarea name="nota_inicial" rows="3" placeholder="Ex.: trechos, datas, quantas pessoas, o que o cliente pediu">${esc(r.nota_inicial || '')}</textarea></label>`;
   const L = notasDe(r.id);
   return `<div class="notas"><button type="button" class="sec" id="notaNova" style="width:100%">+ Nova anotação</button>
     <div id="notaForm" hidden><textarea id="notaTxt" rows="3" placeholder="O que aconteceu, o que o cliente pediu, o que ficou combinado"></textarea>
@@ -7449,6 +7477,8 @@ function cbCheckin48(base) {
 function cbAcao(r, base) {
   const et = etapaDe(r), IT = (r.itens || []).filter(x => !x.cancelado_em);
   if (r.resultado === 'Em andamento' && !r.assumido_por) return ['assumir', 'Ficar com este cliente'];
+  // fase 7: pedido do site que o rodízio entregou para mim e ainda está em Novo lead: um toque começa (etapa e passo do assumir)
+  if (r.resultado === 'Em andamento' && et === 'Novo lead' && r.assumido_por === D.meuId && (r.lead_id || r.solicitacao_id)) return ['comecar', 'Começar o atendimento'];
   if (et === 'Novo lead' || et === 'Em cotação') return podeAba('cotador') ? ['cotar', cotsDe(base.id).length ? 'Nova cotação' : 'Montar a cotação'] : ['etapa', 'Mudar etapa'];
   // fase 4: primeiro cobrar (link, Pix); depois da cobrança enviada ou paga, o Fechou
   if (et === 'Cotação enviada' || et === 'Follow-up') { const F = r.fech || {}; return F.enviado_em || F.pago_infinitepay || F.ip_url || (F.ip_links || []).length ? ['fechou', 'Fechou'] : ['cobrar', 'Cobrar o cliente']; }
@@ -7693,6 +7723,7 @@ function ligarCardLeitura(P, f, r, base, V) {
   if ($('cbPrim')) $('cbPrim').onclick = () => {
     const a = $('cbPrim').dataset.acao;
     if (a === 'assumir' && $('assumirAt')) return $('assumirAt').click();
+    if (a === 'comecar') return assumirAtendimento(r.id);
     if (a === 'cotar' && $('montarCot')) return $('montarCot').click();
     // Fechou: escolhe a etapa e salva; o Salvar lança a venda (ou abre a tela curta do que falta)
     if (a === 'cobrar') { const el = $('cbCobrar') || $('blFechou'); if (el) { if (f._verPasso) f._verPasso(el); setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); } return; }
@@ -8875,7 +8906,30 @@ function abaFinanceiro(L, E) {
 // fase 6: Comissões e regras virou um índice com 5 telas curtas. Tudo continua aqui, só uma parte por vez.
 let EQ_PARTE = null;
 const EQ_PARTES = [['pessoas', 'Comissão de cada pessoa', 'Percentual e aplicar às vendas já registradas'], ['parceiros', 'Parceiros de indicação', 'Quem indica clientes e recebe por isso'],
-  ['imposto', 'Imposto e onde lançar as vendas', 'Imposto sobre o lucro e planilha ou app'], ['taxas', 'Taxas do cartão e desconto no Pix', 'Usadas nas cotações'], ['diag', 'Diagnóstico do card', 'Limites do destaque e modelos de perguntas']];
+  ['imposto', 'Imposto e onde lançar as vendas', 'Imposto sobre o lucro e planilha ou app'], ['taxas', 'Taxas do cartão e desconto no Pix', 'Usadas nas cotações'], ['diag', 'Diagnóstico do card', 'Limites do destaque e modelos de perguntas'],
+  ['rodizio', 'Pedidos do site', 'Quem recebe, em rodízio, os pedidos que chegam pelo site']];
+// fase 7: rodízio dos pedidos do site (011-rodizio-e-resumo.sql). A regra é a mesma do banco: quem tem o Comercial entra
+// (chave ligada se nunca mexeram); os sócios (administração) ficam fora até alguém ligar a chave deles
+const rodEntra = (p) => p.papel === 'admin' || ((p.permissoes || {}).comercial === true || (p.permissoes || {}).comercial === 'true');
+const rodRecebe = (p, R) => { const x = (R || []).find(r => r.user_id === p.user_id); return x ? !!x.recebe : p.papel !== 'admin'; };
+async function eqRodizio(el) {
+  const [{ data, error }, ac] = await Promise.all([sb.from('rodizio_site').select('user_id,recebe,ultimo_em'), sb.rpc('equipe_acessos_listar')]);
+  if (!el.isConnected) return;
+  if (error || ac.error) { el.innerHTML = `<div class="vazio">${esc(limparTec('Não carregou: ' + (error || ac.error).message))}</div>`; return; }
+  const EQ = ac.data || [];
+  const L = EQ.filter(p => p.ativo && rodEntra(p)).sort((a, b) => (a.papel === 'admin') - (b.papel === 'admin') || String(a.nome).localeCompare(String(b.nome)));
+  el.innerHTML = `<div class="bloco" style="margin-top:12px"><div class="sub" style="margin-top:0">Cada pedido que chega pelo site vai para a próxima pessoa da vez, com a chave ligada. Ela recebe um aviso no celular e o card já abre com o nome dela. Quem precisar pode assumir qualquer card a qualquer momento.</div>
+    ${L.length ? L.map(p => `<label class="fc" style="min-height:48px"><input type="checkbox" data-rod="${p.user_id}" ${rodRecebe(p, data) ? 'checked' : ''}><span>${esc(p.nome)}${p.papel === 'admin' ? ' <small>sócio</small>' : ''}</span></label>`).join('') : '<div class="vazio">Ninguém ativo com o Comercial.</div>'}
+    <div class="sub">Os sócios ficam fora do rodízio até a chave deles ser ligada.</div></div>`;
+  el.querySelectorAll('[data-rod]').forEach(ch => ch.onchange = async () => {
+    ch.disabled = true;
+    const { error: er } = await sb.from('rodizio_site').upsert({ user_id: ch.dataset.rod, recebe: ch.checked }, { onConflict: 'user_id' });
+    ch.disabled = false;
+    if (er) { ch.checked = !ch.checked; aviso('Não salvou: ' + limparTec(er.message)); return; }
+    const p = EQ.find(x => x.user_id === ch.dataset.rod);
+    aviso(`${primeiro((p && p.nome) || '')} ${ch.checked ? 'recebe' : 'não recebe mais'} pedidos do site.`);
+  });
+}
 function telaEquipe(P) {
   const parte = EQ_PARTES.find(x => x[0] === EQ_PARTE), vis = (k) => parte && parte[0] === k ? '' : ' hidden';
   P.innerHTML = `
@@ -8920,7 +8974,9 @@ function telaEquipe(P) {
       <div class="sub">Na cotação rápida, o vendedor digita o mínimo que a Maktub quer receber. O cartão sai em até essas vezes sem juros e o Pix com esse desconto.</div>
       <button class="zap" type="submit" style="margin-top:8px">Salvar taxas</button>
     </form></div>
-    <div data-eqparte="diag"${vis('diag')}>${DG.htmlAdmin(D.cfg)}</div>`;
+    <div data-eqparte="diag"${vis('diag')}>${DG.htmlAdmin(D.cfg)}</div>
+    <div data-eqparte="rodizio" id="eqRod"${vis('rodizio')}>${EQ_PARTE === 'rodizio' ? '<div class="vazio" style="margin-top:14px">Carregando...</div>' : ''}</div>`;
+  if (EQ_PARTE === 'rodizio') eqRodizio($('eqRod'));
   $('voltar').onclick = () => { if (EQ_PARTE) { EQ_PARTE = null; telaEquipe(P); scrollTo(0, 0); } else voltarA('comissoes'); };
   P.querySelectorAll('[data-eqp]').forEach(b => b.onclick = () => { EQ_PARTE = b.dataset.eqp; telaEquipe(P); scrollTo(0, 0); });
   // diagnóstico do card: limites do destaque e modelos de perguntas (configuracoes.diagnostico, 101-diagnostico-card.sql)
@@ -10275,16 +10331,26 @@ const bonusDe = (q, pct) => pct > 0 && q > 0 ? Math.min(TETO_BONUS, Math.round(q
 const reduzirPrint = (file) => new Promise((ok) => { const img = new Image(); img.onload = () => { const k = Math.min(1, 2400 / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.88)); URL.revokeObjectURL(img.src); }; img.onerror = () => ok(null); img.src = URL.createObjectURL(file); });
 const dataISO = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
 const pctBonus = (m) => Number(String(m.bonus || '').replace(',', '.')) || 0;
+// fase 7: um print lê como antes (modo "saldo"); vários prints podem misturar programas (modo "saldos" da ler-print):
+// a função separa por programa e cada programa vira uma leitura para conferir. Devolve a lista de leituras (ou null).
 async function lerPrintsConf(c, files) {
-  files = [...files].filter(f => /^image\//.test(f.type)).slice(0, 4);
+  files = [...files].filter(f => /^image\//.test(f.type)).slice(0, 8);
   if (!files.length) { aviso('Escolha uma imagem do extrato.'); return null; }
   const imagens = (await Promise.all(files.map(reduzirPrint))).filter(Boolean);
-  const { data, error } = await sb.functions.invoke('ler-print', { body: { imagens, modo: 'saldo' } });
+  const varios = imagens.length > 1;
+  const { data, error } = await sb.functions.invoke('ler-print', { body: { imagens, modo: varios ? 'saldos' : 'saldo' } });
   let msg = data && data.erro;
   if (!msg && error && error.context && typeof error.context.json === 'function') { try { msg = (await error.context.json()).erro; } catch (_) { /* sem corpo */ } }
   if (!data || !data.ok) { aviso(msg || 'Não consegui ler o print. Tente de novo ou digite o saldo.'); return null; }
-  if (!String(data.programa || '').trim()) { aviso('Não identifiquei o programa nesse print.'); return null; }
-  return prepararLeitura(c, data);
+  if (!varios) {
+    if (!String(data.programa || '').trim()) { aviso('Não identifiquei o programa nesse print.'); return null; }
+    return [prepararLeitura(c, data)];
+  }
+  const P = Array.isArray(data.programas) ? data.programas : [];
+  const ok = P.filter(x => !x.erro && String(x.programa || '').trim()), falhas = P.filter(x => x.erro);
+  if (falhas.length) aviso(falhas.map(x => `${x.programa} (${x.prints.length === 1 ? 'print ' + x.prints[0] : 'prints ' + x.prints.join(', ')}): ${x.erro}`).join(' '));
+  if (!ok.length) { if (!falhas.length) aviso('Não identifiquei o programa nesses prints.'); return null; }
+  return ok.map(x => prepararLeitura(c, x));
 }
 // nomes diferentes do mesmo programa (a carteira pode usar "TudoAzul" e o print, "Azul")
 const MESMO_PROGRAMA = [['azul', 'tudoazul', 'azulfidelidade', 'azulfidelidadeclube'], ['latampass', 'latam', 'multiplus'], ['smiles', 'golsmiles'], ['livelo'], ['esfera', 'esferasantander']];
@@ -10401,7 +10467,7 @@ function formConferencia(c, vals) {
     <h2>Atualizar saldos de ${mesNomeCurto(mesAnterior())}</h2>
     <div class="sub" style="margin-top:0">Digite o saldo que aparece hoje em cada programa. O app calcula a diferença e faz os lançamentos sozinho.${primeira ? ' Como é a primeira vez, tudo entra como saldo herdado.' : ''}</div>
     <div class="printConf">
-      <div class="cab"><b>Ler pelo print do extrato</b><small>um programa por vez, até 4 prints</small></div>
+      <div class="cab"><b>Ler pelo print do extrato</b><small>pode misturar programas, até 8 prints (4 por programa)</small></div>
       <div class="duas-col" style="margin-top:8px"><label class="sec" style="text-align:center;cursor:pointer">Enviar prints<input type="file" id="confPrintArq" accept="image/*" multiple hidden></label><button class="sec" type="button" id="confPrintColar">Colar print</button></div>
       <div class="pnota" id="confPrintSt">O app lê o saldo, os vencimentos e as movimentações. Você só confere.</div>
       <div id="confPrints"></div>
@@ -10430,14 +10496,14 @@ function formConferencia(c, vals) {
     else if (div.dataset.print) { delete div.dataset.print; inp.value = ''; inp.readOnly = false; sm.textContent = sm.dataset.orig; }
   });
   const novaLeitura = async (files) => {
-    const st = $('confPrintSt'), txt = st.textContent; st.textContent = 'Lendo o print... pode levar alguns segundos.';
-    const L = await lerPrintsConf(c, files);
+    const st = $('confPrintSt'), txt = st.textContent; st.textContent = files.length > 1 ? 'Separando os prints por programa e lendo cada um... pode levar alguns segundos.' : 'Lendo o print... pode levar alguns segundos.';
+    const LL = await lerPrintsConf(c, files);
     if ($('confPrintSt')) $('confPrintSt').textContent = txt;
-    if (!L || !$('fConf')) return;
+    if (!LL || !$('fConf')) return;
     const v = valsDigitados();
-    leituras[L.key] = L;
-    if (!lista().some(x => x.key === L.key)) extras.push(L.nome);
+    LL.forEach(L => { leituras[L.key] = L; if (!lista().some(x => x.key === L.key)) extras.push(L.nome); });
     formConferencia(c, v);
+    if (LL.length > 1) aviso(`${LL.length} programas lidos: ${LL.map(L => L.nome).join(', ')}. Confira cada um.`);
   };
   $('confPrintArq').onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; novaLeitura(fs); };
   $('confPrintColar').onclick = async () => {
@@ -10594,6 +10660,7 @@ async function fiRelatorio(el, c) {
     <div class="mesnav" id="fiMes" style="margin-top:12px"><button data-n="-1">‹</button><span>${mesNome(mes)}</span><button data-n="1">›</button></div>
     <div class="sub">${r.id ? (r.publicado ? '<b style="color:var(--verde)">Publicada</b>: o cliente já vê esta carta.' : '<b style="color:var(--alerta)">Rascunho</b>: o cliente ainda não vê.') : 'Sem carta neste mês.'} Os números do relatório saem sozinhos da carteira e das economias.</div>
     <form class="bloco form" id="fRel">
+      <button class="sec" type="button" id="relIA" style="width:100%;margin-bottom:10px">Escrever rascunho com IA</button>
       <label class="fl"><span>Carta da equipe</span><textarea name="carta_gestor" rows="8" placeholder="Como foi o mês, o que foi conquistado e o que vem a seguir.">${esc(r.carta_gestor || '')}</textarea></label>
       <label class="fl"><span>Destaques (um por linha)</span><textarea name="destaques" rows="3">${esc(r.destaques || '')}</textarea></label>
       <label class="fl"><span>Próximos passos (um por linha)</span><textarea name="proximos_passos" rows="3">${esc(r.proximos_passos || '')}</textarea></label>
@@ -10603,6 +10670,23 @@ async function fiRelatorio(el, c) {
     ${(data || []).length ? `<div class="secao">Meses com carta</div><div class="pend">${data.map(x => `<button data-m="${String(x.mes).slice(0, 7)}"><span>${mesNome(String(x.mes).slice(0, 7))}</span><span><span style="font-size:16px;color:${x.publicado ? 'var(--verde)' : 'var(--alerta)'}">${x.publicado ? 'publicada' : 'rascunho'}</span><span class="seta">›</span></span></button>`).join('')}</div>` : ''}`;
   $('fiMes').onclick = (e) => { const b = e.target.closest('button'); if (b) { FI_MES = mesMais(mes, +b.dataset.n); fiRelatorio(el, c); } };
   el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { FI_MES = b.dataset.m; fiRelatorio(el, c); });
+  // fase 7: rascunho pela IA (função carta-mes), com os dados do cliente no mês. Só preenche: a equipe lê, ajusta e salva
+  $('relIA').onclick = async () => {
+    const f = $('fRel'), b = $('relIA');
+    if ((tv(f, 'carta_gestor') || tv(f, 'destaques') || tv(f, 'proximos_passos')) && !await pergunta('Trocar o que já está escrito pelo rascunho da IA?', { sim: 'Trocar pelo rascunho' })) return;
+    b.disabled = true; b.textContent = 'Escrevendo o rascunho...';
+    const { data: d, error: er } = await sb.functions.invoke('carta-mes', { body: { cliente_id: c.id, mes } });
+    let msg = d && d.erro;
+    if (!msg && er && er.context && typeof er.context.json === 'function') { try { msg = (await er.context.json()).erro; } catch (_) { /* sem corpo */ } }
+    if (!$('relIA')) return;
+    b.disabled = false; b.textContent = 'Escrever rascunho com IA';
+    if (!d || !d.ok) { aviso(limparTec(msg || 'Não consegui escrever o rascunho. Tente de novo ou escreva à mão.')); return; }
+    f.elements.carta_gestor.value = d.carta || '';
+    f.elements.destaques.value = (d.destaques || []).join('\n');
+    f.elements.proximos_passos.value = (d.proximos_passos || []).join('\n');
+    SUJO = true;
+    aviso('Rascunho pronto. Leia, ajuste o que quiser e salve.');
+  };
   let pub = true;
   el.querySelectorAll('[data-pub]').forEach(b => b.onclick = () => { pub = b.dataset.pub === '1'; });
   $('fRel').onsubmit = async (e) => {
@@ -10613,7 +10697,7 @@ async function fiRelatorio(el, c) {
     if (er) { aviso('Não salvou: ' + er.message); return; }
     if (mes === mesAnterior()) { D.rel = (D.rel || []).filter(x => x.cliente_id !== c.id).concat([{ cliente_id: c.id, publicado: pub }]); }
     D.relH = (D.relH || []).filter(x => !(x.cliente_id === c.id && String(x.mes).slice(0, 7) === mes)).concat([{ cliente_id: c.id, mes: mes + '-01', publicado: pub }]);
-    aviso(pub ? 'Carta publicada. O cliente já vê no relatório.' : 'Rascunho salvo.'); telaFicha($('pagina'), c.id);
+    SUJO = false; aviso(pub ? 'Carta publicada. O cliente já vê no relatório.' : 'Rascunho salvo.'); telaFicha($('pagina'), c.id);
   };
 }
 
