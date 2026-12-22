@@ -1,0 +1,20 @@
+# Depois de cada publicação no main, avisa o Bing das páginas públicas que mudaram.
+name: Avisar buscadores (IndexNow)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  indexnow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Esperar o GitHub Pages publicar
+        run: sleep 120
+      - name: Enviar ao IndexNow
+        run: python3 .github/scripts/indexnow.py
