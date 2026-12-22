@@ -4,7 +4,7 @@ Só envia endereços que estão no sitemap.xml: área do cliente, app da equipe 
 orçamentos de cliente nunca entram. Se o próprio sitemap, a chave ou este aviso
 mudarem, ou se o envio for disparado à mão, manda todas as páginas do sitemap.
 """
-import glob, json, os, re, sys, urllib.request
+import glob, json, os, re, subprocess, sys, urllib.request
 
 BASE = 'https://www.maktubgo.com.br/'
 HOST = 'www.maktubgo.com.br'
@@ -16,10 +16,16 @@ chave = chaves[0][:-4]
 
 no_mapa = re.findall(r'<loc>([^<]+)</loc>', open('sitemap.xml', encoding='utf-8').read())
 
-evento = json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8'))
-mudou = set()
-for c in evento.get('commits', []):
-    mudou.update(c.get('added', []) + c.get('modified', []))
+# Arquivos que mudaram nesta publicação. Num merge, a lista de commits do evento
+# vem sem arquivos, então a comparação é feita pelo git: o commit publicado contra
+# o anterior do main (o primeiro pai).
+saida = subprocess.run(['git', 'diff', '--name-only', '--diff-filter=AM', 'HEAD^1', 'HEAD'],
+                       capture_output=True, text=True)
+mudou = set(l.strip() for l in saida.stdout.splitlines() if l.strip())
+if saida.returncode != 0:
+    evento = json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8'))
+    for c in evento.get('commits', []):
+        mudou.update(c.get('added', []) + c.get('modified', []))
 
 tudo = os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch' or any(
     f in ('sitemap.xml', chaves[0]) or f.startswith('.github/') for f in mudou)
