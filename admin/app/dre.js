@@ -4,8 +4,8 @@ const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${Strin
 // Regime de competência: venda, custo, imposto e comissão contam no mês da venda.
 // Quando cada valor sai do caixa fica em Compromissos a pagar.
 
-import * as CX from './caixa.js?v=8';
-import * as PN from './dre-painel.js?v=2';
+import * as CX from './caixa.js?v=10';
+import * as PN from './dre-painel.js?v=3';
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
 
 let MODO = 'mes', CONF = null, ABERTOS = new Set(), ROLAR = null;
@@ -114,7 +114,7 @@ export async function tela(P, ctx) {
 
   // ---------- resultado por mês (ano) ----------
   let porMes = '';
-  if (!mesModo) porMes = `<section class="bloco"><h2>Lucro líquido por mês</h2>${C.map(r => {
+  if (!mesModo) porMes = `<section class="bloco"><h2>Lucro da empresa por mês</h2>${C.map(r => {
     const k = mk(r.mes), Em = E.filter(e => mk(e.data_negociacao) === k), av = avul.filter(d => mk(d.mes) === k).reduce((t, d) => t + (+d.valor || 0), 0);
     const ju = JU.filter(x => x.comp === k).reduce((t, x) => t + x.juros, 0);
     const om = OR.filter(x => mk(diaPg(x)) === k).reduce((t, x) => t + (+x.entrou || 0), 0);
@@ -132,12 +132,12 @@ export async function tela(P, ctx) {
       <button class="zap" type="submit" style="margin-top:8px;width:100%">Lançar em ${mesNome(mes).toLowerCase()}</button>
     </form>
     <div class="bloco" style="margin-top:0">${avul.length ? avul.map(d => { const p = pagoDe(d); return `<div class="lin"><span>${esc(d.descricao)} · ${esc(d.categoria)}<small style="display:block;color:var(--tinta-3);font-size:16px">${p ? 'paga em ' + diaMes(p.pago_em) : d.vencimento ? 'a pagar, vence ' + diaMes(d.vencimento) : 'a pagar'}</small></span><span>${brl2(d.valor)} ${p ? '<span class="tag">paga</span>' : `<button class="mini" data-pgdesp="${d.id}">marcar paga</button>`} <button class="mini" data-rmdesp="${d.id}">${CONF === 'rm' + d.id ? 'confirmar' : 'excluir'}</button></span></div>`; }).join('') : '<div class="vazio">Nenhuma despesa avulsa neste mês.</div>'}
-      <div class="sub">Salários e despesas que se repetem todo mês ficam em <a href="#custos" id="irCustos">Salários e despesas fixas</a>. O que falta pagar aparece em <a href="#compromissos" id="irComp">Compromissos a pagar</a>.</div></div>`;
+      <div class="sub">Salários e despesas que se repetem todo mês ficam em <a href="#custos" id="irCustos">Salários e despesas fixas</a>. O que falta pagar aparece em <a href="#pagar" id="irComp">Contas, na aba A pagar</a>.</div></div>`;
 
   const SERIE = PN.serieAno(D.emissoes, ano, hojeISO());
   P.innerHTML = cab + `
     <div class="rs">
-      ${PN.topo({ brl, lb, rec, n: E.length, comp: mesModo ? PN.comparar(D.emissoes, mes, hojeISO()) : null, verReceber: ctx.verReceber, verPagar: ctx.verPagar })}
+      ${PN.topo({ brl, lb, rec, res, quando: mesModo ? mesNome(mes).split(' ')[0].toLowerCase() : ano, n: E.length, comp: mesModo ? PN.comparar(D.emissoes, mes, hojeISO()) : null, verReceber: ctx.verReceber, verPagar: ctx.verPagar })}
       ${PN.grafico(SERIE)}
       ${PN.liquido({ brl, lb, res, itens: [['Equipe', sal + comPg, 'sal'], ['Despesas fixas e avulsas', fix + avu, 'fix'], ['Imposto', imp, 'imp'], ['Parceiros', rep, 'rep'], ['Juros de empréstimos', jur, 'jur'], ['Outras receitas', -ore, 'ore']] })}
       ${mesModo ? PN.movCaixa(mes) : ''}
@@ -146,9 +146,9 @@ export async function tela(P, ctx) {
     <section class="dre" id="dreTab"><h2>DRE ${mesModo ? 'de ' + mesNome(mes).toLowerCase() : 'de ' + ano}</h2>
       <div class="sub" style="margin:-4px 0 6px">Toque em cada linha para ver o detalhe.</div>
       ${linha('rec', 'Receita das vendas', rec)}${linha('cus', '(−) Custo das emissões', -cus)}${tot('= Lucro bruto', lb)}
-      ${linha('imp', '(−) Imposto', -imp)}${linha('rep', '(−) Parceiros', -rep)}${tot('= Margem de contribuição', margem)}
+      ${linha('imp', '(−) Imposto', -imp)}${linha('rep', '(−) Parceiros', -rep)}${tot('= Depois de imposto e parceiros', margem)}
       ${ore ? linha('ore', '(+) Outras receitas', ore) : ''}${linha('sal', '(−) Salários fixos', -sal)}${linha('cpg', '(−) Comissões do time', -comPg)}${linha('fix', '(−) Despesas fixas', -fix)}${linha('avu', '(−) Despesas avulsas', -avu)}${jur ? linha('jur', '(−) Juros de empréstimos', -jur) : ''}
-      <div class="lin forte"><span>= Lucro líquido</span><span style="color:${res < 0 ? 'var(--alerta)' : 'var(--verde)'}">${brlS(brl2, res)}</span></div>
+      <div class="lin forte"><span>= Lucro da empresa</span><span style="color:${res < 0 ? 'var(--alerta)' : 'var(--verde)'}">${brlS(brl2, res)}</span></div>
       <div class="sub" style="margin-top:8px">Vendas, custos e impostos contam no mês da venda. O time entra pelo que é pago no mês: o fechamento do mês anterior (salário fixo + comissões 50/50), pago no dia 5. Até setembro/2026, o DRE mostra salário e comissão do próprio mês.</div>
     </section></details>
     ${porMes}${avulsas}`;
@@ -165,6 +165,7 @@ export async function tela(P, ctx) {
     const q = (n, a, b) => n + ' ' + (n === 1 ? a : b);
     PN.preencher($('rsReceber'), K.receber ? brl(K.receber.valor) : null, K.receber ? q(K.receber.n, 'item em aberto', 'itens em aberto') : 'abra Contas para ver');
     PN.preencher($('rsPagar'), K.pagar ? brl(K.pagar.valor) : null, !K.pagar ? 'abra Contas para ver' : K.pagar.atrasado ? 'Atrasado ' + brl(K.pagar.atrasado) : K.pagar.semana ? q(K.pagar.semana, 'conta vence', 'contas vencem') + ' em 7 dias' : 'nada vence em 7 dias', K.pagar && K.pagar.atrasado);
+    PN.frase($('rsFrase'), { brl, rec, res, receber: K.receber ? K.receber.valor : null, pagar: K.pagar ? K.pagar.valor : null });
     if (!mesModo) return;
     const { data } = await sb.from('recebimentos_cliente').select('emissao_id,valor,recebido_em,forma').is('arquivado_em', null).limit(5000);
     if (naTela()) PN.desenharMov($('rsMov'), PN.movimentos({ emissoes: D.emissoes, recebimentos: data || [], pagos: K.pagos || [], mes }), brl2, esc);
@@ -182,7 +183,7 @@ export async function tela(P, ctx) {
   P.querySelectorAll('[data-mesdre]').forEach(b => b.onclick = () => { MODO = 'mes'; ctx.setMes(b.dataset.mesdre); tela(P, ctx); scrollTo(0, 0); });
   completar();
   if ($('irCustos')) $('irCustos').onclick = (e) => { e.preventDefault(); ir('custos'); };
-  if ($('irComp')) $('irComp').onclick = (e) => { e.preventDefault(); ir('compromissos'); };
+  if ($('irComp')) $('irComp').onclick = (e) => { e.preventDefault(); ir('pagar'); };
   if ($('abrirDesp')) $('abrirDesp').onclick = () => { $('fDesp').hidden = !$('fDesp').hidden; };
   if ($('fDesp')) $('fDesp').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target;
@@ -193,7 +194,7 @@ export async function tela(P, ctx) {
       const r = await sb.from('pagamentos_feitos').insert({ tipo: 'avulsa', ref: data.id, competencia: mes + '-01', valor });
       if (r.error) { aviso('Lançada, mas não marcou como paga: ' + r.error.message); tela(P, ctx); return; }
     }
-    aviso(f.elements.paga.checked ? 'Despesa lançada e marcada como paga.' : 'Despesa lançada. Ela aparece em Compromissos a pagar até você marcar como paga.'); tela(P, ctx);
+    aviso(f.elements.paga.checked ? 'Despesa lançada e marcada como paga.' : 'Despesa lançada. Ela aparece em Contas, na aba A pagar, até você marcar como paga.'); tela(P, ctx);
   };
   P.querySelectorAll('[data-pgdesp]').forEach(b => b.onclick = async () => {
     const d = avul.find(x => x.id === b.dataset.pgdesp); if (!d) return;

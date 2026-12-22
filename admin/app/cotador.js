@@ -4,7 +4,7 @@
 
 import { lerColado, completarVoo, carregarAero, cidadeDe, carregarNomes, codigoDe } from '/admin/app/cot-colar.js?v=7';
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
-import { acharPessoa } from '/admin/app/venda.js?v=49';
+import { acharPessoa } from '/admin/app/venda.js?v=50';
 import * as VG from '/admin/app/viagem.js?v=5';
 export const prepararAero = carregarNomes;
 let LISTA = null, ED = null, S = null, MARCA = null, RAPM = null, PRE = null, PEDIR = null;

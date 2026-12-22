@@ -2,7 +2,7 @@
 // 1. Investimentos: um lançamento por mês com o rendimento do relatório do banco (e o saldo no fim do mês, opcional).
 //    Com retiradas frequentes no CDB de liquidez diária, o número confiável é o do relatório mensal.
 // 2. Empréstimos para o caixa: valor que entrou na empresa (ex.: tirado no cartão de crédito e parcelado),
-//    com as parcelas. As parcelas aparecem em Compromissos a pagar; o juro (parcelas acima do valor recebido)
+//    com as parcelas. As parcelas aparecem em Contas, na aba A pagar; o juro (parcelas acima do valor recebido)
 //    entra no DRE como despesa financeira. O valor recebido não é receita e a parte principal não é despesa.
 
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
@@ -183,7 +183,7 @@ function painel(P, X) {
     ${quitados.length ? `<div class="secao">Quitados</div><div class="lista" style="margin-top:0">${quitados.map(card).join('')}</div>` : ''}
     ${ativos.length ? `<section class="bloco"><h2>Custo dos empréstimos</h2>
       <div class="lin"><span>Juro total de todos os empréstimos</span><span>${brl2(jurosTot)}</span></div>
-      <div class="sub">O valor que entrou não é receita e a parte principal das parcelas não é despesa: os dois ficam fora do resultado. Só o juro entra no DRE, como despesa financeira, no mês de cada parcela. As parcelas aparecem em Compromissos a pagar.</div></section>` : ''}`;
+      <div class="sub">O valor que entrou não é receita e a parte principal das parcelas não é despesa: os dois ficam fora do resultado. Só o juro entra no DRE, como despesa financeira, no mês de cada parcela. As parcelas aparecem em Contas, na aba A pagar.</div></section>` : ''}`;
 
   P.insertAdjacentHTML('beforeend', blocoNeutros(X));
   $('voltar').onclick = () => { ED = VER = null; ir('mais'); };
@@ -290,7 +290,7 @@ function formEmp(P, X) {
       }
     } else r = await sb.from('emprestimos').update(row).eq('id', x.id);
     if (r.error) { aviso('Não salvou: ' + r.error.message); return; }
-    aviso(novo ? 'Empréstimo registrado. As parcelas já aparecem em Compromissos a pagar.' : 'Alterações salvas.');
+    aviso(novo ? 'Empréstimo registrado. As parcelas já aparecem em Contas, na aba A pagar.' : 'Alterações salvas.');
     VER = novo ? r.data.id : x.id; ED = null; recarregar(); X.aoMudar && X.aoMudar(); tela(P, X);
   };
   if ($('cxExcluir')) $('cxExcluir').onclick = async (ev) => {
@@ -321,7 +321,7 @@ function detalheEmp(P, X) {
     <section class="bloco"><h2>Parcelas</h2>
       ${s.P.map(p => `<form class="lin" data-parc="${p.n}" style="align-items:center"><span>Parcela ${p.n} · ${nomeMes(p.comp)}<small style="display:block;color:var(--tinta-3);font-size:16px">${brl2(p.valor)}, sendo juro ${brl2(p.juros)}</small></span>
         <span>${st(p)} ${p.pago ? `<button class="mini" type="button" data-desf="${p.pago.id}">${CONF === p.pago.id ? 'confirmar' : 'desfazer'}</button>` : `<button class="mini" type="submit">marcar paga</button>`}</span></form>`).join('')}
-      <div class="sub">Marcar aqui ou em Compromissos a pagar dá no mesmo. A parcela é marcada com o valor da parcela e a data de hoje; se pagou outro valor, ajuste por Compromissos a pagar.</div></section>
+      <div class="sub">Marcar aqui ou em Contas, na aba A pagar, dá no mesmo. A parcela é marcada com o valor da parcela e a data de hoje; se pagou outro valor, ajuste em Contas, na aba A pagar.</div></section>
     ${emp.obs ? `<section class="bloco"><h2>Observação</h2><div>${esc(emp.obs)}</div></section>` : ''}
     <button class="sec grande" id="cxEditar" style="margin-top:12px;width:100%">Editar empréstimo</button>`;
   $('voltar').onclick = () => { VER = null; tela(P, X); };
