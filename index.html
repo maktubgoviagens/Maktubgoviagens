@@ -48,25 +48,91 @@
  
 <script type="application/ld+json">
 {
-  "@context":"https://schema.org",
-  "@type":"TravelAgency",
-  "@id":"https://www.maktubgo.com.br/#agencia",
-  "name":"Maktub Go",
-  "alternateName":"Maktub Go Alfaiataria de Viagens",
-  "url":"https://www.maktubgo.com.br/",
-  "logo":"https://www.maktubgo.com.br/ativos/simbolo-verde.png",
-  "image":"https://www.maktubgo.com.br/ativos/og-maktubgo.jpg",
-  "description":"Gestão de Milhas Maktub Go: uma equipe cuida dos seus pontos e milhas o ano inteiro, com contrato, painel privado e atendimento online. Diagnóstico gratuito por chamada.",
-  "telephone":"+55-21-97627-5225",
-  "email":"contato@maktubgo.com.br",
-  "areaServed":"BR",
-  "priceRange":"$$$",
-  "sameAs":["https://www.instagram.com/maktubgo_"],
-  "makesOffer":[
-    {"@type":"Offer","itemOffered":{"@type":"Service","name":"Gestão de Milhas Maktub Go"}},
-    {"@type":"Offer","itemOffered":{"@type":"Service","name":"Planejamento completo de viagem"}},
-    {"@type":"Offer","itemOffered":{"@type":"Service","name":"Emissão corporativa de passagens"}}
-  ]
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "TravelAgency",
+   "@id": "https://www.maktubgo.com.br/#agencia",
+   "name": "Maktub Go",
+   "alternateName": "Maktub Go Alfaiataria de Viagens",
+   "url": "https://www.maktubgo.com.br/",
+   "logo": "https://www.maktubgo.com.br/ativos/simbolo-verde.png",
+   "image": "https://www.maktubgo.com.br/ativos/og-maktubgo.jpg",
+   "description": "Gestão de Milhas Maktub Go: uma equipe cuida dos seus pontos e milhas o ano inteiro, com contrato, painel privado e atendimento online. Diagnóstico gratuito por chamada.",
+   "telephone": "+55-21-97627-5225",
+   "email": "contato@maktubgo.com.br",
+   "areaServed": "BR",
+   "priceRange": "$$$",
+   "sameAs": [
+    "https://www.instagram.com/maktubgo_"
+   ],
+   "makesOffer": [
+    {
+     "@type": "Offer",
+     "itemOffered": {
+      "@type": "Service",
+      "name": "Gestão de Milhas Maktub Go"
+     }
+    },
+    {
+     "@type": "Offer",
+     "itemOffered": {
+      "@type": "Service",
+      "name": "Planejamento completo de viagem"
+     }
+    },
+    {
+     "@type": "Offer",
+     "itemOffered": {
+      "@type": "Service",
+      "name": "Emissão corporativa de passagens"
+     }
+    }
+   ],
+   "taxID": "64.284.471/0001-51",
+   "identifier": {
+    "@type": "PropertyValue",
+    "propertyID": "Cadastur",
+    "value": "64.284.471/0001-51",
+    "url": "https://www.maktubgo.com.br/ativos/certificado-cadastur.pdf"
+   },
+   "founder": [
+    {
+     "@type": "Person",
+     "@id": "https://www.maktubgo.com.br/quem-somos/#isadora",
+     "name": "Isadora Lombardi"
+    },
+    {
+     "@type": "Person",
+     "@id": "https://www.maktubgo.com.br/quem-somos/#matheus",
+     "name": "Matheus Braga"
+    }
+   ]
+  },
+  {
+   "@type": "WebSite",
+   "@id": "https://www.maktubgo.com.br/#site",
+   "url": "https://www.maktubgo.com.br/",
+   "name": "Maktub Go",
+   "inLanguage": "pt-BR",
+   "publisher": {
+    "@id": "https://www.maktubgo.com.br/#agencia"
+   }
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://www.maktubgo.com.br/#pagina",
+   "url": "https://www.maktubgo.com.br/",
+   "name": "Maktub Go | Gestão de Milhas e Alfaiataria de Viagens",
+   "inLanguage": "pt-BR",
+   "isPartOf": {
+    "@id": "https://www.maktubgo.com.br/#site"
+   },
+   "about": {
+    "@id": "https://www.maktubgo.com.br/#agencia"
+   }
+  }
+ ]
 }
 </script>
  
@@ -1350,6 +1416,7 @@ footer.mk-rodape{background:#193826;color:rgba(235,224,196,0.78);padding:56px 0 
           <li><a href="/como-trabalhamos/">Como funciona a gestão</a></li>
           <li><a href="/viagens/">Viagens</a></li>
           <li><a href="/quem-somos/#time">O time</a></li>
+          <li><a href="/guia/">Guia Maktub</a></li>
         </ul>
       </div>
       <div>

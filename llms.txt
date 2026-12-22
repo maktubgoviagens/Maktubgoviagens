@@ -15,11 +15,25 @@ A Maktub Go também desenha viagens sob medida, da rota ao roteiro, e emite pass
 
 - [Viagens sob medida](https://www.maktubgo.com.br/viagens/): histórias reais de clientes e como a viagem é montada, da rota ao roteiro, com a taxa de planejamento devolvida em cashback quando a viagem é fechada com a Maktub Go.
 - [Maktub Corporativo](https://www.maktubgo.com.br/corporativo/): emissão de passagens para empresas, produtores, equipes esportivas e agências, com atendimento direto e cotação no mesmo dia.
+- [Indicações para sua viagem](https://www.maktubgo.com.br/indicacoes/): o que a equipe da Maktub Go leva na mala e contrata quando viaja: mala de bordo, adaptador, carregador, chip de internet, transfer e passeios.
+- [Guia Maktub](https://www.maktubgo.com.br/guia/): artigos da equipe sobre pontos, milhas e planejamento de viagem.
+- [Transferência bonificada: o que é e quando vale a pena](https://www.maktubgo.com.br/guia/transferencia-bonificada/): artigo de Matheus Braga, co-fundador, sobre transferir pontos do cartão para milhas com bônus.
 
 ## Sobre
 
 - [Quem somos](https://www.maktubgo.com.br/quem-somos/): a história da Maktub Go e a equipe que cuida dos pontos e das viagens dos clientes.
 - [Trabalhe conosco](https://www.maktubgo.com.br/trabalheconosco/): banco de talentos.
+
+## Perguntas frequentes
+
+- O que é gestão de milhas? É o acompanhamento estratégico das milhas ao longo do ano: escolher os cartões certos, aproveitar transferências bonificadas, monitorar vencimentos e emitir passagens nas melhores janelas. Na Maktub Go, a gestão inclui também o planejamento completo da viagem.
+- Para quem é? Ideal para quem movimenta a partir de R$ 20 mil por mês, somando cartões e Pix. Quem movimenta menos pode conversar no diagnóstico: a equipe diz com franqueza se faz sentido.
+- Quanto custa? O investimento é definido em uma proposta sob medida, apresentada depois do diagnóstico gratuito.
+- Existe prazo de contrato? Sim, a gestão é contratada por 12 meses.
+- Milhas são um investimento? Não. Milhas não são investimento financeiro: não têm rendimento garantido, e o valor delas depende das regras e das tarifas de cada programa.
+- Como é o atendimento? Suporte da equipe em horário comercial e uma reunião por mês para revisar tudo, com painel privado e relatório mensal.
+- Como as informações ficam protegidas? As informações confidenciais da gestão ficam em um cofre digital criptografado, com acesso restrito à equipe responsável pela carteira do cliente.
+- Preciso só de uma passagem. A Maktub Go emite passagens avulsas: é só falar no WhatsApp.
 
 ## Contato
 
