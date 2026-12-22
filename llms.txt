@@ -16,6 +16,8 @@ A Maktub Go também desenha viagens sob medida, da rota ao roteiro, e emite pass
 - [Viagens sob medida](https://www.maktubgo.com.br/viagens/): histórias reais de clientes e como a viagem é montada, da rota ao roteiro, com a taxa de planejamento devolvida em cashback quando a viagem é fechada com a Maktub Go.
 - [Maktub Corporativo](https://www.maktubgo.com.br/corporativo/): emissão de passagens para empresas, produtores, equipes esportivas e agências, com atendimento direto e cotação no mesmo dia.
 - [Indicações para sua viagem](https://www.maktubgo.com.br/indicacoes/): o que a equipe da Maktub Go leva na mala e contrata quando viaja: mala de bordo, adaptador, carregador, chip de internet, transfer e passeios.
+- [Guia Maktub](https://www.maktubgo.com.br/guia/): artigos da equipe sobre pontos, milhas e planejamento de viagem.
+- [Transferência bonificada: o que é e quando vale a pena](https://www.maktubgo.com.br/guia/transferencia-bonificada/): artigo de Matheus Braga, co-fundador, sobre transferir pontos do cartão para milhas com bônus.
 
 ## Sobre
 
