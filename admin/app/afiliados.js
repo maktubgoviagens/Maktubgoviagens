@@ -104,7 +104,7 @@ function estilos() {
   .afi-pagar{font:500 22px 'Cormorant Garamond',serif;color:var(--verde);white-space:nowrap;font-variant-numeric:lining-nums}
   .afi-tabw{display:none;overflow-x:auto;background:var(--branco);border:1px solid var(--linha);border-radius:12px;margin-top:12px}
   .afi-tab{width:100%;border-collapse:collapse;font-size:16px}
-  .afi-tab th{font-weight:500;font-size:14px;color:var(--tinta-2);text-align:right;padding:12px 10px;border-bottom:1px solid var(--linha);white-space:nowrap}
+  .afi-tab th{font-weight:500;font-size:16px;color:var(--tinta-2);text-align:right;padding:12px 10px;border-bottom:1px solid var(--linha);white-space:nowrap}
   .afi-tab td{text-align:right;padding:12px 10px;border-bottom:1px solid var(--linha);white-space:nowrap}
   .afi-tab tr:last-child td{border-bottom:0}
   .afi-tab th:first-child,.afi-tab td:first-child{text-align:left;white-space:normal}
@@ -115,7 +115,7 @@ function estilos() {
   .afi-co .afi-info{font-size:16px;color:var(--tinta-2);margin-top:6px;line-height:1.45}
   .afi-co s{color:var(--tinta-3);font-size:18px}
   .afi-motivo{font-size:16px;margin-top:8px;padding:8px 10px;background:#faf3df;color:var(--dourado);border-radius:12px}
-  .afi-libs{margin-top:8px}.afi-libs .lin{align-items:flex-start}.afi-libs .lin small{display:block;font-size:14px;color:var(--tinta-3);margin-top:2px}.afi-libs .lin span:last-child{white-space:nowrap;color:var(--verde);font-weight:600}
+  .afi-libs{margin-top:8px}.afi-libs .lin{align-items:flex-start}.afi-libs .lin small{display:block;font-size:16px;color:var(--tinta-3);margin-top:2px}.afi-libs .lin span:last-child{white-space:nowrap;color:var(--verde);font-weight:600}
   .afi-acao{margin-top:10px}.afi-acao>summary{cursor:pointer;font-size:16px;color:var(--verde);padding:6px 0}
   .afi-form{display:grid;gap:8px;margin-top:8px}
   .afi-form input{border:1px solid var(--linha);border-radius:12px;padding:10px 12px;font:16px Jost,sans-serif;width:100%;background:var(--branco)}
@@ -123,7 +123,7 @@ function estilos() {
   .afi-colista{display:grid;gap:10px}@media(min-width:900px){.afi-colista{grid-template-columns:1fr 1fr}}
   .seg#afiSeg button,.seg#afiPer button{text-transform:none;letter-spacing:0;font-size:16px}
   .afi-bl{border-radius:12px}.afi-bl h2{margin-bottom:6px}
-  .afi-bl .lin small,.afi-co .lin small{display:block;font-size:14px;color:var(--tinta-3);margin-top:2px}
+  .afi-bl .lin small,.afi-co .lin small{display:block;font-size:16px;color:var(--tinta-3);margin-top:2px}
   .afi-bl .lin .tag{margin-top:0}
   .afi-barra{height:8px;background:var(--creme-2);border-radius:999px;overflow:hidden;margin:2px 0 8px}.afi-barra i{display:block;height:100%;background:var(--verde)}
   .afi-mini{border:1px solid var(--linha);background:var(--branco);border-radius:999px;padding:4px 12px;font:14px Jost,sans-serif;color:var(--verde);cursor:pointer;margin-left:6px}
@@ -200,7 +200,7 @@ async function telaComissoes(P, X, A, R) {
     let n = 1; while (feitas.has(n) && n <= k.parcelas) n++;
     return { k, n, nome: (porId.get(k.pessoa_id) || {}).nome || 'Cliente' };
   }).filter(x => x.n <= x.k.parcelas);
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">Afiliados <em>e indicações</em></h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Afiliados <em>e indicações</em></h1>
     ${seg('comissoes', A)}
     <div class="numeros afi-num4">
       <div class="num"><div class="l">Previsto</div><div class="v">${brl2(previsto)}</div><div class="d">libera quando o cliente pagar</div></div>
@@ -239,7 +239,7 @@ async function telaComissoes(P, X, A, R) {
 export async function tela(P, X) {
   estilos();
   const { $, esc, brl2 } = X;
-  const topo = `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">Afiliados <em>e indicações</em></h1>`;
+  const topo = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Afiliados <em>e indicações</em></h1>`;
   if (!P.querySelector('#afiLista')) { P.innerHTML = topo + '<div class="vazio">Carregando...</div>'; $('voltar').onclick = () => X.voltarA('mais'); }
   const A = await carregar(X);
   if (X.aba() !== 'afiliados') return;
@@ -366,7 +366,7 @@ let META_FORM = false;
 async function telaFicha(P, X, A, R, id) {
   const { $, esc, brl2 } = X;
   const p = R.porId.get(id);
-  const topo = `<button class="voltar" id="voltar">‹ Afiliados</button>`;
+  const topo = `<button class="voltar" id="voltar">‹ Voltar</button>`;
   if (!p) { P.innerHTML = topo + '<div class="vazio">Ficha não encontrada.</div>'; $('voltar').onclick = () => X.irAfiliados(() => abrir(null)); return; }
   const x = R.lista.find(l => l.id === id) || { id, p, af: null, socio: ((A.cfg || {}).socios_pessoas || []).includes(id), equipe: false, ativo: false, indicou: 0, clientes: 0, fecharam: 0, gestao: 0, dir: [], redeL: [], aPagar: 0 };
   const af = x.af, pg = (A.pagamento || []).find(g => g.pessoa_id === id), notas = (A.notas || []).filter(n => n.pessoa_id === id);
@@ -509,7 +509,7 @@ async function telaPagamentos(P, X, A, R) {
       ${falta.length ? `<div class="sub">${falta.length === 1 ? 'Uma parte espera' : falta.length + ' partes esperam'} a nota fiscal. Ela entra no pagamento da sexta seguinte à chegada da nota.</div>` : ''}
       ${pagar && libs.length && g && g.pix_chave ? `<button type="button" class="ac-sec" data-pagar="${esc(id)}">Anexar comprovante e marcar ${brl2(totLib)} como pago</button>` : ''}
       <button type="button" class="lin" data-af="${esc(id)}"><span>Ficha do afiliado</span><span><b class="seta">›</b></span></button></div>`; };
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Afiliados</button><h1 class="titulo" style="margin-top:6px">Pagamentos <em>da semana</em></h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Pagamentos <em>da semana</em></h1>
     <div class="sub">Comissão de afiliado é paga às sextas: a primeira sexta-feira depois de 30 dias do pagamento do cliente, se a nota fiscal já tiver chegado. Sem a nota, passa para a sexta seguinte à chegada dela.</div>
     <div class="secao">Até esta sexta, ${dBR(sexta)}</div>
     ${ate.length ? `<div class="lista afi-colista">${grupo(ate).map(g => linha(g, true)).join('')}</div>` : '<div class="vazio">Nada para pagar até esta sexta.</div>'}

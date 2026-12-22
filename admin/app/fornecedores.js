@@ -27,7 +27,7 @@ export function avaliacoes() { return AVS || []; }
 export async function tela(P, X) {
   const { $ } = X;
   if (LISTA === null) { P.innerHTML = '<h1 class="titulo">Hotéis e serviços</h1><div class="vazio">Carregando...</div>'; await carregar(X.sb); if (X.aba() !== 'fornecedores') return; }
-  if (LISTA === false) { P.innerHTML = `<button class="voltar" id="voltar">‹ ${(X.voltarCom || ['empresa', 'Empresa'])[1]}</button><h1 class="titulo" style="margin-top:6px">Hotéis e serviços</h1><div class="config" style="margin-top:12px">${X.admin ? 'Fornecedores ainda não ativados no Supabase. Rode o <b>38-fornecedores.sql</b>.' : 'Recurso ainda não ativado. Fale com o administrador.'}</div>`; $('voltar').onclick = () => X.ir((X.voltarCom || ['empresa'])[0]); return; }
+  if (LISTA === false) { P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Hotéis e serviços</h1><div class="config" style="margin-top:12px">${X.admin ? 'Fornecedores ainda não ativados no Supabase. Rode o <b>38-fornecedores.sql</b>.' : 'Recurso ainda não ativado. Fale com o administrador.'}</div>`; $('voltar').onclick = () => X.ir((X.voltarCom || ['empresa'])[0]); return; }
   if (VISTA === 'novo' || VISTA === 'editar') return form(P, X);
   if (VISTA === 'avaliar') return formAvaliar(P, X);
   if (VISTA === 'lote') return loteGoogle(P, X);
@@ -46,7 +46,7 @@ function telaLista(P, X) {
     .map(f => { const av = AVS.filter(a => a.fornecedor_id === f.id); return { f, av, m: media(av), ind: av.filter(a => a.indicaria === true).length, nInd: av.filter(a => a.indicaria !== null && a.indicaria !== undefined).length }; })
     .sort((a, b) => (b.m || 0) - (a.m || 0) || b.av.length - a.av.length || a.f.nome.localeCompare(b.f.nome, 'pt-BR'));
   P.innerHTML = `
-    <button class="voltar" id="voltar">‹ ${(X.voltarCom || ['empresa', 'Empresa'])[1]}</button>
+    <button class="voltar" id="voltar">‹ Voltar</button>
     <h1 class="titulo" style="margin-top:6px">Hotéis e <em>serviços</em></h1>
     <div class="sub">${LISTA.length} fornecedores · ${AVS.filter(a => a.nota).length} avaliações · ${AVS.filter(a => !a.nota).length} usos esperando nota</div>
     <div class="botoes4" style="margin-top:12px"><button class="zap" id="novoF">+ Fornecedor</button><button class="sec" id="avaliarF">Registrar avaliação</button></div>
@@ -77,7 +77,7 @@ function ficha(P, X) {
   const ind = av.filter(a => a.indicaria === true).length, nInd = av.filter(a => a.indicaria !== null && a.indicaria !== undefined).length;
   const nomeP = (id) => ((D.pessoas || []).find(p => p.id === id) || {}).nome;
   P.innerHTML = `
-    <button class="voltar" id="voltar">‹ Hotéis e serviços</button>
+    <button class="voltar" id="voltar">‹ Voltar</button>
     <h1 class="titulo" style="margin-top:6px">${esc(f.nome)}</h1>
     <div class="sub">${TIPOS[f.tipo] || f.tipo}${f.cidade ? ' · ' + esc(f.cidade) : ''}${f.pais ? ', ' + esc(f.pais) : ''}</div>
     <div class="numeros" style="margin-top:12px">
@@ -92,7 +92,7 @@ function ficha(P, X) {
       ${f.site ? `<div class="lin"><span>Site</span><span><a href="${esc(/^https?:\/\//.test(f.site) ? f.site : 'https://' + f.site)}" target="_blank" rel="noopener" style="color:var(--verde)">abrir ›</a></span></div>` : ''}
       ${f.observacoes ? `<div style="white-space:pre-wrap;color:var(--tinta-2);margin-top:8px">${esc(f.observacoes)}</div>` : ''}</section>` : ''}
     <section class="bloco"><h2>Clientes que usaram</h2>
-      ${av.length ? av.map(a => `<div style="padding:10px 0;border-top:1px solid var(--linha)"><div style="display:flex;justify-content:space-between;gap:8px"><b style="color:var(--verde);font-weight:600">${a.pessoa_id && nomeP(a.pessoa_id) ? `<button data-pid="${a.pessoa_id}" style="background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer">${esc(nomeP(a.pessoa_id))} ›</button>` : 'Cliente'}</b>${a.nota ? `<span style="color:var(--dourado);white-space:nowrap">${estrelas(a.nota)}</span>` : `<button class="sec" data-avid="${a.id}" style="padding:6px 10px;min-width:0;font-size:11px">Avaliar</button>`}</div>
+      ${av.length ? av.map(a => `<div style="padding:10px 0;border-top:1px solid var(--linha)"><div style="display:flex;justify-content:space-between;gap:8px"><b style="color:var(--verde);font-weight:600">${a.pessoa_id && nomeP(a.pessoa_id) ? `<button data-pid="${a.pessoa_id}" style="background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer">${esc(nomeP(a.pessoa_id))} ›</button>` : 'Cliente'}</b>${a.nota ? `<span style="color:var(--dourado);white-space:nowrap">${estrelas(a.nota)}</span>` : `<button class="sec" data-avid="${a.id}" style="padding:6px 10px;min-width:0;font-size:16px">Avaliar</button>`}</div>
         <div class="sub" style="margin-top:2px">${periodo(a)}${a.indicaria === true ? ' · indicaria' : a.indicaria === false ? ' · não indicaria' : ''}${!a.nota ? ' · sem nota' : ''}${a.localizador ? ' · loc. ' + esc(a.localizador) : ''}</div>
         ${a.comentario ? `<div style="white-space:pre-wrap;color:var(--tinta-2);margin-top:4px">${esc(a.comentario)}</div>` : ''}</div>`).join('') : '<div class="vazio">Ninguém avaliou ainda.</div>'}
     </section>
@@ -136,7 +136,7 @@ function blocoGoogle(f, esc) {
     ${linha('Telefone', f.google_tel ? `<a href="tel:${esc(f.google_tel.replace(/[^\d+]/g, ''))}" style="color:var(--verde)">${esc(f.google_tel)}</a>` : '')}
     ${linha('Site', site)}
     ${linha('Mapa', f.google_maps ? `<a href="${esc(f.google_maps)}" target="_blank" rel="noopener" style="color:var(--verde)">abrir no Google Maps ›</a>` : '')}
-    ${d.facilidades && d.facilidades.length ? `<div class="chips" style="flex-wrap:wrap;margin-top:8px">${d.facilidades.map(x => `<span style="border:1px solid var(--linha);padding:5px 10px;border-radius:20px;font-size:12px;color:var(--tinta-2)">${esc(x)}</span>`).join('')}</div>` : ''}
+    ${d.facilidades && d.facilidades.length ? `<div class="chips" style="flex-wrap:wrap;margin-top:8px">${d.facilidades.map(x => `<span style="border:1px solid var(--linha);padding:5px 10px;border-radius:20px;font-size:16px;color:var(--tinta-2)">${esc(x)}</span>`).join('')}</div>` : ''}
     ${d.horario && d.horario.length ? `<details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Horário de funcionamento</summary>${d.horario.map(h => `<div class="sub" style="margin:2px 0">${esc(h)}</div>`).join('')}</details>` : ''}
     ${d.avaliacoes && d.avaliacoes.length ? `<details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Avaliações recentes no Google (${d.avaliacoes.length})</summary>${d.avaliacoes.map(r => `<div style="padding:8px 0;border-top:1px solid var(--linha)"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-weight:600;color:var(--verde)">${esc(r.autor || 'Hóspede')}</b><span style="color:var(--dourado);white-space:nowrap">${r.nota ? estrelas(r.nota) : ''}</span></div><div class="sub" style="margin:0">${esc(r.quando || '')}</div>${r.texto ? `<div style="white-space:pre-wrap;color:var(--tinta-2);margin-top:4px">${esc(r.texto)}</div>` : ''}</div>`).join('')}</details>` : ''}
     <div class="sub">Fonte: Google${f.google_em ? ', atualizado em ' + new Date(f.google_em).toLocaleDateString('pt-BR') : ''}. <button type="button" id="trocarGoogle" style="${linkBtn}">Não é este lugar?</button> · <button type="button" id="atualizarGoogle" style="${linkBtn}">Atualizar agora</button></div><div id="resGoogle"></div>`;
@@ -158,7 +158,7 @@ function painelBusca(X, el, f, aoLigar, auto) {
     if (!res.isConnected) return;
     if (r.erro) { res.innerHTML = `<div class="config">Não deu para buscar: ${esc(r.erro)}</div>`; return; }
     if (!r.lugares.length) { res.innerHTML = '<div class="vazio">O Google não encontrou. Tente outro nome (ex.: "Ibis Belo Horizonte Savassi"), confira a cidade ou cole o link do Maps.</div>'; return; }
-    res.innerHTML = `<div class="sub">Toque no lugar certo:</div>${r.lugares.map((l, i) => `<button class="lin" data-gl="${i}" style="width:100%;font-size:14px;text-align:left"><span>${esc(l.nome)}<small style="display:block;color:var(--tinta-3);white-space:normal">${esc(l.endereco || '')}${STATUS[l.status] ? ' · ' + STATUS[l.status] : ''}</small></span><span>${l.nota ? fmt1(l.nota) + ' · ' + (l.avaliacoes || 0).toLocaleString('pt-BR') : 'sem nota'}</span></button>`).join('')}`;
+    res.innerHTML = `<div class="sub">Toque no lugar certo:</div>${r.lugares.map((l, i) => `<button class="lin" data-gl="${i}" style="width:100%;font-size:16px;text-align:left"><span>${esc(l.nome)}<small style="display:block;color:var(--tinta-3);white-space:normal">${esc(l.endereco || '')}${STATUS[l.status] ? ' · ' + STATUS[l.status] : ''}</small></span><span>${l.nota ? fmt1(l.nota) + ' · ' + (l.avaliacoes || 0).toLocaleString('pt-BR') : 'sem nota'}</span></button>`).join('')}`;
     res.querySelectorAll('[data-gl]').forEach(b => b.onclick = async () => {
       const l = r.lugares[+b.dataset.gl]; res.innerHTML = '<div class="vazio">Salvando a ficha completa...</div>';
       const v = await google(X, { acao: 'vincular', place_id: l.place_id, fornecedor_id: f.id });
@@ -200,12 +200,12 @@ async function loteGoogle(P, X) {
   const total = LISTA.filter(f => !f.google_place_id).length;
   const sair = () => { VISTA = 'lista'; tela(P, X); scrollTo(0, 0); };
   if (!pend.length) {
-    P.innerHTML = `<button class="voltar" id="voltar">‹ Hotéis e serviços</button><h1 class="titulo" style="margin-top:6px">Ligar ao <em>Google</em></h1>
+    P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Ligar ao <em>Google</em></h1>
       <div class="vazio" style="margin-top:14px">${total ? `Fim da lista. ${total} ${total === 1 ? 'ficou' : 'ficaram'} sem vínculo; abra a ficha de cada um para buscar com outro nome ou colar o link do Maps.` : 'Todos os fornecedores estão ligados ao Google.'}</div>`;
     $('voltar').onclick = sair; return;
   }
   const f = pend[0];
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Hotéis e serviços</button><h1 class="titulo" style="margin-top:6px">Ligar ao <em>Google</em></h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Ligar ao <em>Google</em></h1>
     <div class="sub">${pend.length} para ligar. Toque no lugar certo, ajuste a busca ou pule.</div>
     <section class="bloco"><h2>${esc(TIPOS[f.tipo] || f.tipo)}</h2><div style="font-family:'Cormorant Garamond',serif;font-size:24px;color:var(--verde)">${esc(f.nome)}</div>
       <div class="sub" style="margin-top:2px">${esc([f.cidade, f.pais].filter(Boolean).join(', ') || 'sem cidade cadastrada')}</div>
@@ -273,10 +273,10 @@ async function juntar(X, manter, apagar) {
 function telaDuplicados(P, X) {
   const { $, esc } = X;
   const G = duplicados();
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Hotéis e serviços</button><h1 class="titulo" style="margin-top:6px">Possíveis <em>duplicados</em></h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Possíveis <em>duplicados</em></h1>
     <div class="sub">Toque em "Manter este" no cadastro que fica. Os outros do grupo são juntados nele: as avaliações dos clientes passam para ele e os campos vazios são completados.</div>
     ${G.length ? G.map((g, gi) => `<section class="bloco"><h2>${g[0].google_place_id ? 'Mesmo lugar no Google' : 'Mesmo nome e cidade'}</h2>
-      ${g.map(f => `<div class="lin" style="align-items:center"><span>${resumoF(f, esc)}</span><button class="sec" data-g="${gi}" data-m="${f.id}" style="padding:6px 10px;min-width:0;font-size:11px">Manter este</button></div>`).join('')}</section>`).join('')
+      ${g.map(f => `<div class="lin" style="align-items:center"><span>${resumoF(f, esc)}</span><button class="sec" data-g="${gi}" data-m="${f.id}" style="padding:6px 10px;min-width:0;font-size:16px">Manter este</button></div>`).join('')}</section>`).join('')
       : '<div class="vazio" style="margin-top:14px">Nenhum duplicado encontrado. Se ainda houver um, abra a ficha e use "Juntar com outro fornecedor".</div>'}
     <div class="sub" id="msgD"></div>`;
   $('voltar').onclick = () => { VISTA = 'lista'; tela(P, X); };
@@ -295,10 +295,10 @@ function telaJuntar(P, X) {
   if (!f) return ir(X, 'lista');
   const q = norm(JUNTAR || '');
   const L = LISTA.filter(x => x.id !== f.id).filter(x => q ? norm(x.nome + ' ' + (x.cidade || '')).includes(q) : (x.tipo === f.tipo && (norm(x.nome).split(' ')[0] === norm(f.nome).split(' ')[0] || (f.cidade && norm(x.cidade) === norm(f.cidade))))).slice(0, 30);
-  P.innerHTML = `<button class="voltar" id="voltar">‹ ${esc(f.nome)}</button><h1 class="titulo" style="margin-top:6px">Juntar <em>duplicado</em></h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Juntar <em>duplicado</em></h1>
     <div class="sub">Escolha o cadastro repetido. Ele é juntado em <b>${esc(f.nome)}</b>, que fica: avaliações passam para cá e campos vazios são completados.</div>
     <input class="busca" id="buscaJ" type="search" placeholder="Buscar pelo nome ou cidade" value="${esc(JUNTAR || '')}">
-    <div class="lista">${L.length ? L.map(x => `<button class="lin" data-j="${x.id}" style="width:100%;font-size:14px;text-align:left"><span>${resumoF(x, esc)}</span><span>juntar ›</span></button>`).join('') : '<div class="vazio">Nenhum parecido. Busque pelo nome.</div>'}</div>
+    <div class="lista">${L.length ? L.map(x => `<button class="lin" data-j="${x.id}" style="width:100%;font-size:16px;text-align:left"><span>${resumoF(x, esc)}</span><span>juntar ›</span></button>`).join('') : '<div class="vazio">Nenhum parecido. Busque pelo nome.</div>'}</div>
     <div class="sub" id="msgJ"></div>`;
   $('voltar').onclick = () => { VISTA = 'ficha'; tela(P, X); };
   $('buscaJ').oninput = (e) => { JUNTAR = e.target.value; const pos = e.target.selectionStart; telaJuntar(P, X); $('buscaJ').focus(); $('buscaJ').setSelectionRange(pos, pos); };
@@ -318,7 +318,7 @@ function form(P, X) {
   const f = novo ? { tipo: TIPO !== 'todos' ? TIPO : 'hotel' } : LISTA.find(x => x.id === FID);
   if (!f) return ir(X, 'lista');
   P.innerHTML = `
-    <button class="voltar" id="voltar">‹ ${novo ? 'Hotéis e serviços' : esc(f.nome)}</button>
+    <button class="voltar" id="voltar">‹ Voltar</button>
     <h1 class="titulo" style="margin-top:6px">${novo ? 'Novo <em>fornecedor</em>' : 'Editar <em>fornecedor</em>'}</h1>
     <form id="fF" class="form" autocomplete="off">
       <label class="fl"><span>Tipo</span><select name="tipo">${Object.entries(TIPOS).map(([k, l]) => `<option value="${k}" ${k === f.tipo ? 'selected' : ''}>${l}</option>`).join('')}</select></label>

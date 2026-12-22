@@ -2,7 +2,7 @@
 // Cada pessoa existe uma vez; leads, atendimentos, reuniões, emissões, carteira da Gestão e
 // indicações ficam pendurados na ficha. O vendedor é de cada venda, não do cliente.
 
-import { textoTrecho } from '/admin/app/venda.js?v=36';
+import { textoTrecho } from '/admin/app/venda.js?v=49';
 
 const verValor = (X) => X.ADMIN || (X.pode && X.pode('financeiro'));
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
@@ -268,7 +268,7 @@ function telaFicha(P, X) {
   const faltam = soNegocio ? [] : [!p.nascimento && 'nascimento', verDocs && !(doc && doc.cpf) && 'CPF'].filter(Boolean);
   const tg = r.n ? 'button type="button" data-abre-compras' : 'div', tf = r.n ? 'button' : 'div'; // sem compra, o quadro não tem o que abrir
   P.innerHTML = `
-    <button class="voltar" id="voltar">‹ Clientes</button>
+    <button class="voltar" id="voltar">‹ Voltar</button>
     <div class="tit-zap"><h1 class="titulo" style="margin-top:6px">${esc(p.nome)}</h1>${zap ? `<a class="zapico" href="${esc(zap)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(p.nome)}">${X.ZAP}</a>` : ''}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${rotulos(D, p).map((t, i) => `<span class="tag ${i === 0 && ehCliente(D, p) ? 'ok' : t === 'Gestão' ? 'ouro' : ''}">${esc(t)}</span>`).join('')}${diasAniv !== null && diasAniv <= 7 ? `<span class="tag alerta">${diasAniv === 0 ? 'Aniversário hoje' : 'Aniversário em ' + diasAniv + (diasAniv === 1 ? ' dia' : ' dias')}</span>` : ''}</div>
     ${p.cliente_id && pode('gestao') ? abasFicha('dados') : ''}
@@ -333,7 +333,7 @@ function telaFicha(P, X) {
       </form>
     </section>
     ${X.fornecedores ? (() => { const L = X.fornecedores.doCliente(p.id); const F = X.fornecedores.lista(); return `<section class="bloco"><h2>Hotéis e serviços que usou</h2>
-      ${L.length ? L.map(a => { const f = F.find(x => x.id === a.fornecedor_id) || {}; return `<button class="lin" data-forn="${a.fornecedor_id}" style="width:100%;font-size:14px"><span>${esc(f.nome || 'Fornecedor')}<small style="display:block;color:var(--tinta-3)">${X.fornecedores.TIPOS[f.tipo] || ''}${f.cidade ? ' · ' + esc(f.cidade) : ''}${a.comentario ? ' · ' + esc(String(a.comentario).slice(0, 60)) : ''}</small></span><span>${a.nota ? 'nota ' + a.nota : 'sem nota'}<span class="seta">›</span></span></button>`; }).join('') : '<div class="vazio">Nenhuma avaliação registrada.</div>'}
+      ${L.length ? L.map(a => { const f = F.find(x => x.id === a.fornecedor_id) || {}; return `<button class="lin" data-forn="${a.fornecedor_id}" style="width:100%;font-size:16px"><span>${esc(f.nome || 'Fornecedor')}<small style="display:block;color:var(--tinta-3)">${X.fornecedores.TIPOS[f.tipo] || ''}${f.cidade ? ' · ' + esc(f.cidade) : ''}${a.comentario ? ' · ' + esc(String(a.comentario).slice(0, 60)) : ''}</small></span><span>${a.nota ? 'nota ' + a.nota : 'sem nota'}<span class="seta">›</span></span></button>`; }).join('') : '<div class="vazio">Nenhuma avaliação registrada.</div>'}
       <button class="sec" type="button" id="avaliarForn" style="margin-top:10px;width:100%">Registrar hotel ou serviço</button></section>`; })() : ''}
     ${atendimentosHtml(D, X, p)}
     ${p.observacoes ? `<section class="bloco"><h2>Anotações</h2><div style="white-space:pre-wrap;color:var(--tinta-2)">${esc(p.observacoes)}</div></section>` : ''}
@@ -454,7 +454,7 @@ function telaForm(P, X) {
   // quem não é administrador marca alguém como parceiro, mas não desmarca (o cadastro de parceiro é da administração)
   const trancaTipo = !nova && !X.ADMIN && (p.papeis || []).includes('parceiro');
   P.innerHTML = `
-    <button class="voltar" id="voltar">‹ ${nova ? 'Clientes' : esc(p.nome)}</button>
+    <button class="voltar" id="voltar">‹ Voltar</button>
     <h1 class="titulo" style="margin-top:6px">${nova ? 'Novo <em>cadastro</em>' : 'Editar <em>ficha</em>'}</h1>
     <form id="fP" class="form" autocomplete="off">
       <div class="grupo">Quem é</div>
@@ -594,9 +594,9 @@ function telaDups(P, X) {
   const { D, $, esc, brlC } = X;
   const L = (D.dups || []).map(d => ({ d, a: pessoa(D, d.pessoa_a), b: pessoa(D, d.pessoa_b) })).filter(x => x.a && x.b);
   const usos = (p) => { const r = resumo(D, p.id); const at = (D.reunioes || []).filter(x => x.pessoa_id === p.id).length; return `${r.n} ${r.n === 1 ? 'emissão' : 'emissões'}${r.n ? ' · ' + brlC(r.total) : ''} · ${at} ${at === 1 ? 'atendimento' : 'atendimentos'}`; };
-  const card = (p) => `<div style="flex:1;min-width:0"><b style="color:var(--verde)">${esc(p.nome)}</b><div class="meta" style="color:var(--tinta-2);font-size:13px;margin-top:4px">${esc(p.celular || 'sem celular')}<br>${esc(p.email || 'sem e-mail')}<br>${(p.papeis || []).map(k => PAPEIS[k]).join(', ')}<br>${usos(p)}</div></div>`;
+  const card = (p) => `<div style="flex:1;min-width:0"><b style="color:var(--verde)">${esc(p.nome)}</b><div class="meta" style="color:var(--tinta-2);font-size:16px;margin-top:4px">${esc(p.celular || 'sem celular')}<br>${esc(p.email || 'sem e-mail')}<br>${(p.papeis || []).map(k => PAPEIS[k]).join(', ')}<br>${usos(p)}</div></div>`;
   P.innerHTML = `
-    <button class="voltar" id="voltar">‹ Clientes</button>
+    <button class="voltar" id="voltar">‹ Voltar</button>
     <h1 class="titulo" style="margin-top:6px">Fichas <em>duplicadas</em></h1>
     <div class="sub">Mesmo nome, mas com telefone, e-mail ou CPF diferentes. Junte se for a mesma pessoa; se não for, marque como pessoas diferentes.</div>
     <button class="sec grande" id="buscarDups" style="margin-top:12px;width:100%">Procurar mais possíveis duplicadas</button>

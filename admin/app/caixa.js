@@ -109,12 +109,12 @@ export async function tela(P, X) {
   const { sb, $, esc, ir } = X;
   const voltar = () => { ED = VER = null; ir('mais'); };
   if (!E) {
-    P.innerHTML = `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">Investimentos <em>e caixa</em></h1><div class="vazio">Carregando...</div>`;
+    P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Investimentos <em>e caixa</em></h1><div class="vazio">Carregando...</div>`;
     $('voltar').onclick = voltar;
     await carregar(sb);
     if (X.aba() !== 'caixa') return;
   }
-  if (ERRO) { P.innerHTML = `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">Investimentos <em>e caixa</em></h1><div class="vazio">Rode o investimentos-e-caixa.sql no Supabase para ativar. (${esc(ERRO)})</div>`; $('voltar').onclick = voltar; return; }
+  if (ERRO) { P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Investimentos <em>e caixa</em></h1><div class="vazio">${(window.msgTec || (x => x))('Rode o investimentos-e-caixa.sql no Supabase para ativar. (${esc(ERRO)})')}</div>`; $('voltar').onclick = voltar; return; }
   if (ED && ED.tipo === 'rend') return formRend(P, X);
   if (ED && ED.tipo === 'emp') return formEmp(P, X);
   if (VER) return detalheEmp(P, X);
@@ -150,7 +150,7 @@ function painel(P, X) {
         ${x.falta ? `<div><span>Falta pagar:</span> ${brl2(x.faltaValor)} em ${x.falta} ${x.falta === 1 ? 'parcela' : 'parcelas'}${x.proxima ? ' · próxima ' + br(iso(x.proxima.venc)) : ''}</div>` : ''}
         <div class="toque">Toque para ver as parcelas ›</div></div></button>`;
 
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">Investimentos <em>e caixa</em></h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Investimentos <em>e caixa</em></h1>
     ${pend ? `<div class="pend" style="margin-top:12px"><button id="cxPend"><span>Lançar o rendimento de ${nomeMes(ant)}</span><span><b class="tem">1</b><span class="seta">›</span></span></button></div>` : ''}
     <div class="numeros" style="margin-top:12px">
       <button class="num destaque" data-rolar="cxRendMes"><div class="l">Rendimento em ${ANO}</div><div class="v">${brlC(rendAno)}</div><div class="d">${doAno.length ? Object.keys(porMes).length + (Object.keys(porMes).length === 1 ? ' mês lançado' : ' meses lançados') : 'nada lançado'}</div></button>
@@ -174,7 +174,7 @@ function painel(P, X) {
         : '<div class="vazio">Nada lançado neste ano.</div>'}
       <div class="sub">Toque num banco para ver mês a mês. A % do ano junta os meses com saldo informado; com retiradas no meio do mês, vale como referência.</div></section>
     <section class="bloco" id="cxLanc"><h2>Lançamentos de ${ANO}</h2>
-      ${doAno.length ? doAno.map(x => { const p = x.saldo_fim != null && +x.saldo_fim - +x.rendimento > 0 ? pct(+x.rendimento / (+x.saldo_fim - +x.rendimento) * 100) : ''; return `<button class="lin" data-rend="${x.id}"><span>${nomeMes(mk(x.mes))} · ${esc(x.banco)}<small style="display:block;color:var(--tinta-3);font-size:12px">${x.saldo_fim != null ? 'saldo no fim do mês ' + brl2(x.saldo_fim) + (p ? ' · rendeu ' + p + ' no mês (aprox.)' : '') : 'sem saldo informado'}</small></span><span>${brl2(x.rendimento)}<b class="seta">›</b></span></button>`; }).join('') : '<div class="vazio">Nenhum rendimento lançado neste ano.</div>'}
+      ${doAno.length ? doAno.map(x => { const p = x.saldo_fim != null && +x.saldo_fim - +x.rendimento > 0 ? pct(+x.rendimento / (+x.saldo_fim - +x.rendimento) * 100) : ''; return `<button class="lin" data-rend="${x.id}"><span>${nomeMes(mk(x.mes))} · ${esc(x.banco)}<small style="display:block;color:var(--tinta-3);font-size:16px">${x.saldo_fim != null ? 'saldo no fim do mês ' + brl2(x.saldo_fim) + (p ? ' · rendeu ' + p + ' no mês (aprox.)' : '') : 'sem saldo informado'}</small></span><span>${brl2(x.rendimento)}<b class="seta">›</b></span></button>`; }).join('') : '<div class="vazio">Nenhum rendimento lançado neste ano.</div>'}
       <div class="sub">A % do mês é aproximada: rendimento sobre o saldo do fim do mês menos o próprio rendimento. Com retiradas no meio do mês, vale como referência.</div></section>
 
     <div class="secao" id="cxEmp">Empréstimos para o caixa</div>
@@ -205,7 +205,7 @@ function formRend(P, X) {
   const bancos = [...new Set(R.map(x => x.banco).filter(Boolean))];
   const x = novo ? { mes: (ED.mes || mesMais(hojeK(), -1)) + '-01', banco: bancos[0] || '' } : R.find(y => y.id === ED.id);
   if (!x) { ED = null; return tela(P, X); }
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Investimentos e caixa</button><h1 class="titulo" style="margin-top:6px">${novo ? 'Lançar <em>rendimento</em>' : 'Editar <em>rendimento</em>'}</h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">${novo ? 'Lançar <em>rendimento</em>' : 'Editar <em>rendimento</em>'}</h1>
     <form class="bloco form" id="fRend">
       <div class="duas-col">${campo('mes', 'Mês do relatório', mk(x.mes), 'month', 'required')}${campo('banco', 'Banco', x.banco, 'text', 'required list="cxBancos" placeholder="Ex.: Cora"')}</div>
       <datalist id="cxBancos">${bancos.map(b => `<option>${esc(b)}</option>`).join('')}</datalist>
@@ -243,7 +243,7 @@ function formEmp(P, X) {
   const x = novo ? { origem: 'cartao', recebido_em: iso(new Date()), primeira_parcela: mesMais(hojeK(), 1) + '-01', dia_vencimento: 10, parcelas: 12 } : E.find(y => y.id === ED.id);
   if (!x) { ED = null; return tela(P, X); }
   const pagas = novo ? 0 : PG.filter(p => p.emprestimo_id === x.id).length;
-  P.innerHTML = `<button class="voltar" id="voltar">‹ ${novo ? 'Investimentos e caixa' : 'Empréstimo'}</button><h1 class="titulo" style="margin-top:6px">${novo ? 'Registrar <em>empréstimo</em>' : 'Editar <em>empréstimo</em>'}</h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">${novo ? 'Registrar <em>empréstimo</em>' : 'Editar <em>empréstimo</em>'}</h1>
     <form class="bloco form" id="fEmp">
       ${campo('descricao', 'Descrição', x.descricao, 'text', 'required placeholder="Ex.: Reforço de caixa após o prejuízo da Azul"')}
       <div class="duas-col"><label class="fl"><span>Origem</span><select name="origem">${ORIGENS.map(([k, t]) => `<option value="${k}" ${x.origem === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -310,7 +310,7 @@ function detalheEmp(P, X) {
   const s = resumo(emp, PG);
   const hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0);
   const st = (p) => { if (p.pago) return `<span class="tag">paga em ${br(p.pago.pago_em)}</span>`; const d = Math.round((p.venc - hoje0) / 864e5); return d < 0 ? `<span class="tag">atrasada ${-d} ${-d === 1 ? 'dia' : 'dias'}</span>` : d <= 7 ? `<span class="tag ouro">vence ${d === 0 ? 'hoje' : 'em ' + d + (d === 1 ? ' dia' : ' dias')}</span>` : `<span class="quando">vence ${br(iso(p.venc))}</span>`; };
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Investimentos e caixa</button><h1 class="titulo" style="margin-top:6px">${esc(emp.descricao)}</h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">${esc(emp.descricao)}</h1>
     <div class="sub">${esc(origemNome(emp.origem))}${emp.de_quem ? ' de ' + esc(emp.de_quem) : ''} · ${brl2(emp.valor_recebido)} recebidos em ${br(emp.recebido_em)}</div>
     <div class="numeros" style="margin-top:10px">
       <div class="num destaque"><div class="l">Falta pagar</div><div class="v">${brl2(s.faltaValor)}</div><div class="d">${s.falta} de ${emp.parcelas} ${emp.parcelas === 1 ? 'parcela' : 'parcelas'}</div></div>
@@ -319,7 +319,7 @@ function detalheEmp(P, X) {
       <div class="num"><div class="l">Taxa ao mês</div><div class="v">${s.taxaMes ? pct(s.taxaMes) : '-'}</div><div class="d">aproximada</div></div>
     </div>
     <section class="bloco"><h2>Parcelas</h2>
-      ${s.P.map(p => `<form class="lin" data-parc="${p.n}" style="align-items:center"><span>Parcela ${p.n} · ${nomeMes(p.comp)}<small style="display:block;color:var(--tinta-3);font-size:12px">${brl2(p.valor)}, sendo juro ${brl2(p.juros)}</small></span>
+      ${s.P.map(p => `<form class="lin" data-parc="${p.n}" style="align-items:center"><span>Parcela ${p.n} · ${nomeMes(p.comp)}<small style="display:block;color:var(--tinta-3);font-size:16px">${brl2(p.valor)}, sendo juro ${brl2(p.juros)}</small></span>
         <span>${st(p)} ${p.pago ? `<button class="mini" type="button" data-desf="${p.pago.id}">${CONF === p.pago.id ? 'confirmar' : 'desfazer'}</button>` : `<button class="mini" type="submit">marcar paga</button>`}</span></form>`).join('')}
       <div class="sub">Marcar aqui ou em Compromissos a pagar dá no mesmo. A parcela é marcada com o valor da parcela e a data de hoje; se pagou outro valor, ajuste por Compromissos a pagar.</div></section>
     ${emp.obs ? `<section class="bloco"><h2>Observação</h2><div>${esc(emp.obs)}</div></section>` : ''}

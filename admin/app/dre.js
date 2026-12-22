@@ -26,7 +26,7 @@ export async function tela(P, ctx) {
   const hojeK = mk(hojeISO());
   const fimAno = ano === hojeK.slice(0, 4) ? hojeK : ano + '-12';
   const ini = mesModo ? mes : ano + '-01', fim = mesModo ? mes : fimAno;
-  const cab = `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">Resultado da <em>empresa</em></h1>
+  const cab = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Resultado da <em>empresa</em></h1>
     <div class="seg" id="dreModo"><button data-m="mes" class="${mesModo ? 'on' : ''}">Mês</button><button data-m="ano" class="${mesModo ? '' : 'on'}">Ano</button></div>
     ${mesModo ? ctx.seletorMes('dreMes') : `<div class="mesnav" id="dreMes"><button data-n="-12">‹</button><span>${ano}${ano === hojeK.slice(0, 4) ? ' até ' + mesNome(hojeK).split(' ')[0].toLowerCase() : ''}</span><button data-n="12">›</button></div>`}`;
   P.innerHTML = cab + '<div class="vazio">Calculando...</div>';
@@ -46,7 +46,7 @@ export async function tela(P, ctx) {
     CX.pronto() ? null : CX.carregar(sb)
   ]);
   if (ctx.aba() !== 'dre' || ctx.mes() !== mes || (MODO === 'mes') !== mesModo) return;
-  if (cu.error) { P.innerHTML = cab + '<div class="vazio">O DRE é ativado pelo 27-dre-e-salarios.sql no Supabase.</div>'; ligarTopo(); return; }
+  if (cu.error) { P.innerHTML = cab + '<div class="vazio">' + (window.msgTec || (x => x))('O DRE é ativado pelo 27-dre-e-salarios.sql no Supabase.') + '</div>'; ligarTopo(); return; }
 
   // ---------- números ----------
   const E = D.emissoes.filter(e => { const k = mk(e.data_negociacao); return k >= ini && k <= fim; });
@@ -61,7 +61,7 @@ export async function tela(P, ctx) {
   const TIPO_OR = { indicacao: 'Comissão de indicação', servico: 'Serviço avulso', reembolso: 'Reembolso', outro: 'Outra receita' };
   // Time: a partir de outubro/2026, o que foi pago no mês (fechamento do mês anterior). Antes disso, salário + comissão do próprio mês.
   const meses = C.map(r => mk(r.mes)), TM = {};
-  const item = (t, sub, v) => `<div class="lin" style="font-size:14px"><span>${t}${sub ? `<small style="display:block;color:var(--tinta-3);font-size:12px">${sub}</small>` : ''}</span><span>${brl2(v)}</span></div>`;
+  const item = (t, sub, v) => `<div class="lin" style="font-size:16px"><span>${t}${sub ? `<small style="display:block;color:var(--tinta-3);font-size:16px">${sub}</small>` : ''}</span><span>${brl2(v)}</span></div>`;
   const grupo = (arr, fn, col) => { const g = {}; arr.forEach(e => { const k = fn(e); g[k] = g[k] || { n: 0, v: 0 }; g[k].n++; g[k].v += Number(e[col]) || 0; }); return Object.entries(g).sort((a, b) => b[1].v - a[1].v); };
   for (const k of meses) {
     const r = C.find(x => mk(x.mes) === k) || {};
@@ -109,7 +109,7 @@ export async function tela(P, ctx) {
       + '<div class="sub" style="margin:8px 0 4px">O valor que entrou e a parte principal das parcelas ficam fora do resultado. Detalhes em Investimentos e caixa.</div>' : '<div class="vazio">Nenhuma parcela de empréstimo no período.</div>',
     avu: avul.length ? (mesModo ? avul.map(d => item(esc(d.descricao), esc(d.categoria), d.valor)).join('') : grupo(avul, d => d.categoria || 'Outros', 'valor').map(([k, x]) => item(esc(k), x.n + (x.n === 1 ? ' lançamento' : ' lançamentos'), x.v)).join('')) : '<div class="vazio">Nenhuma despesa avulsa no período.</div>'
   };
-  const linha = (k, t, v) => `<details class="dreDet" data-k="${k}" ${ABERTOS.has(k) ? 'open' : ''}><summary class="lin" style="cursor:pointer;list-style:none"><span>${t} <b class="seta" style="font-size:12px">▾</b></span><span>${brlS(brl2, v)}</span></summary><div style="padding:2px 0 10px 10px;border-left:2px solid var(--linha, #ddd);margin:0 0 6px 4px">${det[k]}</div></details>`;
+  const linha = (k, t, v) => `<details class="dreDet" data-k="${k}" ${ABERTOS.has(k) ? 'open' : ''}><summary class="lin" style="cursor:pointer;list-style:none"><span>${t} <b class="seta" style="font-size:16px">▾</b></span><span>${brlS(brl2, v)}</span></summary><div style="padding:2px 0 10px 10px;border-left:2px solid var(--linha, #ddd);margin:0 0 6px 4px">${det[k]}</div></details>`;
   const tot = (t, v) => `<div class="lin sub"><span>${t}</span><span>${brlS(brl2, v)}</span></div>`;
 
   // ---------- resultado por mês (ano) ----------
@@ -119,7 +119,7 @@ export async function tela(P, ctx) {
     const ju = JU.filter(x => x.comp === k).reduce((t, x) => t + x.juros, 0);
     const om = OR.filter(x => mk(diaPg(x)) === k).reduce((t, x) => t + (+x.entrou || 0), 0);
     const rr = s(Em, 'lucro_bruto') - s(Em, 'imposto') - s(Em, 'repasse') + om - TM[k].sal - TM[k].com - (+r.fixas || 0) - av - ju;
-    return Em.length || +r.salarios || +r.fixas || av || om ? `<button class="lin" data-mesdre="${k}"><span>${mesNome(k)}<small style="display:block;color:var(--tinta-3);font-size:12px">vendas ${brl2(s(Em, 'valor_receber'))}</small></span><span style="color:${rr < 0 ? 'var(--alerta)' : 'var(--verde)'}">${brlS(brl2, rr)}<b class="seta">›</b></span></button>` : '';
+    return Em.length || +r.salarios || +r.fixas || av || om ? `<button class="lin" data-mesdre="${k}"><span>${mesNome(k)}<small style="display:block;color:var(--tinta-3);font-size:16px">vendas ${brl2(s(Em, 'valor_receber'))}</small></span><span style="color:${rr < 0 ? 'var(--alerta)' : 'var(--verde)'}">${brlS(brl2, rr)}<b class="seta">›</b></span></button>` : '';
   }).join('') || '<div class="vazio">Sem movimento no ano.</div>'}</section>`;
 
   // ---------- despesas avulsas do mês ----------
@@ -131,7 +131,7 @@ export async function tela(P, ctx) {
       <label class="fl" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="paga" style="width:auto"> <span>Já está paga</span></label>
       <button class="zap" type="submit" style="margin-top:8px;width:100%">Lançar em ${mesNome(mes).toLowerCase()}</button>
     </form>
-    <div class="bloco" style="margin-top:0">${avul.length ? avul.map(d => { const p = pagoDe(d); return `<div class="lin"><span>${esc(d.descricao)} · ${esc(d.categoria)}<small style="display:block;color:var(--tinta-3);font-size:12px">${p ? 'paga em ' + diaMes(p.pago_em) : d.vencimento ? 'a pagar, vence ' + diaMes(d.vencimento) : 'a pagar'}</small></span><span>${brl2(d.valor)} ${p ? '<span class="tag">paga</span>' : `<button class="mini" data-pgdesp="${d.id}">marcar paga</button>`} <button class="mini" data-rmdesp="${d.id}">${CONF === 'rm' + d.id ? 'confirmar' : 'excluir'}</button></span></div>`; }).join('') : '<div class="vazio">Nenhuma despesa avulsa neste mês.</div>'}
+    <div class="bloco" style="margin-top:0">${avul.length ? avul.map(d => { const p = pagoDe(d); return `<div class="lin"><span>${esc(d.descricao)} · ${esc(d.categoria)}<small style="display:block;color:var(--tinta-3);font-size:16px">${p ? 'paga em ' + diaMes(p.pago_em) : d.vencimento ? 'a pagar, vence ' + diaMes(d.vencimento) : 'a pagar'}</small></span><span>${brl2(d.valor)} ${p ? '<span class="tag">paga</span>' : `<button class="mini" data-pgdesp="${d.id}">marcar paga</button>`} <button class="mini" data-rmdesp="${d.id}">${CONF === 'rm' + d.id ? 'confirmar' : 'excluir'}</button></span></div>`; }).join('') : '<div class="vazio">Nenhuma despesa avulsa neste mês.</div>'}
       <div class="sub">Salários e despesas que se repetem todo mês ficam em <a href="#custos" id="irCustos">Salários e despesas fixas</a>. O que falta pagar aparece em <a href="#compromissos" id="irComp">Compromissos a pagar</a>.</div></div>`;
 
   const SERIE = PN.serieAno(D.emissoes, ano, hojeISO());

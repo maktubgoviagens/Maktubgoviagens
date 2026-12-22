@@ -93,7 +93,7 @@ const abrirIsolado = (w, html, titulo) => {
 };
 export async function telaAcervo(P, X) {
   const { $, esc, ir } = X;
-  P.innerHTML = `<button class="voltar" id="voltar">‹ ${(X.voltarCom || ['empresa', 'Empresa'])[1]}</button><h1 class="titulo" style="margin-top:6px">Acervo de <em>viagens</em></h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Acervo de <em>viagens</em></h1>
     <div class="seg" id="acvAba"><button data-a="destinos" class="${ACV_ABA === 'destinos' ? 'on' : ''}">Destinos</button><button data-a="roteiros" class="${ACV_ABA === 'roteiros' ? 'on' : ''}">Roteiros e propostas</button></div>
     <div id="acvCorpo"><div class="vazio">Carregando...</div></div>`;
   $('voltar').onclick = () => ir((X.voltarCom || ['empresa'])[0]);
@@ -200,7 +200,7 @@ async function roteiros(el, X) {
   if (!RT) {
     const r = await sb.from('roteiros').select('*').order('criado_em', { ascending: false });
     if (aba() !== 'acervo' || ACV_ABA !== 'roteiros') return;
-    if (r.error) { el.innerHTML = '<div class="vazio">Rode o 33-acervo-roteiros.sql no Supabase para ativar.</div>'; return; }
+    if (r.error) { el.innerHTML = '<div class="vazio">' + (window.msgTec || (x => x))('Rode o 33-acervo-roteiros.sql no Supabase para ativar.') + '</div>'; return; }
     RT = r.data || [];
   }
   await carregarAero();

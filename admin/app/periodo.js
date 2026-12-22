@@ -43,13 +43,13 @@ function estilos() {
   const s = document.createElement('style'); s.id = 'perEstilo';
   s.textContent = `.per-caixa{padding-top:14px}
 .per-tit{font-family:'Cormorant Garamond',serif;font-size:28px;color:var(--verde);margin:0 0 4px}
-.per-sel{display:flex;gap:8px;margin:6px 0 10px}.per-sel span{flex:1;border:1px solid var(--linha);border-radius:12px;background:#fff;padding:8px 12px;font-size:14px;color:var(--tinta-3)}
+.per-sel{display:flex;gap:8px;margin:6px 0 10px}.per-sel span{flex:1;border:1px solid var(--linha);border-radius:12px;background:#fff;padding:8px 12px;font-size:16px;color:var(--tinta-3)}
 .per-sel b{display:block;font-size:16px;font-weight:500;color:var(--tinta)}.per-sel span.on{border-color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde)}
 .per-meses{display:grid;grid-template-columns:1fr;gap:18px}
 .per-nav{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}.per-nav b{font-size:16px;font-weight:600;color:var(--verde)}
 .per-nav button{background:none;border:1px solid var(--linha);border-radius:12px;width:40px;height:40px;font-size:22px;color:var(--verde);cursor:pointer}.per-nav button[hidden]{display:block;visibility:hidden}
 .per-grade{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
-.per-grade .h{text-align:center;font-size:14px;color:var(--tinta-3);padding:4px 0}
+.per-grade .h{text-align:center;font-size:16px;color:var(--tinta-3);padding:4px 0}
 .per-grade button{height:44px;border:0;background:none;font:inherit;font-size:16px;color:var(--tinta);cursor:pointer;border-radius:999px;position:relative}
 .per-grade button.hj{font-weight:700;color:var(--verde)}
 .per-grade button.entre{background:#EBE0C4;border-radius:0}
@@ -57,7 +57,7 @@ function estilos() {
 .per-grade button.ini.tem-fim{border-radius:999px 0 0 999px}.per-grade button.fim{border-radius:0 999px 999px 0}.per-grade button.ini.fim{border-radius:999px}
 .per-grade button:focus-visible{outline:2px solid var(--dourado,#A88B4A);outline-offset:-2px}
 .per-acoes{display:flex;gap:8px;margin-top:12px}.per-acoes button{flex:1}
-.per-dica{font-size:14px;color:var(--tinta-3);margin:8px 0 0;text-align:center}
+.per-dica{font-size:16px;color:var(--tinta-3);margin:8px 0 0;text-align:center}
 @media(min-width:760px){.per-caixa{left:50%!important;right:auto!important;bottom:auto!important;top:50%;transform:translate(-50%,-50%);width:680px;border-radius:14px!important}.per-meses{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:no-preference){@keyframes perSobe{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}@media(max-width:759px){.per-caixa{animation:perSobe .18s ease-out}}}`;
   document.head.appendChild(s);

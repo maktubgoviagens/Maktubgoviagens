@@ -17,11 +17,11 @@ export async function telaOpMilhas(P, X) {
   const { sb, $, esc, aviso, brl2, brlC, milC, num, pct, campo, ir, D, dia, dataCurta, soma } = X;
   const voltar = () => { OM_ED = null; ir('mais'); };
   if (!LISTA) {
-    P.innerHTML = `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">Operação de <em>milhas</em></h1><div class="vazio">Carregando...</div>`;
+    P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Operação de <em>milhas</em></h1><div class="vazio">Carregando...</div>`;
     $('voltar').onclick = voltar;
     const { data, error } = await sb.from('operacoes_milhas').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false });
     if (X.aba() !== 'opmilhas') return;
-    if (error) { P.querySelector('.vazio').textContent = 'Operação de milhas ainda não ativada no Supabase. Rode o 18-operacao-milhas.sql.'; return; }
+    if (error) { P.querySelector('.vazio').textContent = (window.msgTec || (x => x))('Operação de milhas ainda não ativada no Supabase. Rode o 18-operacao-milhas.sql.'); return; }
     LISTA = data || [];
   }
   if (OM_ED) return form(P, X);
@@ -40,7 +40,7 @@ export async function telaOpMilhas(P, X) {
   const lucroEmp = soma(empresa, 'lucro_liquido');
   const progs = [...new Set([...PROGRAMAS.map(p => p[0]).filter(p => p !== 'Outro'), ...LISTA.map(o => o.programa)])];
 
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Mais</button><h1 class="titulo" style="margin-top:6px">Operação de <em>milhas</em></h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Operação de <em>milhas</em></h1>
     <button class="zap grande" id="omNova" style="margin-top:12px;width:100%">+ Lançar compra de milhas</button>
     <div class="mesnav" id="omAno" style="margin-top:12px"><button data-n="-1" aria-label="Ano anterior">‹</button><span>${OM_ANO}</span><button data-n="1" aria-label="Próximo ano">›</button></div>
     <select class="busca" id="omProg" style="margin-top:8px"><option value="todos">Todos os programas</option>${progs.map(p => `<option ${OM_PROG === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
@@ -80,7 +80,7 @@ function form(P, X) {
   const o = nova ? { data: ((d) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10))(new Date()), programa: 'Azul Fidelidade', titular: X.eu || '', milheiro_venda: 15.5 } : LISTA.find(x => x.id === OM_ED);
   if (!o) { OM_ED = null; return telaOpMilhas(P, X); }
   const conhecido = PROGRAMAS.some(p => p[0] === o.programa);
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Operação de milhas</button><h1 class="titulo" style="margin-top:6px">${nova ? 'Nova <em>compra</em>' : 'Editar <em>compra</em>'}</h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">${nova ? 'Nova <em>compra</em>' : 'Editar <em>compra</em>'}</h1>
     <form class="bloco form" id="fOm">
       <div class="duas-col">${campo('data', 'Data da compra', o.data, 'date', 'required')}
         <label class="fl"><span>Programa</span><select name="programa">${PROGRAMAS.map(([p]) => `<option ${(conhecido ? o.programa : 'Outro') === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label></div>
