@@ -1186,8 +1186,9 @@ a.cal-ok{text-decoration:none;display:inline-flex;align-items:center}
 /* fornecedor novo direto pela cotação */
 .forn-novo{display:block;background:none;border:0;padding:0 0 8px;margin-top:-4px;font:inherit;font-size:16px;color:var(--verde);text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
 .so-pc{display:none}
-/* o funil do Comercial é Kanban também no celular (a lista por etapa saiu) */
-.flista{display:none}
+/* fase 3 (22/12/2026): o funil do Comercial volta a ser lista no celular, uma etapa por vez nos chips; o quadro com arrastar fica no computador */
+.flista{display:block}
+@media (max-width:1023px){.kanban.kanban-c{display:none}}
 @media (min-width:1024px){.flista{display:none}.so-pc{display:block}.kdica.so-pc{margin-bottom:8px}}
 
 /* ===== Início (13/11/2026) ===== */
@@ -1398,6 +1399,32 @@ input,select,textarea,.fl input,.fl select,.fl textarea{font-size:18px}
 .hj-cal .ini-res{margin:0}
 @media (min-width:1024px){#hjSemana,#iniFin,.hj-resumo+.hj-quem{max-width:860px}#hjSemana .hj,#iniFin .hj{max-width:none}}
 #folhaItens .hj{margin-bottom:4px}
+/* card do cliente em passos (fase 3, 22/12/2026) */
+.cb-topo{position:sticky;z-index:20;background:#F7F3EA;margin:0 -16px;padding:4px 16px 10px;border-bottom:1px solid var(--linha)}
+.cb-topo .tit-zap{gap:8px}
+.cb-topo .tit-zap .titulo{font-size:28px;margin:0!important;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb-topo .tit-zap .zap-ic,.cb-topo .tit-zap a{flex:none}
+.cb-topo .cbf-topo{margin:2px 0 8px;gap:4px 10px}
+.cb-topo .cb-etapa{padding:2px 12px}
+.cb-topo #cbPrim{width:100%;margin:0}
+.cb-menu{flex:none;margin-left:auto;min-width:48px;min-height:48px;border:1px solid var(--linha);border-radius:12px;background:var(--branco);color:var(--verde);font-size:22px;line-height:1;cursor:pointer}
+.cb-salvo{font-size:16px;color:var(--tinta-2)}.cb-salvo.erro{color:var(--alerta)}
+.cb-salvo button{background:none;border:0;padding:0;margin-left:6px;font:inherit;color:var(--verde);text-decoration:underline;cursor:pointer}
+.cb-passos{display:flex;gap:4px;margin:14px 0 10px;overflow-x:auto;scrollbar-width:none}
+.cb-passos::-webkit-scrollbar{display:none}
+.cb-passos button{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:56px;padding:6px 4px;background:none;border:0;border-bottom:3px solid var(--linha);font:inherit;font-size:16px;color:var(--tinta-2);cursor:pointer}
+.cb-passos button i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:999px;border:1px solid var(--linha);font-size:16px;background:var(--branco)}
+.cb-passos button.feito i{background:var(--creme-2);color:var(--verde);border-color:var(--creme-2)}
+.cb-passos button.agora i{border-color:var(--verde);color:var(--verde);font-weight:600}
+.cb-passos button.on{color:var(--verde);font-weight:600;border-bottom-color:var(--verde)}
+.cb-passos button.on i{background:var(--verde);color:var(--branco);border-color:var(--verde)}
+.cb-painel>.cbf-s{background:var(--branco);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;margin-top:8px}
+.cb-sempre{margin-top:18px;padding-top:6px;border-top:1px solid var(--linha)}
+.cb-sempre>.cbf-s{background:var(--branco);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;margin-top:8px}
+.cb-pvazio{margin-top:8px}
+.cb-erro{color:var(--alerta);font-size:16px;margin:4px 0 8px}
+.ki.kal-t{color:var(--alerta);font-weight:500}
+@media (min-width:1024px){.cb-topo{margin:0;padding:6px 0 10px}.cb-topo #cbPrim{width:auto;min-width:260px}.cb-passos button{flex:1 1 0}}
 </style>
 </head>
 <body>
@@ -5293,7 +5320,7 @@ const confKC = (r) => r.resultado === 'Fechou' && r.conferencia_status === 'a_co
 const abKC = (r) => { const a = r.resultado === 'Em andamento' && aberturas(cotsDe(r.id)); return a ? `<span class="ki kab">Abriu a proposta ${a.n === 1 ? '1 vez' : a.n + ' vezes'} · ${quandoAb(a.ult)}</span>` : ''; };
 function htmlKCardC(r) {
   const al = alertaKC(r), fim = r.resultado !== 'Em andamento', info = infoKC(r);
-  return `<div class="kc kc2 kc3${al ? ' kal' : ''}" ${fim ? '' : `data-kid="${r.id}"`} data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info}${confKC(r)}${abKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`;
+  return `<div class="kc kc2 kc3${al ? ' kal' : ''}" ${fim ? '' : `data-kid="${r.id}"`} data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info}${al ? `<span class="ki kal-t">${esc(al)}</span>` : ''}${confKC(r)}${abKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`;
 }
 // colunas finais do funil do Comercial: Fechou (os que ainda esperam emissão e os fechados no mês escolhido) e Não fechou (do mês escolhido)
 const quandoNaoFechou = (r) => ((r.marcos || {})['Não fechou'] || {}).em || r.etapa_desde || r.data;
@@ -5311,9 +5338,9 @@ function htmlFunilCel(abertos) {
   if (!RE_ETC || !cols.some(c => c[0] === RE_ETC)) RE_ETC = (cols.find(c => c[1].length) || cols[0])[0];
   const lin = (r) => { const al = alertaKC(r);
     const info = infoKC(r);
-    return `<div class="ac-pes fl-row kc3${al ? ' kal' : ''}" data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info}${confKC(r)}${abKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`; };
+    return `<div class="ac-pes fl-row kc3${al ? ' kal' : ''}" data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${info}${al ? `<span class="ki kal-t">${esc(al)}</span>` : ''}${confKC(r)}${abKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`; };
   const fin = (et) => et === 'Fechou' || et === 'Não fechou';
-  return `<div class="flista"><div class="chips" id="flChips">${cols.map(([et, L]) => `<button type="button" data-fl="${esc(et)}" class="${et === RE_ETC ? 'on' : ''}">${esc(et)} ${L.length}</button>`).join('')}</div>
+  return `<div class="flista"><div class="chips" id="flChips">${cols.map(([et, L]) => `<button type="button" data-fl="${esc(et)}" class="${et === RE_ETC ? 'on' : ''}">${esc(rotEtapa(et))} ${L.length}</button>`).join('')}</div>
     ${cols.map(([et, L]) => `<div class="fl-col" data-flc="${esc(et)}" ${et === RE_ETC ? '' : 'hidden'}>${fin(et) ? `<div class="sub" style="margin:0 0 8px">${et === 'Fechou' ? 'Esperando emissão e fechados' : 'Encerrados'} em ${esc(mesCurtoKC())}</div>` : ''}${L.length ? `<div class="ac-lista">${L.map(lin).join('')}</div>` : '<div class="vazio">Nenhum card nesta etapa.</div>'}</div>`).join('')}</div>`;
 }
 function htmlKCard(r, etapas) {
@@ -5585,7 +5612,7 @@ function telaReunioes(P) {
     ${PARTE === 'aniv' && podeAba('crm') && D.pessoas ? htmlAniversarios(ABA === 'gestao') : ''}
     ${PARTE === 'voos' ? htmlVoosHorario() : ''}
     ${PARTE !== 'funil' ? '' : `<div class="secao">Funil · ${abertos.length} em aberto${atrasados ? ` <span style="color:var(--alerta)">${atrasados} para retornar</span>` : ''}</div>
-    ${G ? '<div class="kdica">Arraste o card até outra etapa para mover (no celular, segure o card antes de arrastar). Deslize o funil para ver as etapas.</div>' : '<div class="kdica">Arraste o card para mudar de etapa (no celular, segure o card antes de arrastar). Toque no card para abrir.</div>'}
+    ${G ? '<div class="kdica">Arraste o card até outra etapa para mover (no celular, segure o card antes de arrastar). Deslize o funil para ver as etapas.</div>' : '<div class="kdica so-pc">Arraste o card para mudar de etapa. Toque no card para abrir.</div>' + htmlFunilCel(abertos)}
     ${G ? `<div class="chips" id="gePrio">${[['todas', 'Todas', abertos.length], ...PRIO_G.map(([v]) => [v, 'Prioridade ' + v, abertos.filter(r => prioDe(r) === v).length]), ['sem', 'Sem prioridade', abertos.filter(r => !prioDe(r)).length]].map(([v, l, n]) => `<button data-p="${v}" class="${GE_PRIO === v ? 'on' : ''}">${l} ${n}</button>`).join('')}</div>` : ''}
     <div class="kanban${G ? '' : ' kanban-c'}">${etapasDe(G).map(et => { const cs = abertos.filter(r => !G || GE_PRIO === 'todas' || (GE_PRIO === 'sem' ? !prioDe(r) : prioDe(r) === GE_PRIO)).filter(r => etapaDe(r) === et || (et === etapasDe(G)[0] && !etapasDe(G).includes(etapaDe(r)))); const v = soma(cs, 'valor_estimado'); return `<div class="kcol" data-ket="${esc(et)}"><h3>${esc(rotEtapa(et))} <small>${cs.length}${v ? ' · ' + brlC(v) : ''}</small></h3>${cs.map(r => G ? htmlKCard(r, etapasDe(ehGestao(r))) : htmlKCardC(r)).join('') || '<div class="vazio" style="padding:6px 2px">Nada aqui.</div>'}</div>`; }).join('')}${G ? '' : colunasFinais().map(([et, L]) => `<div class="kcol kfim" data-ket="${esc(et)}"><h3>${esc(rotEtapa(et))} <small>${L.length} · ${esc(mesCurtoKC())}</small></h3>${L.map(htmlKCardC).join('') || '<div class="vazio" style="padding:6px 2px">Nada aqui.</div>'}</div>`).join('')}</div>
 `}
@@ -5968,13 +5995,132 @@ function htmlViagemCard(r, V) {
     ${!V.novo && r.trecho && VG.trechoTexto(V) !== r.trecho ? `<div class="sub" style="margin:0 0 8px">Anotado antes no card: ${esc(r.trecho)}. Fica assim até alguém mudar a origem ou o destino.</div>` : ''}
     <div id="indicDestino"></div>`;
 }
+/* ---------- card do cliente em passos (fase 3 da reformulação, 22/12/2026) ----------
+   O card de viagem do Comercial vira uma linha de passos: Entender, Cotar, Fechar, Emitir e Viajar. Abre no passo em que o
+   cliente está; os outros ficam a um toque, com tudo o que já tinham. No alto, preso: nome, etapa, o botão verde da próxima
+   ação e o menu ⋯. Os blocos só mudam de lugar: campos, ids e o salvar continuam os mesmos. */
+const PASSOS_CARD = [['entender', 'Entender'], ['cotar', 'Cotar'], ['fechar', 'Fechar'], ['emitir', 'Emitir'], ['viajar', 'Viajar']];
+let RE_PASSO = null; // { id, p }: o passo escolhido enquanto o card fica aberto
+let CB_SALVO = null;  // { id, em }: a última gravação do salvar sozinho, para o "Salvo às" do alto
+// um campo do card que o app manda focar ou mostrar (erro ao salvar, Editar da frente) abre antes o passo e o bloco onde mora;
+// a mensagem do erro aparece também logo abaixo do campo
+let CB_ALVO = null;
+function abrirOndeMora(el) {
+  const f = el && el.closest && el.closest('#fRe'); if (!f || !f._verPasso) return; CB_ALVO = el;
+  f._verPasso(el);
+  const cb = el.classList && el.classList.contains('cb') ? null : el.closest('.cb');
+  if (cb && !cb.classList.contains('aberto')) { const b = cb.querySelector('.cb-ed'); if (b) b.click(); }
+  const d = el.closest('details'); if (d && !d.open) d.open = true;
+}
+['focus', 'scrollIntoView'].forEach(m => { const o = HTMLElement.prototype[m]; HTMLElement.prototype[m] = function (...a) { try { abrirOndeMora(this); } catch (_) {} return o.apply(this, a); }; });
+function erroNoCampo() {
+  const msg = $('msgRe'); if (!msg) return; document.querySelectorAll('#fRe .cb-erro').forEach(x => x.remove());
+  const t = msg.textContent.trim(), alvo = CB_ALVO; if (!t) return;
+  if (!alvo || !document.body.contains(alvo) || alvo === msg || alvo.id === 'salvarRe') { msg.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  const onde = alvo.closest('label.fl') || alvo.closest('.chips') || alvo; onde.insertAdjacentHTML('afterend', `<div class="cb-erro" role="alert">${esc(t)}</div>`);
+}
+function passoDoCard(r) {
+  if (r.resultado === 'Não fechou') return 'fechar';
+  if (r.resultado === 'Fechou') return cbItens(r).length && !VENDA.concluida(r) ? 'emitir' : 'viajar';
+  const et = etapaDe(r); return et === 'Novo lead' ? 'entender' : et === 'Em cotação' ? 'cotar' : 'fechar';
+}
+const diagRespondido = (r) => { try { return Object.values(respDiag(r) || {}).some(v => Array.isArray(v) ? v.length : v !== null && v !== undefined && String(v).trim() !== ''); } catch (_) { return false; } };
+function montarPassosCard(P, f, r, base) {
+  const cbk = (k) => P.querySelector(`.cb[data-cb="${k}"]`), sec = (k) => P.querySelector(`.cbf-s[data-cbs="${k}"]`), ref = $('salvarRe');
+  const fechado = r.resultado === 'Fechou', atual = passoDoCard(r);
+  const prods = (r.itens || []).filter(x => !x.cancelado_em).map(x => x.produto).concat(String(r.produto || '').split(' + ')).filter(Boolean);
+  const montada = prods.includes('Roteiro') || prods.includes('Viagem completa / pacote') || new Set(prods).size >= 3;
+  // topo preso: nome (com o WhatsApp), produtos e etapa, "Salvo às", o botão verde e o menu
+  const topo = document.createElement('div'); topo.className = 'cb-topo'; topo.id = 'cbTopo';
+  const tz = P.querySelector('.tit-zap'), ft = P.querySelector('.cbf-topo');
+  if (tz) { topo.appendChild(tz); tz.insertAdjacentHTML('beforeend', '<button type="button" class="cb-menu" id="cbMenu" aria-label="Mais ações do card">⋯</button>'); }
+  if (ft) { ft.insertAdjacentHTML('beforeend', '<span class="cb-salvo" id="cbSalvo" aria-live="polite"></span>'); topo.appendChild(ft); }
+  if ($('cbPrim')) topo.appendChild($('cbPrim'));
+  const voltar = $('voltar'); if (voltar) voltar.after(topo); else P.prepend(topo);
+  const ajustaTopo = () => { const h = document.querySelector('.topo'); topo.style.top = (h && getComputedStyle(h).position === 'sticky' ? h.offsetHeight : 0) + 'px'; };
+  ajustaTopo();
+  // faixa dos passos e os painéis
+  const faixa = document.createElement('div'); faixa.className = 'cb-passos'; faixa.id = 'cbPassos'; faixa.setAttribute('role', 'tablist');
+  const ia = PASSOS_CARD.findIndex(x => x[0] === atual);
+  faixa.innerHTML = PASSOS_CARD.map(([k, t], i) => `<button type="button" role="tab" data-passo="${k}" class="${i < ia ? 'feito' : ''}${i === ia ? ' agora' : ''}"><i aria-hidden="true">${i < ia ? '✓' : i + 1}</i><span>${t}</span></button>`).join('');
+  const painel = {}; PASSOS_CARD.forEach(([k]) => { const d = document.createElement('div'); d.className = 'cb-painel'; d.dataset.painel = k; painel[k] = d; });
+  const cbf = P.querySelector('.cbf');
+  const inicio = cbf || ref; inicio.before(faixa); PASSOS_CARD.forEach(([k]) => inicio.before(painel[k]));
+  const poe = (k, ...els) => els.filter(Boolean).forEach(el => painel[k].appendChild(el));
+  // botões sem tipo dentro do formulário enviariam o card: os blocos que entram nele viram botões comuns
+  const cots = cbk('cots'); if (cots) cots.querySelectorAll('button:not([type])').forEach(b => b.type = 'button');
+  // Entender: quem é, a viagem, como chegou e as reuniões (antes do Fechou a passagem da frente fica aqui)
+  poe('entender', fechado ? null : sec('passagem'), fechado ? null : sec('quem'), fechado ? null : sec('outros'), cbk('viagem'), cbk('cliente'), cbk('reun'));
+  const dg = cbk('diag'); if (dg) { if (montada || diagRespondido(r)) { const t = dg.querySelector('.cb-h b'); if (t && !/opcional/.test(t.textContent)) t.textContent = 'Diagnóstico (opcional)'; poe('entender', dg); } else { dg.hidden = true; poe('entender', dg); } }
+  // Cotar: cotações, valor cotado e os serviços (antes do Fechou)
+  poe('cotar', cots, sec('valor'), fechado ? null : cbk('atend'));
+  if (!fechado && cbk('atend')) { const t = cbk('atend').querySelector('.cb-h b'); if (t) t.textContent = 'Serviços e valores'; }
+  // Fechar: a etapa, com o Fechou e o Não fechou (no card que não fechou, o motivo vem escrito antes)
+  if (r.resultado === 'Não fechou') painel.fechar.insertAdjacentHTML('beforeend', `<section class="cbf-s cb-perdeu"><b>Não fechou${diaNaoFechou(r) ? ' em ' + esc(diaNaoFechou(r)) : ''}</b><div>${r.motivo_perda ? 'Motivo: ' + esc(r.motivo_perda) + '.' : 'Sem motivo anotado.'}</div><div class="sub" style="margin:6px 0 0">Para voltar a falar com o cliente, use "Retomar contato" no alto.</div></section>`);
+  poe('fechar', cbk('etapa'));
+  // Emitir: serviços e dados da emissão (depois do Fechou), custo e lucro, adicionar compra
+  poe('emitir', fechado ? cbk('atend') : null, cbk('custo'), $('cbCompra'));
+  // Viajar: a passagem e quem viaja, depois do Fechou
+  poe('viajar', fechado ? sec('passagem') : null, fechado ? sec('quem') : null, fechado ? sec('outros') : null);
+  const vazio = { cotar: 'Ainda sem cotação. Use o botão verde do alto para montar.', emitir: 'A emissão aparece aqui depois que o cliente fechar.', viajar: 'Os voos e o check-in aparecem aqui depois da emissão.', entender: '', fechar: '' };
+  PASSOS_CARD.forEach(([k]) => { if (![...painel[k].children].some(c => !c.hidden) && vazio[k]) painel[k].insertAdjacentHTML('beforeend', `<div class="vazio cb-pvazio">${vazio[k]}</div>`); });
+  // embaixo de todos os passos: próximo passo e anotações
+  const fixo = document.createElement('div'); fixo.className = 'cb-sempre';
+  [sec('passo'), cbk('acomp'), sec('notas'), cbk('notas')].filter(Boolean).forEach(el => fixo.appendChild(el));
+  ref.before(fixo);
+  if (cbf && !cbf.children.length) cbf.hidden = true;
+  // responsável, linha do tempo, arquivar e excluir: no fim, num bloco que abre
+  const mais = document.createElement('details'); mais.className = 'cbmais'; mais.id = 'cbMais'; mais.innerHTML = '<summary>Responsável e histórico</summary>';
+  ref.before(mais);
+  ['resp', 'linha'].forEach(k => { const c = cbk(k); if (c) mais.appendChild(c); });
+  if ($('arquivarRe')) { const d = document.createElement('div'); d.className = 'cbmais-adm'; d.append($('arquivarRe'), $('excluirRe')); mais.appendChild(d); }
+  const corpo = (k) => { const c = cbk(k); return c && c.querySelector('.cb-corpo'); };
+  if ($('cbCom') && corpo('resp')) corpo('resp').prepend($('cbCom'));
+  if ($('cbLig') && corpo('cliente')) corpo('cliente').prepend($('cbLig'));
+  // os links "Não fechou" e "Mudar etapa" saem da frente e vão para o menu ⋯ (guardados escondidos, para quem os chama)
+  const txts = P.querySelector('.cb-txts'); if (txts) txts.hidden = true;
+  // trocar de passo
+  const ver = (k, rolar) => {
+    if (!painel[k]) return; RE_PASSO = { id: base.id, p: k };
+    PASSOS_CARD.forEach(([x]) => { painel[x].hidden = x !== k; const b = faixa.querySelector(`[data-passo="${x}"]`); b.classList.toggle('on', x === k); b.setAttribute('aria-selected', String(x === k)); });
+    if (rolar) { const y = faixa.getBoundingClientRect().top + scrollY - topo.offsetHeight - (parseFloat(topo.style.top) || 0) - 8; if (y < scrollY) scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); }
+  };
+  faixa.onclick = (e) => { const b = e.target.closest('[data-passo]'); if (b) ver(b.dataset.passo, true); };
+  // um campo ou bloco num passo escondido: abre o passo antes (erros, Editar da frente, "Mudar etapa")
+  f._verPasso = (el) => { const pn = el && el.closest && el.closest('.cb-painel'); if (pn && pn.hidden) ver(pn.dataset.painel); if (el && el.closest && el.closest('#cbMais')) $('cbMais').open = true; };
+  ver(RE_PASSO && RE_PASSO.id === base.id ? RE_PASSO.p : atual);
+  CB_ALVO = null; if ($('msgRe')) new MutationObserver(erroNoCampo).observe($('msgRe'), { childList: true, characterData: true, subtree: true });
+  // menu ⋯: o que antes ficava espalhado pelo card
+  if ($('cbMenu')) $('cbMenu').onclick = () => {
+    const ativo = r.resultado === 'Em andamento', L = [];
+    L.push(['etapa', 'Mudar etapa']);
+    if (ativo && etapaDe(r) !== 'Não fechou') L.push(['perdeu', 'Não fechou']);
+    if (cbk('resp')) L.push(['resp', ADMIN || GER() ? 'Trocar responsável' : 'Responsável']);
+    if (cbk('linha')) L.push(['linha', 'Linha do tempo']);
+    if ($('cbCompra') && painel.emitir.contains($('cbCompra'))) L.push(['compra', 'Adicionar compra']);
+    if ($('arquivarRe')) L.push(['arquivar', 'Arquivar card']);
+    if ($('excluirRe')) L.push(['excluir', 'Excluir card']);
+    const el = document.createElement('div'); el.className = 'folha';
+    el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">${esc(r.cliente || 'Card')}</div>${L.map(([k, t]) => `<button type="button" class="folha-item" data-m="${k}"${k === 'excluir' ? ' style="color:var(--alerta)"' : ''}>${t}<span>›</span></button>`).join('')}<button type="button" class="sec" data-m="0" style="width:100%;margin-top:10px">Voltar</button></div>`;
+    const fim = () => el.remove();
+    el.querySelector('.folha-fundo').onclick = fim;
+    el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { fim(); const k = b.dataset.m; if (k === '0') return;
+      if (k === 'etapa' || k === 'perdeu') { const t = txts && txts.querySelector(`[data-cbt="${k}"]`); if (t) t.click(); return; }
+      if (k === 'resp' || k === 'linha') { mais.open = true; const c = cbk(k); if (c && !c.classList.contains('aberto')) { const e = c.querySelector('.cb-ed'); if (e) e.click(); } if (c) setTimeout(() => c.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); return; }
+      if (k === 'compra') return $('cbCompra').click();
+      if (k === 'arquivar') return $('arquivarRe').click();
+      if (k === 'excluir') return $('excluirRe').click();
+    });
+    document.body.appendChild(el);
+  };
+}
 function telaFormReuniao(P) {
   const nova = RE_ED === 'nova';
   const agora = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   if (nova && RE_PRE && RE_PRE.produto) RE_VISTA = RE_PRE.produto === 'Gestão de Milhas' ? 'gestao' : 'viagens';
   const base = nova ? (RE_VISTA === 'gestao'
       ? { data: agora, tipo: 'Diagnóstico da Gestão de Milhas', produto: 'Gestão de Milhas', resultado: 'Em andamento', etapa: 'Novo lead', responsavel_id: D.meuId, proximo_passo_tipo: 'qualificar', proximo_passo: rotPasso('qualificar'), proximo_passo_data: maisDias(1) }
-      : { data: agora, tipo: 'Cotação', produto: 'Passagens', resultado: 'Em andamento', etapa: 'Novo lead', responsavel_id: null, proximo_passo_tipo: 'primeiro_contato', proximo_passo: 'Primeiro contato: assumir, estudar o card e acionar o cliente', proximo_passo_data: maisDias(1) })
+      : { data: agora, tipo: 'Cotação', produto: 'Passagens', resultado: 'Em andamento', etapa: 'Novo lead', responsavel_id: D.meuId, proximo_passo_tipo: 'primeiro_contato', proximo_passo: 'Primeiro contato: assumir, estudar o card e acionar o cliente', proximo_passo_data: maisDias(1) })
     : D.reunioes.find(x => x.id === RE_ED);
   if (!base) { RE_ED = null; return telaReunioes(P); }
   if (!nova) RE_VISTA = ehGestao(base) ? 'gestao' : 'viagens';
@@ -6092,7 +6238,14 @@ function telaFormReuniao(P) {
   const f = $('fRe');
   // card de viagem simples: a frente (htmlCardLeitura) fica no topo do formulário; os blocos que editam a frente abrem logo abaixo
   // do que editam (viagem, valor e próximo passo, etapa); o resto vai para "Mais detalhes". Campos, ids e o salvar não mudam.
-  if (CB) {
+  if (CB) montarPassosCard(P, f, r, base);
+  // dono automático (fase 3): no card novo de viagem, o responsável já vem com quem cria; a administração e o gerente podem trocar na hora
+  if (nova && !G && (ADMIN || GER()) && !f.elements.responsavel_id && (f.elements.contato || f.elements.cliente)) {
+    const l = (f.elements.contato || f.elements.cliente).closest('label.fl');
+    if (l) l.insertAdjacentHTML('afterend', `<label class="fl"><span>Responsável</span><select name="responsavel_id"><option value="">Sem responsável: fica com quem assumir</option>${(D.time.some(t => t.user_id === D.meuId) ? D.time : [{ user_id: D.meuId, nome: D.eu || 'Eu' }].concat(D.time)).map(t => `<option value="${t.user_id}" ${t.user_id === D.meuId ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label>`);
+  }
+  // arrumação antiga do card (frente + "Mais detalhes"): fica guardada no código, sem uso, desde a fase 3
+  if (false && CB) {
     const ref = $('salvarRe'), cbk = (k) => P.querySelector(`.cb[data-cb="${k}"]`);
     const mais = document.createElement('details'); mais.className = 'cbmais'; mais.id = 'cbMais'; mais.innerHTML = '<summary>Mais detalhes</summary>';
     f.insertBefore(mais, ref);
@@ -6511,7 +6664,7 @@ function telaFormReuniao(P) {
   // no card em leitura, o bloco da etapa abre antes; vindo das Pendências do comprovante, para direto no botão de anexar
   const foco = RE_FOCO; RE_FOCO = null;
   if (f.elements.etapa.value === 'Fechou' && RE_PRE_FECHOU && $('blFechou')) {
-    const cbE = $('blFechou').closest('.cb'); if (cbE && !cbE.classList.contains('aberto')) { cbE.classList.add('aberto'); const b = cbE.querySelector('.cb-ed'); if (b) { b.dataset.rot = b.dataset.rot || b.textContent; b.textContent = 'Fechar'; } }
+    const cbE = $('blFechou').closest('.cb'); if (f._verPasso) f._verPasso(foco === 'comprovante' && $('fComp') ? $('fComp') : $('blFechou')); if (cbE && !cbE.classList.contains('aberto')) { cbE.classList.add('aberto'); const b = cbE.querySelector('.cb-ed'); if (b) { b.dataset.rot = b.dataset.rot || b.textContent; b.textContent = 'Fechar'; } }
     setTimeout(() => { const e = (foco === 'comprovante' && $('fComp')) || $('blFechou'); if (e) e.scrollIntoView({ behavior: 'smooth', block: foco === 'comprovante' ? 'center' : 'start' }); }, 300);
   }
   // frases do "não fechou": mudam com o motivo, um toque escolhe
@@ -6530,6 +6683,8 @@ function telaFormReuniao(P) {
   if ($('reLancar')) $('reLancar').onclick = () => { f._lancar = true; f.requestSubmit(); };
   f.onsubmit = async (ev) => {
     ev.preventDefault();
+    // salvar sozinho (fase 3): o card em aberto grava sem fechar a tela
+    const auto = !!f._auto; f._auto = false; CB_ALVO = null;
     const g = (n) => f.elements[n] ? f.elements[n].value.trim() : '';
     // o que salvou só em parte (ficha, agenda, reunião): junta tudo e mostra no fim, num aviso que não some sozinho
     const falhas = [];
@@ -6608,6 +6763,8 @@ function telaFormReuniao(P) {
       if (!row.trecho) row.trecho = VG.trechoTexto(v) || null;
     }
     if (f.elements.responsavel_id) row.responsavel_id = g('responsavel_id') || null; else if (nova && !(ADMIN || GER())) row.responsavel_id = D.meuId;
+    // dono automático (fase 3): o card novo criado aqui já fica com quem está como responsável; ninguém precisa "ficar com o cliente" no próprio card
+    if (nova && !G && row.responsavel_id && !base.assumido_por) Object.assign(row, { assumido_por: row.responsavel_id, assumido_em: new Date().toISOString() });
     if (nova && r.lead_id) row.lead_id = r.lead_id;
     if (nova && r.solicitacao_id) row.solicitacao_id = r.solicitacao_id;
     if (nova && r.card_anterior_id) row.card_anterior_id = r.card_anterior_id;
@@ -6742,7 +6899,8 @@ function telaFormReuniao(P) {
       if (nr.error) falhas.push('O atendimento foi salvo, mas a reunião não: ' + nr.error.message); else D.agenda.unshift(nr.data);
     }
     if (falhas.length) alert('O card foi salvo, mas:\n\n' + falhas.map(t => '- ' + limparTec(t)).join('\n'));
-    aviso(lancada ? lancada : corrigidas ? 'Correção salva. A planilha atualiza em até 5 minutos.' : res === 'Fechou' && G ? 'Fechou! Defina a data de entrada na ficha do cliente para contar os 12 meses.' : res === 'Fechou' ? 'Venda registrada na conversão.' : nova ? (G ? 'Atendimento da Gestão registrado.' : 'Atendimento registrado.') : 'Atualizado.');
+    if (!auto) aviso(lancada ? lancada : corrigidas ? 'Correção salva. A planilha atualiza em até 5 minutos.' : res === 'Fechou' && G ? 'Fechou! Defina a data de entrada na ficha do cliente para contar os 12 meses.' : res === 'Fechou' ? 'Venda registrada na conversão.' : nova ? (G ? 'Atendimento da Gestão registrado.' : 'Atendimento registrado.') : 'Atualizado.');
+    if (auto && RE_ED === data.id) { SUJO = false; PREENCHIDO = false; CB_SALVO = { id: data.id, em: new Date() }; const y = scrollY; tela(); scrollTo(0, y); return; }
     RE_ED = null; ANTERIOR = null; history.replaceState(null, '', reHash()); telaReunioes(P); scrollTo(0, 0);
   };
   // excluir card (item 7): só a administração; o card é arquivado com a marca "excluído" e o motivo, nada é apagado do banco
@@ -7139,13 +7297,22 @@ function acNovo(P, cab) {
 /* ---------- card do Comercial em leitura (etapa 3 do layout) ----------
    O formulário continua inteiro por baixo; aqui só se mostra o resumo, uma ação principal e os blocos fechados. */
 const cbOlho = () => { try { return localStorage.getItem('olhoValores') === '1'; } catch (_) { return false; } };
+// voo do card com check-in nas próximas 48 horas (as emissões do card, pela planilha, ou o voo de milhas do cliente ligado ao card)
+function cbCheckin48(base) {
+  try { const ids = new Set(cbItens(base).map(x => x.planilha_id).filter(Boolean).map(String));
+    return trechosEm().some(t => t.em48 && (ids.has(String(t.id)) || String(t.v && t.v.atendimento_id || '') === String(base.id))); } catch (_) { return false; }
+}
 function cbAcao(r, base) {
   const et = etapaDe(r), IT = (r.itens || []).filter(x => !x.cancelado_em);
-  if (r.resultado === 'Em andamento' && !r.assumido_por) return ['assumir', 'Assumir'];
+  if (r.resultado === 'Em andamento' && !r.assumido_por) return ['assumir', 'Ficar com este cliente'];
   if (et === 'Novo lead' || et === 'Em cotação') return podeAba('cotador') ? ['cotar', cotsDe(base.id).length ? 'Nova cotação' : 'Montar a cotação'] : ['etapa', 'Mudar etapa'];
   if (et === 'Cotação enviada' || et === 'Follow-up') return ['fechou', 'Fechou'];
   // card em Fechou que ainda não foi lançado (de antes do Fechou automático): o botão abre a tela curta do que falta
-  if (r.resultado === 'Fechou' && IT.length && !VENDA.concluida(r)) return ['lancar', 'Fechar venda'];
+  if (r.resultado === 'Fechou' && IT.length && !VENDA.concluida(r)) return ['lancar', 'Lançar venda'];
+  // fase 3: card que não fechou tem a volta no alto
+  if (r.resultado === 'Não fechou' && !ehGestao(r)) return ['retomar', 'Retomar contato'];
+  // fase 3: viajando com check-in nas próximas 48 horas, o botão leva aos check-ins
+  if (r.resultado === 'Fechou' && (pode('checkin') || ADMIN) && cbCheckin48(base)) return ['checkin', 'Fazer o check-in'];
   return null;
 }
 // item 6: ligação entre o card Não fechou e o card novo que o retomou (card_anterior_id); cada um abre o outro
@@ -7288,7 +7455,7 @@ function htmlCardLeitura(r, base, V) {
   const acao = cbAcao(r, base), IT = cbItens(r);
   const prods = [...new Set((IT.length ? IT.map(x => x.produto) : String(r.produto || '').split(' + ')).filter(Boolean).map(rotProd))].join(' + ');
   const sec = (k, h) => h ? `<section class="cbf-s" data-cbs="${k}">${h}</section>` : '';
-  return `<div class="cbf-topo">${prods ? `<span class="cbf-prods">${esc(prods)}</span>` : ''}<span class="cb-etapa">${esc(et)}</span></div>
+  return `<div class="cbf-topo">${prods ? `<span class="cbf-prods">${esc(prods)}</span>` : ''}<span class="cb-etapa">${esc(rotEtapa(et))}</span></div>
     <div class="cbf">
       ${sec('passagem', htmlCbPassagem(r, V))}
       ${sec('quem', htmlCbViajantes(r, V))}
@@ -7328,7 +7495,7 @@ function ligarNotasTodas() {
 }
 function ligarCardLeitura(P, f, r, base, V) {
   document.body.classList.toggle('sem-valores', cbOlho());
-  const abrir = (k, on = true) => { const c = P.querySelector(`.cb[data-cb="${k}"]`); if (!c) return null; c.classList.toggle('aberto', on); const b = c.querySelector('.cb-ed'); if (b) b.textContent = on ? 'Fechar' : b.dataset.rot;
+  const abrir = (k, on = true) => { const c = P.querySelector(`.cb[data-cb="${k}"]`); if (!c) return null; c.classList.toggle('aberto', on); if (on && f && f._verPasso) f._verPasso(c); const b = c.querySelector('.cb-ed'); if (b) b.textContent = on ? 'Fechar' : b.dataset.rot;
     // bloco dentro de "Mais detalhes": abre a seção junto; o botão da frente que abriu o bloco mostra "Fechar"
     const m = c.closest('details'); if (m && on) m.open = true;
     P.querySelectorAll(`.cbf-ed[data-cbir="${k}"]`).forEach(x => { x.dataset.rot = x.dataset.rot || x.textContent; x.textContent = on ? 'Fechar' : x.dataset.rot; });
@@ -7385,6 +7552,8 @@ function ligarCardLeitura(P, f, r, base, V) {
     // Fechou: escolhe a etapa e salva; o Salvar lança a venda (ou abre a tela curta do que falta)
     if (a === 'fechou') { const b = $('reRes') && $('reRes').querySelector('[data-v="Fechou"]'); if (b) b.click(); f._lancar = true; return Promise.resolve(f._prepFechou && f._prepFechou()).catch(() => {}).then(() => f.requestSubmit()); }
     if (a === 'lancar') { f._lancar = true; return f.requestSubmit(); }
+    if (a === 'checkin') return ir('agenda', () => { AG_VISTA = 'checkins'; });
+    if (a === 'retomar') return retomarCard(r);
     etapa(null);
   };
   if ($('cbZap')) $('cbZap').addEventListener('click', () => marcarContato(r));
@@ -7395,8 +7564,24 @@ function ligarCardLeitura(P, f, r, base, V) {
   const foto = () => { const m = {}; [...f.elements].forEach(el => { if (!el.name || el.type === 'submit' || el.type === 'button' || el.name === 'cotacao_inicio' || /^(nr_|cn_)/.test(el.name) && !el.value) return; if ((el.type === 'radio') && !el.checked) return; m[el.name] = { v: el.type === 'checkbox' ? String(el.checked) : el.value, d: mostra(el), r: rotulo(el), h: el.type === 'hidden' }; }); m._itens = { v: f._itens ? JSON.stringify(f._itens()) : '', d: '', r: 'Serviços, custos e valores', h: true }; try { const fe = f._fech ? f._fech() : null; m._fech = { v: fe ? JSON.stringify(fe) : '', d: '', r: 'Pagamento do cliente', h: true }; } catch (_) {} return m; };
   let ini = null;
   const difs = () => { if (!ini) return []; const a = foto(), L = []; Object.keys({ ...ini, ...a }).forEach(k => { const x = ini[k] || { v: '' }, y = a[k] || { v: '' }; if (x.v === y.v) return; L.push({ r: y.r || x.r || 'Outro campo', de: x.d, para: y.d, h: y.h || x.h }); }); return L; };
+  // salvar sozinho (fase 3): no card em aberto, a mudança grava 1,5 segundo depois, quando nenhum campo está sendo digitado.
+  // Fechou e Não fechou continuam pedindo confirmação ("Revisar e salvar"); card fechado continua com o botão.
+  const autoOk = () => r.resultado === 'Em andamento' && !ehGestao(r) && f && !FINAIS.includes(f.elements.etapa.value);
+  let tAuto = null;
+  const salvo = (txt, erro) => { const el = $('cbSalvo'); if (!el) return; el.classList.toggle('erro', !!erro); el.innerHTML = txt; const b = el.querySelector('button'); if (b) b.onclick = () => tentaAuto(); };
+  const tentaAuto = () => {
+    clearTimeout(tAuto); if (!document.body.contains(f) || !autoOk() || !difs().length) return;
+    const a = document.activeElement, digitando = a && f.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(checkbox|radio|button|submit)$/.test(a.type);
+    if (digitando || [...document.querySelectorAll('.folha')].some(x => !x.hidden && x.offsetParent !== null) || ($('salvarRe') && $('salvarRe').disabled)) { tAuto = setTimeout(tentaAuto, 1500); return; }
+    salvo('Salvando...'); f._autoPend = true; f._auto = true; f.requestSubmit($('salvarRe'));
+  };
+  f && f.addEventListener('focusout', () => { if (autoOk() && difs().length) { clearTimeout(tAuto); tAuto = setTimeout(tentaAuto, 1500); } });
+  // o que o salvar sozinho não conseguiu gravar: o aviso fica no alto, com "Tentar de novo"
+  if ($('msgRe')) new MutationObserver(() => { const t = $('msgRe').textContent.trim(); if (t && f._autoPend) { f._autoPend = false; salvo('Não salvou. <button type="button">Tentar de novo</button>', true); } }).observe($('msgRe'), { childList: true, characterData: true, subtree: true });
+  if (CB_SALVO && CB_SALVO.id === base.id && Date.now() - CB_SALVO.em < 6e5) salvo('Salvo às ' + CB_SALVO.em.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
   const desenha = () => {
     const L = difs(), n = L.length; if (!$('cbBarra')) return;
+    if (n && autoOk()) { $('cbBarra').hidden = true; document.body.classList.remove('ac-com-barra'); SUJO = true; PREENCHIDO = true; FORM_PREENCHIDO = f; URL_PREENCHIDO = location.href; salvo('Mudança ainda não salva'); clearTimeout(tAuto); tAuto = setTimeout(tentaAuto, 1500); return; }
     $('cbBarra').hidden = !n; $('cbConta').textContent = n === 1 ? '1 mudança ainda não salva' : n + ' mudanças ainda não salvas';
     document.body.classList.toggle('ac-com-barra', !!n);
     if (n) { SUJO = true; PREENCHIDO = true; FORM_PREENCHIDO = f; URL_PREENCHIDO = location.href; }
