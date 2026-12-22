@@ -7,7 +7,7 @@
 //     Venda em vários cartões (sql/009): valores: [v1, ..., v5] gera um link por cartão, do mesmo grupo -> { url, cobranca, links: [{ url, cobranca, valor }] }.
 //     Também pode ser chamada de Contas a receber (cobrança tipo Venda), por quem tem o Comercial ou o Financeiro.
 // Ações de Contas a receber (com o login: administração ou quem tem o Financeiro). Precisa do sql/007-cobrancas-avulsas.sql.
-//   avulsa_criar { tipo: 'servico' | 'outro' (reembolso e indicacao ficaram só para o que já existe), descricao, valor, pessoa_id?, atendimento_id?, entra_resultado } -> { url, cobranca }
+//   avulsa_criar { tipo: 'servico' | 'outro' (reembolso e indicacao ficaram só para o que já existe), valores?: [v1..v5] (um link e uma cobrança por cartão), descricao, valor, pessoa_id?, atendimento_id?, entra_resultado } -> { url, cobranca }
 //     Com atendimento_id (sql/008): a cobrança fica ligada ao card, que recebe a anotação do link e do pagamento.
 //   avulsa_cancelar { id } -> marca como cancelada no app (o link não é cancelado na InfinitePay)
 // Aviso da InfinitePay (POST sem login, mandado para a webhook_url de cada link):
@@ -122,9 +122,13 @@ async function avulsaCriar(eu: { id: string }, b: Obj) {
   if (!TIPOS.includes(tipo)) throw new Error('Escolha o tipo da cobrança.');
   const descricao = String(b.descricao || '').trim().replace(/\s+/g, ' ').slice(0, 120);
   if (descricao.length < 3) throw new Error('Escreva a descrição da cobrança.');
-  const valor = Math.round(Number(b.valor) * 100) / 100;
-  if (!(valor >= 1)) throw new Error('O valor do link precisa ser de pelo menos R$ 1,00.');
-  if (valor > 500000) throw new Error('Valor acima do limite do link. Confira.');
+  // um link, ou um link por cartão (2 a 5): cada cartão vira uma cobrança, que dá baixa sozinha
+  const r2 = (v: unknown) => Math.round(Number(v) * 100) / 100;
+  const valores = Array.isArray(b.valores) ? b.valores.map(r2) : [r2(b.valor)];
+  if (valores.length < 1 || valores.length > 5) throw new Error('A cobrança vai em 1 a 5 cartões.');
+  if (valores.some(v => !(v >= 1))) throw new Error('O valor de cada link precisa ser de pelo menos R$ 1,00.');
+  const total = r2(valores.reduce((t, v) => t + v, 0));
+  if (total > 500000) throw new Error('Valor acima do limite do link. Confira.');
   const pessoa_id = /^[0-9a-f-]{36}$/i.test(String(b.pessoa_id || '')) ? b.pessoa_id : null;
   const entra_resultado = tipo === 'reembolso' ? false : !!b.entra_resultado;
   let atendimento_id: string | null = null;
@@ -133,19 +137,32 @@ async function avulsaCriar(eu: { id: string }, b: Obj) {
     if (!a) throw new Error('Card não encontrado. Escolha o card da lista ou deixe em branco.');
     atendimento_id = a.id;
   }
-  const { data: c, error } = await db.from('cobrancas_avulsas').insert({ tipo, descricao, valor, pessoa_id, entra_resultado, criado_por: eu.id, ...(atendimento_id ? { atendimento_id } : {}) }).select().single();
-  if (error) throw new Error(/cobrancas_avulsas/.test(error.message) ? 'Rode o sql/007-cobrancas-avulsas.sql no Supabase.' : 'Não gravou a cobrança: ' + error.message);
-  const { url, erro, resposta } = await gerarLink(valor, 'Maktub Go: ' + descricao, c.order_nsu);
-  if (erro) {
-    await db.from('cobrancas_avulsas').update({ status: 'cancelada', cancelado_em: new Date().toISOString(), link_resposta: resposta }).eq('id', c.id);
-    throw new Error(erro);
+  const links: { url: string; cobranca: string; valor: number }[] = [];
+  const cancelar = async (ids: string[], resposta?: unknown) => {
+    if (ids.length) await db.from('cobrancas_avulsas').update({ status: 'cancelada', cancelado_em: new Date().toISOString(), ...(resposta ? { link_resposta: resposta } : {}) }).in('id', ids);
+  };
+  for (let i = 0; i < valores.length; i++) {
+    const valor = valores[i], desc = valores.length > 1 ? descricao + ' (cartão ' + (i + 1) + ' de ' + valores.length + ')' : descricao;
+    const { data: c, error } = await db.from('cobrancas_avulsas').insert({ tipo, descricao: desc, valor, pessoa_id, entra_resultado, criado_por: eu.id, ...(atendimento_id ? { atendimento_id } : {}) }).select().single();
+    if (error) {
+      await cancelar(links.map(l => l.cobranca));
+      throw new Error(/cobrancas_avulsas/.test(error.message) ? 'Rode o sql/007-cobrancas-avulsas.sql no Supabase.' : 'Não gravou a cobrança: ' + error.message);
+    }
+    const { url, erro, resposta } = await gerarLink(valor, 'Maktub Go: ' + desc, c.order_nsu);
+    if (erro) {
+      // nada é apagado: esta e as outras cobranças do mesmo pedido ficam canceladas
+      await cancelar([c.id], resposta); await cancelar(links.map(l => l.cobranca));
+      throw new Error(erro);
+    }
+    await db.from('cobrancas_avulsas').update({ link_url: url, link_resposta: resposta }).eq('id', c.id);
+    links.push({ url, cobranca: c.id, valor });
   }
-  await db.from('cobrancas_avulsas').update({ link_url: url, link_resposta: resposta }).eq('id', c.id);
   if (atendimento_id) {
     const tipoTxt = ({ reembolso: 'Reembolso', indicacao: 'Comissão de indicação', servico: 'Serviço avulso' } as Obj)[tipo] || 'Cobrança avulsa';
-    await db.from('atendimento_anotacoes').insert({ atendimento_id, texto: 'Link de cobrança gerado em Contas a receber (' + tipoTxt + '): ' + descricao + ', ' + valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '. Não muda o valor da venda.', autor_id: eu.id, autor_rotulo: 'InfinitePay', origem: 'card' });
+    const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    await db.from('atendimento_anotacoes').insert({ atendimento_id, texto: (links.length > 1 ? links.length + ' links de cobrança gerados' : 'Link de cobrança gerado') + ' em Contas a receber (' + tipoTxt + '): ' + descricao + ', ' + (links.length > 1 ? links.map(l => brl(l.valor)).join(' + ') : brl(total)) + '. Não muda o valor da venda.', autor_id: eu.id, autor_rotulo: 'InfinitePay', origem: 'card' });
   }
-  return { url, cobranca: c.id, com_chave: !!CHAVE };
+  return { url: links[0].url, cobranca: links[0].cobranca, links, com_chave: !!CHAVE };
 }
 async function avulsaCancelar(eu: { id: string }, b: Obj) {
   const { data: c } = await db.from('cobrancas_avulsas').select('id, status').eq('id', b.id).maybeSingle();
