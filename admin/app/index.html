@@ -1497,7 +1497,7 @@ import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=14';
 import * as COT from '/admin/app/cotador.js?v=66';
 import { ligarBuscaAero } from '/admin/app/cot-colar.js?v=6';
-import * as VENDA from '/admin/app/venda.js?v=46';
+import * as VENDA from '/admin/app/venda.js?v=47';
 import * as FCH from '/admin/app/fechou.js?v=5';
 import * as CONF from '/admin/app/conferencia.js?v=6';
 import * as ATV from '/admin/app/atividades.js?v=3';
@@ -7605,54 +7605,101 @@ function ligarLinkCa(el, c) {
   const cp = el.querySelector('[data-cacop]'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(txt); aviso('Mensagem copiada. É só colar no WhatsApp.'); } catch (_) { aviso('O navegador não deixou copiar. Copie o link do campo.'); } };
   const zp = el.querySelector('[data-cazap]'); if (zp) zp.onclick = () => { const l = zapLink(p.celular, p.nome, txt); if (l) window.open(l, '_blank'); else aviso('A ficha não tem um WhatsApp válido.'); };
 }
-// nova cobrança fora de um card: tipo, descrição, valor que entra na conta e, se quiser, de quem
+// nova cobrança pela InfinitePay: venda (do card, em 1 ou 2 cartões, dá baixa sozinha no card) ou serviço avulso e outro
+const CA_TIPOS_NOVA = [['venda', 'Venda'], ['servico', 'Serviço avulso'], ['outro', 'Outro']];
+const numBR = (t) => { t = String(t || '').trim(); return Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t) || 0; };
 function folhaNovaCobranca(depois) {
-  const N = { tipo: 'indicacao', dre: true };
+  const N = { tipo: 'venda', dre: true, dois: false };
   const nomes = (D.pessoas || []).filter(p => !p.arquivado_em).map(p => p.nome).filter(Boolean);
   const cards = new Map(); (D.reunioes || []).forEach(r => { const k = caCardNome(r); if (!cards.has(k)) cards.set(k, r); });
   const { el, fechar } = abrirFolhaCt(`<div class="ac-ftit">Nova cobrança pela InfinitePay</div>
-    <p class="ac-fl">Para o que não é venda de viagem. A venda é cobrada no próprio card.</p>
     <div class="sub" style="margin:10px 0 4px">Tipo</div>
-    <div class="seg-2x2"><div class="seg" id="caTipo">${CA_TIPOS.map(([k, t]) => `<button type="button" data-t="${k}" class="${k === N.tipo ? 'on' : ''}">${t}</button>`).join('')}</div></div>
-    <label class="fl"><span>Descrição</span><input id="caDesc" maxlength="100" placeholder="Ex.: comissão do hotel pela indicação"></label>
-    <label class="fl"><span>Valor que entra na conta (R$)</span><input id="caVal" inputmode="decimal" placeholder="0,00"></label>
-    <label class="fl"><span>Card (opcional)</span><input id="caCard" list="caCardL" autocomplete="off" placeholder="Número do card ou nome do cliente"></label>
+    <div class="seg" id="caTipo">${CA_TIPOS_NOVA.map(([k, t]) => `<button type="button" data-t="${k}" class="${k === N.tipo ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <label class="fl"><span id="caCardR">Card</span><input id="caCard" list="caCardL" autocomplete="off" placeholder="Número do card ou nome do cliente"></label>
     <datalist id="caCardL">${[...cards.keys()].slice(0, 3000).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    <div class="sub" style="margin:0">Com card, o pagamento aparece no card e o aviso leva até ele. O valor da venda não muda.</div>
-    <label class="fl"><span>De quem (opcional)</span><input id="caPes" list="caPesL" autocomplete="off" placeholder="Nome da ficha do cliente ou parceiro"></label>
-    <datalist id="caPesL">${nomes.slice(0, 3000).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    <label class="fc" style="margin:10px 0 4px"><input type="checkbox" id="caDre" checked><span>Entra no resultado (DRE) como receita</span></label>
-    <div class="sub" id="caDreT" style="margin:0"></div>
-    <div class="sub">O link vai com repasse de taxas: o cliente escolhe as parcelas e paga a taxa. Quando ele pagar, a cobrança fica paga sozinha e você recebe o aviso.</div>
+    <div id="caAvulso">
+      <label class="fl"><span>Descrição</span><input id="caDesc" maxlength="100" placeholder="Ex.: consultoria de roteiro"></label>
+      <label class="fl"><span>De quem (opcional)</span><input id="caPes" list="caPesL" autocomplete="off" placeholder="Nome da ficha do cliente ou parceiro"></label>
+      <datalist id="caPesL">${nomes.slice(0, 3000).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    </div>
+    <label class="fl"><span>Valor que entra na conta (R$)</span><input id="caVal" inputmode="decimal" placeholder="0,00"></label>
+    <div id="caVenda">
+      <label class="fc" style="margin:6px 0 4px"><input type="checkbox" id="caDois"><span>Dividir em 2 cartões</span></label>
+      <div id="caDoisC" hidden><div class="duas-col"><label class="fl"><span>1º cartão (entra na conta)</span><input id="caV1" inputmode="decimal" placeholder="0,00"></label><div class="sub" id="caV2" style="align-self:end;margin:0 0 12px"></div></div></div>
+    </div>
+    <div id="caDreB"><label class="fc" style="margin:10px 0 4px"><input type="checkbox" id="caDre" checked><span>Entra no resultado (DRE) como receita</span></label>
+    <div class="sub" id="caDreT" style="margin:0"></div></div>
+    <div class="sub" id="caInfo"></div>
     <button type="button" class="ac-prim" id="caGerar">Gerar o link</button><button type="button" class="ac-sec" data-x>Voltar</button>`);
   el.querySelectorAll('[data-x]').forEach(b => b.onclick = fechar);
-  const dre = el.querySelector('#caDre'), dreT = el.querySelector('#caDreT');
+  const q = (id) => el.querySelector('#' + id), dre = q('caDre');
   const marca = () => {
+    const venda = N.tipo === 'venda';
     el.querySelectorAll('#caTipo [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === N.tipo));
-    dre.disabled = N.tipo === 'reembolso'; if (N.tipo === 'reembolso') dre.checked = false;
-    dreT.textContent = N.tipo === 'reembolso' ? 'Reembolso devolve um gasto: fica fora do resultado.' : dre.checked ? 'Soma no DRE como "Outras receitas", no mês em que for pago.' : 'Fica fora do resultado.';
+    q('caAvulso').hidden = venda; q('caDreB').hidden = venda; q('caVenda').hidden = !venda; q('caDoisC').hidden = !(venda && N.dois);
+    q('caCardR').textContent = venda ? 'Card da venda' : 'Card (opcional)';
+    q('caDreT').textContent = dre.checked ? 'Soma no DRE como "Outras receitas", no mês em que for pago.' : 'Fica fora do resultado.';
+    const v2 = numBR(q('caVal').value) - numBR(q('caV1').value);
+    q('caV2').textContent = '2º cartão: ' + brl2(Math.max(Math.round(v2 * 100) / 100, 0));
+    q('caInfo').textContent = venda
+      ? (N.dois ? 'Saem 2 links com repasse de taxas: em cada cartão o cliente escolhe as parcelas. Cada pagamento dá baixa sozinho no card.' : 'O link vai com repasse de taxas: o cliente escolhe as parcelas e paga a taxa. Quando ele pagar, dá baixa sozinho no card, como o link gerado no próprio card.')
+      : 'O link vai com repasse de taxas: o cliente escolhe as parcelas e paga a taxa. Quando ele pagar, a cobrança fica paga sozinha e você recebe o aviso.' + (q('caCard').value.trim() ? ' Com card, o pagamento aparece no card e o aviso leva até ele.' : '');
+    q('caGerar').textContent = venda && N.dois ? 'Gerar os 2 links' : 'Gerar o link';
   };
-  el.querySelectorAll('#caTipo [data-t]').forEach(b => b.onclick = () => { N.tipo = b.dataset.t; if (N.tipo === 'indicacao' || N.tipo === 'servico') dre.checked = true; if (N.tipo === 'outro') dre.checked = false; marca(); });
-  dre.onchange = marca; marca();
+  el.querySelectorAll('#caTipo [data-t]').forEach(b => b.onclick = () => { N.tipo = b.dataset.t; dre.checked = N.tipo === 'servico'; marca(); });
+  dre.onchange = marca; q('caDois').onchange = () => { N.dois = q('caDois').checked; marca(); };
+  ['caVal', 'caV1'].forEach(id => q(id).addEventListener('input', marca));
   // escolheu o card: se "De quem" estiver vazio, vem a ficha do cliente do card
-  el.querySelector('#caCard').addEventListener('change', () => {
-    const r = cards.get(el.querySelector('#caCard').value.trim()), pi = el.querySelector('#caPes'), pf = r && caPessoa(r.pessoa_id);
+  q('caCard').addEventListener('change', () => {
+    const r = cards.get(q('caCard').value.trim()), pi = q('caPes'), pf = r && caPessoa(r.pessoa_id);
     if (pf && pf.nome && !pi.value.trim()) pi.value = pf.nome;
+    marca();
   });
-  el.querySelector('#caGerar').onclick = async (ev) => {
-    const desc = el.querySelector('#caDesc').value.trim(), vtxt = el.querySelector('#caVal').value.trim();
-    const valor = Number(vtxt.includes(',') ? vtxt.replace(/\./g, '').replace(',', '.') : vtxt) || 0;
-    const pn = el.querySelector('#caPes').value.trim(), pes = pn ? (D.pessoas || []).find(p => String(p.nome || '').trim().toLowerCase() === pn.toLowerCase()) : null;
-    if (desc.length < 3) { aviso('Escreva a descrição.'); return; }
+  marca();
+  q('caGerar').onclick = async (ev) => {
+    const venda = N.tipo === 'venda', valor = Math.round(numBR(q('caVal').value) * 100) / 100;
+    const cn = q('caCard').value.trim(), card = cn ? cards.get(cn) : null;
+    if (venda && !cn) { aviso('Escolha o card da venda.'); return; }
+    if (cn && !card) { aviso('Não achei esse card. Escolha um da lista' + (venda ? '.' : ' ou deixe em branco.')); return; }
     if (!(valor >= 1)) { aviso('O valor precisa ser de pelo menos R$ 1,00.'); return; }
-    if (pn && !pes) { aviso('Não achei essa ficha. Escolha um nome da lista ou deixe em branco.'); return; }
-    const cn = el.querySelector('#caCard').value.trim(), card = cn ? cards.get(cn) : null;
-    if (cn && !card) { aviso('Não achei esse card. Escolha um da lista ou deixe em branco.'); return; }
-    const b = ev.currentTarget; b.disabled = true; b.textContent = 'Gerando o link...';
-    const { data, error } = await sb.functions.invoke('infinitepay', { body: { acao: 'avulsa_criar', tipo: N.tipo, descricao: desc, valor, pessoa_id: pes ? pes.id : null, ...(card ? { atendimento_id: card.id } : {}), entra_resultado: dre.checked } });
+    const b = ev.currentTarget, txtB = b.textContent;
+    let body, pes = null, desc = '';
+    if (venda) {
+      const v1 = Math.round(numBR(q('caV1').value) * 100) / 100, v2 = Math.round((valor - v1) * 100) / 100;
+      if (N.dois && !(v1 >= 1 && v2 >= 1)) { aviso('Informe quanto vai no 1º cartão. Cada cartão precisa de pelo menos R$ 1,00.'); return; }
+      desc = 'Viagem Maktub Go: ' + (card.cliente || '');
+      body = { acao: 'criar', origem: 'contas', atendimento_id: card.id, forma: 'cartao', ...(N.dois ? { valores: [v1, v2] } : { valor }), descricao: desc };
+      pes = caPessoa(card.pessoa_id);
+    } else {
+      desc = q('caDesc').value.trim();
+      const pn = q('caPes').value.trim(); pes = pn ? (D.pessoas || []).find(p => String(p.nome || '').trim().toLowerCase() === pn.toLowerCase()) : null;
+      if (desc.length < 3) { aviso('Escreva a descrição.'); return; }
+      if (pn && !pes) { aviso('Não achei essa ficha. Escolha um nome da lista ou deixe em branco.'); return; }
+      body = { acao: 'avulsa_criar', tipo: N.tipo, descricao: desc, valor, pessoa_id: pes ? pes.id : null, ...(card ? { atendimento_id: card.id } : {}), entra_resultado: dre.checked };
+    }
+    b.disabled = true; b.textContent = 'Gerando...';
+    const { data, error } = await sb.functions.invoke('infinitepay', { body });
     let erro = data && data.erro;
     if (error && !erro) { try { erro = (await error.context.json()).erro; } catch (_) { erro = error.message; } }
-    if (erro || !data || !data.url) { aviso('Não gerou o link: ' + (erro || 'tente de novo.')); b.disabled = false; b.textContent = 'Gerar o link'; return; }
+    if (erro || !data || !data.url) { aviso('Não gerou o link: ' + (erro || 'tente de novo.')); b.disabled = false; b.textContent = txtB; return; }
+    if (venda) {
+      const L = Array.isArray(data.links) ? data.links : [{ url: data.url, cobranca: data.cobranca, valor }];
+      el.querySelector('.folha-caixa').innerHTML = `<div class="ac-ftit">${L.length > 1 ? 'Os 2 links foram gerados' : 'Link gerado'}</div>
+        <p class="ac-fl">Venda · <b>${brl2(valor)}</b><br>Card ${esc(caCardNome(card))}.${L.length > 1 ? '<br>' + L.map((l, i) => `Cartão ${i + 1}: ${brl2(l.valor)}`).join(' · ') : ''}</p>
+        ${L.map((l, i) => `<label class="fl"><span>${L.length > 1 ? 'Link do cartão ' + (i + 1) : 'Link de pagamento'}</span><input readonly value="${esc(l.url)}"></label>`).join('')}
+        <button type="button" class="ac-sec" data-cacop>Copiar a mensagem com ${L.length > 1 ? 'os links' : 'o link'}</button>
+        ${pes && pes.celular ? `<button type="button" class="ac-sec" data-cazap>Enviar pelo WhatsApp para ${esc(pes.nome || '')}</button>` : ''}
+        <button type="button" class="ac-sec" id="caAbreCard">Abrir o card</button><button type="button" class="ac-sec" data-x>Fechar</button>`;
+      const nome = String((pes && pes.nome) || card.cliente || '').split(' ')[0];
+      const txt = L.length > 1
+        ? `Oi${nome ? ', ' + nome : ''}! Segue o pagamento da sua viagem, ${brl2(valor)}, dividido em 2 cartões. Em cada um, você escolhe em quantas vezes na hora de pagar, e as taxas do parcelamento entram no total.\n${L.map((l, i) => `Cartão ${i + 1}, ${brl2(l.valor)}:\n${l.url}`).join('\n')}`
+        : `Oi${nome ? ', ' + nome : ''}! Segue o link para o pagamento da sua viagem, ${brl2(valor)}. No cartão, você escolhe em quantas vezes na hora de pagar, e as taxas do parcelamento entram no total.\n${L[0].url}`;
+      const cp = el.querySelector('[data-cacop]'); cp.onclick = async () => { try { await navigator.clipboard.writeText(txt); aviso('Mensagem copiada. É só colar no WhatsApp.'); } catch (_) { aviso('O navegador não deixou copiar. Copie o link do campo.'); } };
+      const zp = el.querySelector('[data-cazap]'); if (zp) zp.onclick = () => { const l = zapLink(pes.celular, pes.nome, txt); if (l) window.open(l, '_blank'); else aviso('A ficha não tem um WhatsApp válido.'); };
+      el.querySelector('#caAbreCard').onclick = () => { fechar(); location.hash = '#reunioes/' + card.id; };
+      el.querySelectorAll('[data-x]').forEach(x => x.onclick = () => { fechar(); depois(); });
+      return;
+    }
     const c = { id: data.cobranca, tipo: N.tipo, descricao: desc, valor, pessoa_id: pes ? pes.id : null, link_url: data.url };
     el.querySelector('.folha-caixa').innerHTML = `<div class="ac-ftit">Link gerado</div>
       <p class="ac-fl">${esc(caTipo(c.tipo))} · <b>${brl2(c.valor)}</b><br>${esc(c.descricao)}${card ? '<br>Ligada ao card ' + esc(caCardNome(card)) + '.' : ''}</p>${htmlLinkCa(c)}

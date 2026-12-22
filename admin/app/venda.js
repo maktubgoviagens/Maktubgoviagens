@@ -958,23 +958,34 @@ export function editorFechamento(X, el, F, ctx) {
   const pct = (v) => (+v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   const htmlIP = () => {
     const P = F.pago_infinitepay;
-    if (P) return `<div class="sub" style="margin:0 0 8px">Pago pela InfinitePay: o cliente pagou ${X.brl2(P.valor_pago)} ${P.forma === 'pix' ? 'no Pix' : `no cartão em ${P.parcelas}x`} e entrou ${X.brl2(P.entrou)}.</div>`;
+    const pagos = Array.isArray(F.pagos_infinitepay) && F.pagos_infinitepay.length ? F.pagos_infinitepay : P ? [P] : [];
+    const txtPago = (x) => `o cliente pagou ${X.brl2(x.valor_pago)} ${x.forma === 'pix' ? 'no Pix' : `no cartão em ${x.parcelas}x`} e entrou ${X.brl2(x.entrou)}`;
+    // 2 cartões: enquanto o outro link não for pago, ele continua aqui para reenviar
+    const falta = P && P.falta_cartoes > 0 && Array.isArray(F.ip_links) ? F.ip_links.filter(l => !pagos.some(x => x.cobranca === l.cobranca)) : [];
+    if (P) return `<div class="sub" style="margin:0 0 8px">Pago pela InfinitePay: ${pagos.map(txtPago).join('; ')}.${falta.length ? ` Falta o outro cartão: ${falta.map(l => X.brl2(l.valor) + ' em ' + X.esc(l.url)).join(', ')}.` : ''}</div>`;
     if (!ctx.id || !ctx.id()) return '';
-    return `<button type="button" class="sec" id="fIP" style="width:100%;margin:2px 0 6px;text-transform:none;letter-spacing:0;font-size:16px">${temIP() ? 'Gerar outro link da InfinitePay' : 'Gerar link da InfinitePay'}</button>
-      <div class="sub" style="margin:0 0 8px">${temIP() ? `Link de ${X.brl2(F.ip_valor)}, com repasse de taxas: o cliente escolhe as parcelas na hora de pagar. Quando ele pagar, o comprovante entra aqui sozinho.` : `O link sai com ${misto() ? 'o valor recebido do cartão' : 'o valor que entra na conta'} e repasse de taxas. Quando o cliente pagar, o comprovante entra aqui sozinho.`}</div>`;
+    const dois = !misto() && F.ip_dois;
+    return `${misto() ? '' : `<label class="fc" style="margin:4px 0"><input type="checkbox" id="fIP2" ${dois ? 'checked' : ''}><span>Dividir em 2 cartões</span></label>
+      ${dois ? `<div class="duas-col"><label class="fl"><span>1º cartão (entra na conta)</span><input id="fIP1" inputmode="decimal" value="${X.esc(F.ip_v1 || '')}" placeholder="0,00"></label><div class="sub" style="align-self:end;margin:0 0 12px">2º cartão: ${X.brl2(Math.max((+ctx.total().v || 0) - (+F.ip_v1 || 0), 0))}</div></div>` : ''}`}
+      <button type="button" class="sec" id="fIP" style="width:100%;margin:2px 0 6px;text-transform:none;letter-spacing:0;font-size:16px">${temIP() ? (dois ? 'Gerar outros 2 links da InfinitePay' : 'Gerar outro link da InfinitePay') : (dois ? 'Gerar os 2 links da InfinitePay' : 'Gerar link da InfinitePay')}</button>
+      <div class="sub" style="margin:0 0 8px">${temIP() ? (Array.isArray(F.ip_links) && F.ip_links.length > 1 ? `2 links, ${F.ip_links.map(l => X.brl2(l.valor)).join(' + ')}, com repasse de taxas: em cada cartão o cliente escolhe as parcelas na hora de pagar. Cada pagamento entra aqui sozinho.` : `Link de ${X.brl2(F.ip_valor)}, com repasse de taxas: o cliente escolhe as parcelas na hora de pagar. Quando ele pagar, o comprovante entra aqui sozinho.`) : `O link sai com ${misto() ? 'o valor recebido do cartão' : 'o valor que entra na conta'} e repasse de taxas. Quando o cliente pagar, o comprovante entra aqui sozinho.`}</div>`;
   };
   const misto = () => F.forma === 'pix_cartao';
   const gerarIP = async (bt) => {
     const v = misto() ? Math.round((+F.cartao_liq || 0) * 100) / 100 : Math.round((+ctx.total().v || 0) * 100) / 100;
     if (!(v >= 1)) { X.aviso(misto() ? 'Informe o valor recebido do cartão (o que cai na conta).' : 'A venda está sem valor.'); return; }
-    bt.disabled = true; bt.textContent = 'Gerando o link...';
+    // 2 cartões: o 1º é o valor digitado e o 2º é o resto do que entra na conta
+    const dois = !misto() && F.ip_dois, v1 = Math.round((+F.ip_v1 || 0) * 100) / 100, v2 = Math.round((v - v1) * 100) / 100;
+    if (dois && !(v1 >= 1 && v2 >= 1)) { X.aviso('Informe quanto vai no 1º cartão. Cada cartão precisa de pelo menos R$ 1,00.'); return; }
+    bt.disabled = true; bt.textContent = dois ? 'Gerando os 2 links...' : 'Gerando o link...';
     const cli = String(ctx.cliente() || '').trim();
-    const { data, error } = await X.sb.functions.invoke('infinitepay', { body: { acao: 'criar', atendimento_id: ctx.id(), forma: F.forma, valor: v, parcelas: +F.parcelas || null, descricao: 'Viagem Maktub Go' + (cli ? ': ' + cli : '') } });
+    const { data, error } = await X.sb.functions.invoke('infinitepay', { body: { acao: 'criar', atendimento_id: ctx.id(), forma: F.forma, ...(dois ? { valores: [v1, v2] } : { valor: v }), parcelas: dois ? null : +F.parcelas || null, descricao: 'Viagem Maktub Go' + (cli ? ': ' + cli : '') } });
     let erro = data && data.erro;
     if (error && !erro) { try { erro = (await error.context.json()).erro; } catch (_) { erro = error.message; } }
     if (erro || !data || !data.url) { X.aviso('Não gerou o link: ' + (erro || 'tente de novo.')); desenha(); return; }
     F.link = data.url; F.ip_url = data.url; F.ip_cobranca = data.cobranca; F.ip_valor = v; F.ip_em = new Date().toISOString();
-    X.aviso('Link gerado. Agora é só enviar ao cliente.'); desenha(); if (X.rascunho) X.rascunho(true);
+    F.ip_links = Array.isArray(data.links) ? data.links : [{ url: data.url, cobranca: data.cobranca, valor: v }];
+    X.aviso(F.ip_links.length > 1 ? 'Os 2 links foram gerados. Agora é só enviar ao cliente.' : 'Link gerado. Agora é só enviar ao cliente.'); desenha(); if (X.rascunho) X.rascunho(true);
   };
   const desenha = () => {
     const t = ctx.total();
@@ -1019,6 +1030,8 @@ export function editorFechamento(X, el, F, ctx) {
     const liga = (id, k) => { const e = el.querySelector('#' + id); if (e) e.oninput = () => { F[k] = e.value.trim(); }; };
     liga('fLink', 'link'); liga('fPix', 'pix');
     const gi = el.querySelector('#fIP'); if (gi) gi.onclick = () => gerarIP(gi);
+    const i2 = el.querySelector('#fIP2'); if (i2) i2.onchange = () => { F.ip_dois = i2.checked; desenha(); };
+    const i1 = el.querySelector('#fIP1'); if (i1) { i1.oninput = () => { F.ip_v1 = num(i1.value); }; i1.onchange = () => desenha(); }
     const pix = el.querySelector('#fPix'); if (pix) { if (!F.pix && pix.value) F.pix = pix.value; pix.onchange = () => { try { localStorage.setItem('mk_pix', pix.value.trim()); } catch (_) {} }; }
     const env = el.querySelector('#fEnviar'); if (env) env.onclick = () => {
       const nome = String(ctx.cliente() || '').split(' ')[0];
@@ -1036,6 +1049,12 @@ export function editorFechamento(X, el, F, ctx) {
         if (!F.pix) { X.aviso('Informe os dados do Pix.'); return; }
         if (!F.link) { X.aviso('Cole o link de pagamento antes de enviar.'); return; }
         const txt = `Oi, ${nome}! Tudo pronto para garantir a sua viagem. O investimento ficou dividido assim: ${X.brl2(c.p)} no Pix e ${X.brl2(c.b)} no cartão, em ${c.n}x de ${X.brl2(c.b / c.n)}.\nPix:\n${F.pix}\nCartão:\n${F.link}\nAssim que os pagamentos caírem, me manda o comprovante do Pix por aqui que a gente emite e te manda tudo.`;
+        const link = X.zapLink(ctx.contato(), ctx.cliente(), txt);
+        if (!link) { X.aviso('O atendimento não tem WhatsApp do cliente.'); return; }
+        F.enviado_em = new Date().toISOString(); window.open(link, '_blank'); desenha(); return;
+      }
+      if (cartao && temIP() && Array.isArray(F.ip_links) && F.ip_links.length > 1) {
+        const txt = `Oi, ${nome}! Tudo pronto para garantir a sua viagem. O investimento ficou em ${X.brl2(F.ip_valor)}, dividido em 2 cartões. Em cada um, você escolhe em quantas vezes na hora de pagar, e as taxas do parcelamento entram no total.\n${F.ip_links.map((l, i) => `Cartão ${i + 1}, ${X.brl2(l.valor)}:\n${l.url}`).join('\n')}\nAssim que cada pagamento cair, a gente já fica sabendo e te avisa por aqui.`;
         const link = X.zapLink(ctx.contato(), ctx.cliente(), txt);
         if (!link) { X.aviso('O atendimento não tem WhatsApp do cliente.'); return; }
         F.enviado_em = new Date().toISOString(); window.open(link, '_blank'); desenha(); return;
