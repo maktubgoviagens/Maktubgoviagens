@@ -348,6 +348,10 @@ button.lin .seta{color:var(--dourado);margin-left:6px}
 .ac-prim{display:block;width:100%;margin-top:16px;padding:15px;background:var(--verde);color:var(--creme);border:0;border-radius:12px;font:inherit;font-size:16px;letter-spacing:.06em;cursor:pointer}
 .ac-prim:disabled{opacity:.6}
 .ac-sec{display:block;width:100%;margin-top:10px;padding:14px;background:var(--branco);color:var(--verde);border:1px solid var(--linha);border-radius:12px;font:inherit;font-size:16px;cursor:pointer}
+/* link com o botão de copiar ao lado (cobranças da InfinitePay) */
+.lk-cop{display:flex;gap:8px;align-items:stretch}
+.lk-cop input{flex:1;border-radius:12px}
+.lk-cop .ac-sec{width:auto;min-width:108px;flex:none;margin-top:0;padding:0 14px}
 .ac-cortar{display:block;margin:22px auto 0;background:none;border:0;font:inherit;font-size:14px;color:var(--alerta);cursor:pointer;padding:8px}
 .ac-gr{font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--dourado);margin:18px 0 6px}
 .ac-grupo{background:var(--branco);border:1px solid var(--linha);border-radius:12px;overflow:hidden}
@@ -7594,14 +7598,25 @@ function folhaVendaReceber(e, depois) {
 // mensagem do link para o cliente ou parceiro
 const caMensagem = (c, nome) => `Oi${nome ? ', ' + String(nome).split(' ')[0] : ''}! Segue o link para o pagamento de ${brl2(c.valor)} (${c.descricao}). No cartão, você escolhe em quantas vezes na hora de pagar, e as taxas do parcelamento entram no total.\n${c.link_url}`;
 // link pronto: copiar ou enviar pelo WhatsApp da ficha
+// campo do link com o botão "Copiar" ao lado, para mandar só o link
+function htmlLinkCop(rotulo, url, nome) {
+  return `<div class="fl"><span>${esc(rotulo)}</span><div class="lk-cop"><input readonly value="${esc(url || '')}" aria-label="${esc(rotulo)}"><button type="button" class="ac-sec" data-lkcop="${esc(url || '')}" data-lknome="${esc(nome)}">Copiar</button></div></div>`;
+}
+function ligarLinkCop(el) {
+  el.querySelectorAll('[data-lkcop]').forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.lkcop); aviso(b.dataset.lknome + ' copiado.'); b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 2000); }
+    catch (_) { aviso('O navegador não deixou copiar. Toque no campo e copie o link.'); }
+  });
+}
 function htmlLinkCa(c) {
   const p = caPessoa(c.pessoa_id);
-  return `<label class="fl"><span>Link de pagamento</span><input readonly value="${esc(c.link_url || '')}"></label>
+  return `${htmlLinkCop('Link de pagamento', c.link_url, 'Link')}
     <button type="button" class="ac-sec" data-cacop>Copiar a mensagem com o link</button>
     ${p && p.celular ? `<button type="button" class="ac-sec" data-cazap>Enviar pelo WhatsApp para ${esc(p.nome || '')}</button>` : ''}`;
 }
 function ligarLinkCa(el, c) {
   const p = caPessoa(c.pessoa_id), txt = caMensagem(c, p && p.nome);
+  ligarLinkCop(el);
   const cp = el.querySelector('[data-cacop]'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(txt); aviso('Mensagem copiada. É só colar no WhatsApp.'); } catch (_) { aviso('O navegador não deixou copiar. Copie o link do campo.'); } };
   const zp = el.querySelector('[data-cazap]'); if (zp) zp.onclick = () => { const l = zapLink(p.celular, p.nome, txt); if (l) window.open(l, '_blank'); else aviso('A ficha não tem um WhatsApp válido.'); };
 }
@@ -7687,7 +7702,7 @@ function folhaNovaCobranca(depois) {
     if (venda || L.length > 1) {
       el.querySelector('.folha-caixa').innerHTML = `<div class="ac-ftit">${L.length > 1 ? `Os ${L.length} links foram gerados` : 'Link gerado'}</div>
         <p class="ac-fl">${venda ? 'Venda' : esc(caTipo(N.tipo))} · <b>${brl2(valor)}</b>${venda ? '' : '<br>' + esc(desc)}${card ? '<br>' + (venda ? 'Card ' : 'Ligada ao card ') + esc(caCardNome(card)) + '.' : ''}${L.length > 1 ? '<br>' + L.map((l, i) => `Cartão ${i + 1}: ${brl2(l.valor)}`).join(' · ') : ''}</p>
-        ${L.map((l, i) => `<label class="fl"><span>${L.length > 1 ? 'Link do cartão ' + (i + 1) : 'Link de pagamento'}</span><input readonly value="${esc(l.url)}"></label>`).join('')}
+        ${L.map((l, i) => htmlLinkCop(L.length > 1 ? 'Link do cartão ' + (i + 1) : 'Link de pagamento', l.url, L.length > 1 ? 'Link do cartão ' + (i + 1) : 'Link')).join('')}
         <button type="button" class="ac-sec" data-cacop>Copiar a mensagem com ${L.length > 1 ? 'os links' : 'o link'}</button>
         ${pes && pes.celular ? `<button type="button" class="ac-sec" data-cazap>Enviar pelo WhatsApp para ${esc(pes.nome || '')}</button>` : ''}
         ${card ? '<button type="button" class="ac-sec" id="caAbreCard">Abrir o card</button>' : ''}<button type="button" class="ac-sec" data-x>Fechar</button>`;
@@ -7695,6 +7710,7 @@ function folhaNovaCobranca(depois) {
       const txt = L.length > 1
         ? `Oi${nome ? ', ' + nome : ''}! Segue o pagamento ${doQue}, ${brl2(valor)}, dividido em ${L.length} cartões. Em cada um, você escolhe em quantas vezes na hora de pagar, e as taxas do parcelamento entram no total.\n${L.map((l, i) => `Cartão ${i + 1}, ${brl2(l.valor)}:\n${l.url}`).join('\n')}`
         : `Oi${nome ? ', ' + nome : ''}! Segue o link para o pagamento ${doQue}, ${brl2(valor)}. No cartão, você escolhe em quantas vezes na hora de pagar, e as taxas do parcelamento entram no total.\n${L[0].url}`;
+      ligarLinkCop(el);
       const cp = el.querySelector('[data-cacop]'); cp.onclick = async () => { try { await navigator.clipboard.writeText(txt); aviso('Mensagem copiada. É só colar no WhatsApp.'); } catch (_) { aviso('O navegador não deixou copiar. Copie o link do campo.'); } };
       const zp = el.querySelector('[data-cazap]'); if (zp) zp.onclick = () => { const l = zapLink(pes.celular, pes.nome, txt); if (l) window.open(l, '_blank'); else aviso('A ficha não tem um WhatsApp válido.'); };
       const ab = el.querySelector('#caAbreCard'); if (ab) ab.onclick = () => { fechar(); location.hash = '#reunioes/' + card.id; };
