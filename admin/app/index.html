@@ -1383,6 +1383,21 @@ input,select,textarea,.fl input,.fl select,.fl textarea{font-size:18px}
 .re-links{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 4px}
 .re-links button{background:none;border:0;padding:8px 0;min-height:44px;font:inherit;font-size:16px;color:var(--verde);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .re-links button.on{font-weight:600;text-decoration:none;color:var(--dourado)}
+/* Hoje e sino (fase 2, 22/12/2026): cada item com quem, o quê, por quê e o botão */
+.hj-resumo{font-size:18px;color:var(--tinta-2)}.hj-resumo b{color:var(--verde);font-weight:600}
+.hj-quem{display:flex;margin-top:14px;max-width:420px}.hj-quem button{flex:1}
+.hj-l{flex-wrap:wrap;row-gap:0;padding-left:14px}
+.hj-t{flex:1 1 220px;padding-left:0}
+.hj-q{font-weight:500;color:var(--verde)}
+.hj-t small{color:var(--tinta-2)}
+.hj-al .hj-t small{color:var(--alerta)}
+.hj-r{font-style:normal;color:var(--tinta-3)}
+.hj-l .cal-ok{min-height:44px;margin:6px 0}
+.hj-rm{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 10px;flex:1 1 100%}
+.hj-cal{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
+.hj-cal .ini-res{margin:0}
+@media (min-width:1024px){#hjSemana,#iniFin,.hj-resumo+.hj-quem{max-width:860px}#hjSemana .hj,#iniFin .hj{max-width:none}}
+#folhaItens .hj{margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -1766,18 +1781,22 @@ function minhasTarefas() {
   }
   return L;
 }
+// sino (fase 2): a mesma lista do Hoje para todos. O número é o que ainda pede ação e baixa quando a coisa é resolvida.
+// O histórico de avisos continua em Mais, Ajustes, Avisos. minhasTarefas() fica guardada no código, sem uso.
 function atualizarSino() {
-  const n = ADMIN ? avisosNovos().length : minhasTarefas().length;
+  const n = listaHoje().total;
   $('bSino').textContent = n > 99 ? '99+' : n; $('bSino').hidden = !n;
 }
 function abrirSino() {
-  const L = minhasTarefas(), areas = [...new Set(L.map(t => t.area))];
-  document.querySelector('#folhaMais .folha-tit').textContent = 'Para você';
-  $('folhaItens').innerHTML = L.length ? areas.map(a => `<div class="res-grupo">${esc(a)}</div>` + L.map((t, i) => [t, i]).filter(([t]) => t.area === a).sort((x, y) => y[0].atrasado - x[0].atrasado)
-      .map(([t, i]) => `<button class="folha-item" data-tarefa="${i}"><span>${esc(t.titulo)}<small${t.atrasado ? ' style="color:var(--alerta)"' : ''}>${esc(t.desc)}</small></span><span class="seta">›</span></button>`).join('')).join('')
-    : '<div class="vazio">Nada pendente com você agora.</div>';
-  $('folhaItens').querySelectorAll('[data-tarefa]').forEach(b => b.onclick = () => { fechaFolhas(); L[+b.dataset.tarefa].acao(); scrollTo(0, 0); });
-  // ligar ou desligar as notificações deste celular (antes só administradores tinham esse botão, na tela Avisos)
+  lerAvulsas();
+  const H = listaHoje(), L = [...H.agora, ...H.hoje, ...H.remarcar], time = HOJE_TIME();
+  document.querySelector('#folhaMais .folha-tit').textContent = H.total ? `${time ? 'O time tem' : 'Você tem'} ${plural(H.total, 'coisa', 'coisas')} hoje` : 'Tudo em dia';
+  const bloco = (t, X) => X.length ? `<div class="res-grupo">${t}</div><div class="hj">${X.map(x => htmlItemHoje(x, L.indexOf(x))).join('')}</div>` : '';
+  $('folhaItens').innerHTML = (L.length ? bloco('Agora', H.agora) + bloco('Hoje', H.hoje) + bloco('Remarcar', H.remarcar) : '<div class="vazio">Nada pendente com você agora.</div>')
+    + (podeAba('avisos') ? '<button type="button" class="folha-item" id="sinoHist" style="margin-top:12px"><span>Histórico de avisos<small>Tudo o que já foi avisado, em Mais, Ajustes</small></span><span>›</span></button>' : '');
+  ligarItensHoje($('folhaItens'), L, () => { fechaFolhas(); scrollTo(0, 0); });
+  if ($('sinoHist')) $('sinoHist').onclick = () => { fechaFolhas(); ir('avisos'); };
+  // ligar ou desligar as notificações deste celular
   $('folhaItens').insertAdjacentHTML('beforeend', '<div class="res-grupo">Notificações neste celular</div><div id="sinoPush" class="sub" style="margin:4px 0 6px">Conferindo...</div>');
   pushNoSino();
   $('folhaBusca').hidden = true; $('folhaMais').hidden = false;
@@ -1794,7 +1813,7 @@ async function pushNoSino() {
   if ($('spOn')) $('spOn').onclick = async () => { $('spOn').disabled = true; if (await ativarPush()) { try { localStorage.removeItem('mk_push_adiado'); } catch (_) {} if ($('faixaPush')) { $('faixaPush').hidden = true; delete $('faixaPush').dataset.pronta; } } pushNoSino(); };
   if ($('spOff')) $('spOff').onclick = async () => { $('spOff').disabled = true; await desativarPush(); pushNoSino(); };
 }
-$('sino').onclick = () => ADMIN ? ir('avisos') : abrirSino();
+$('sino').onclick = () => abrirSino();
 $('nav').onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.ng) { const g = b.dataset.ng, f = b.classList.toggle('fechado'); $('nav').querySelectorAll('.nx').forEach(x => { if (x.dataset.grupo === g) x.hidden = f; });
@@ -2842,6 +2861,168 @@ function filaHoje() {
   }
   return L.sort((a, b) => (a.o - b.o) || ((b.al ? 1 : 0) - (a.al ? 1 : 0)) || String(a.hora || '99').localeCompare(String(b.hora || '99')));
 }
+/* ---------- Hoje e sino (fase 2 da reformulação, 22/12/2026): uma lista só ----------
+   listaHoje() monta tudo o que pede ação, item por item, em blocos: Agora (atrasados e sem responsável), Hoje, Remarcar
+   (retorno vencido há mais de 3 dias) e Esta semana. O Hoje, o sino e o número do sino usam a mesma lista.
+   "Só minhas" é o padrão; quem gerencia pode ver o time, com o nome do responsável em cada item. */
+const HOJE_TIME = () => (ADMIN || GER()) && (() => { try { return localStorage.getItem('mk_hoje_time') === '1'; } catch (_) { return false; } })();
+let AVULSAS_LENDO = false;
+function lerAvulsas() {
+  if (TD_AVULSAS !== null || AVULSAS_LENDO) return; AVULSAS_LENDO = true;
+  const ini = new Date(); ini.setHours(0, 0, 0, 0);
+  sb.from('tarefas_dia').select('*').is('arquivado_em', null).or(`feito_em.is.null,feito_em.gte.${ini.toISOString()}`).order('data')
+    .then(q => { AVULSAS_LENDO = false; TD_AVULSAS = q.error ? [] : q.data || []; try { atualizarSino(); } catch (_) {} if (ABA === 'inicio' && !PEND_VER && !SUJO) tela(); }, () => { AVULSAS_LENDO = false; TD_AVULSAS = []; });
+}
+const diaSem = (d) => { const x = dia(d); return x.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '') + ', ' + ddmm(d); };
+const nomesDonos = (ids) => [...new Set((ids || []).filter(Boolean))].map(primeiroN).filter(Boolean).join(' e ');
+function listaHoje(o = {}) {
+  const time = o.time === undefined ? HOJE_TIME() : o.time, eu = D.meuId, hj = hojeISO(), L = [], C = pode('comercial') || ADMIN, G = ADMIN || pode('gestao');
+  const add = (x) => L.push({ n: 1, bt: [], ...x });
+  const tenta = (f) => { try { f(); } catch (e) { console.warn('listaHoje', e); } };
+  const meu = (it) => (it.donos || []).includes(eu) || it.criador === eu;
+  const semDono = new Set();
+  // check-in das próximas 24 horas: no Hoje é o quadro do alto; no sino vira uma linha
+  tenta(() => { if (pode('checkin') || ADMIN) { const n = checkinsEm().length; if (n) add({ k: 'ck', bloco: 'agora', ck: true, n, quem: plural(n, 'check-in para fazer', 'check-ins para fazer'), oque: 'Voos nas próximas 24 horas', al: true, abrir: () => ir('agenda'), bt: [{ t: 'Abrir', f: () => ir('agenda') }] }); } });
+  // pedidos do site sem responsável: para quem pode assumir, até alguém assumir
+  tenta(() => { if (podeAba('leads') && pode('leads')) {
+    const abrirL = () => ir('leads', () => { LSUB = 'leads'; FILTRO = 'novo'; });
+    leadsSemDono().filter(l => !cardDoLead(l)).forEach(l => add({ k: 'l' + l.id, bloco: 'agora', quem: l.nome || 'Pedido do site', oque: ['Pedido do site', l.destino].filter(Boolean).join(': '), porque: 'Chegou há ' + haTempo(Date.now() - new Date(l.created_at)) + ', sem responsável', al: true, abrir: abrirL, bt: [{ t: 'Abrir', f: abrirL }] }));
+    leadsSemResposta().filter(r => r.responsavel_id && (time || r.responsavel_id === eu) && !cardDoLead(r)).forEach(l => add({ k: 'l' + l.id, bloco: 'agora', quem: l.nome || 'Pedido do site', oque: 'Responder o pedido do site', porque: 'Ainda sem resposta', resp: time ? primeiroN(l.responsavel_id) : '', al: true, abrir: abrirL, bt: [{ t: 'Abrir', f: abrirL }] }));
+  } });
+  // clientes sem responsável (card novo que ninguém assumiu)
+  tenta(() => { D.reunioes.filter(r => r.resultado === 'Em andamento' && !r.assumido_por && etapaDe(r) === 'Novo lead' && (ehGestao(r) ? G : C)).forEach(r => {
+    semDono.add(String(r.id));
+    const desde = String(r.entrou_em || r.created_at || r.data || '').slice(0, 10);
+    add({ k: 's' + r.id, bloco: 'agora', quem: r.cliente || 'Card sem nome', oque: ehGestao(r) ? 'Cliente novo da Gestão' : 'Cliente novo' + (r.trecho ? ': ' + r.trecho : ''), porque: 'Sem responsável' + (desde ? ' desde ' + ddmm(desde) : ''), al: true, abrir: () => abrirAtendimento(r.id),
+      bt: [{ t: 'Ficar com este cliente', f: async () => { await assumirAtendimento(r.id); tela(); } }] });
+  }); });
+  // retornos, reuniões e o que tem data: do calendário de hoje
+  tenta(() => { let E = []; try { E = calItens(false, hj, hj); } catch (_) { E = []; }
+    E.forEach(it => {
+      if (it.tipo === 'rv' || it.tipo === 'rg') {
+        if (!it.r || semDono.has(String(it.rid))) return;
+        if (!time && !meu(it)) return;
+        const r = it.r, d0 = it.d0 || it.d, atras = Math.round((dia(hj) - dia(d0)) / 864e5);
+        const resp = time ? nomesDonos([r.responsavel_id, r.assumido_por, r.sdr_id, r.closer_id]) || 'sem responsável' : '';
+        if (it.retomar) return add({ k: 'r' + r.id, bloco: atras > 0 ? 'agora' : 'hoje', quem: r.cliente || 'Card sem nome', oque: RETOMAR_TXT, porque: 'Não fechou em ' + diaNaoFechou(r) + (atras > 0 ? '. Era para ' + ddmm(d0) : '. Combinado para hoje'), resp, al: atras > 0, abrir: () => abrirAtendimento(r.id), bt: [{ t: 'Retomar', f: () => acoesCard(r.id) }] });
+        const oque = String(it.passo || 'Retorno').replace(/^./, c => c.toUpperCase());
+        if (atras > 3) return add({ k: 'r' + r.id, bloco: 'remarcar', r, quem: r.cliente || 'Card sem nome', oque, porque: 'Era para ' + ddmm(d0) + ', há ' + atras + ' dias', resp, al: true, abrir: () => abrirAtendimento(r.id) });
+        add({ k: 'r' + r.id, bloco: atras > 0 ? 'agora' : 'hoje', r, quem: r.cliente || 'Card sem nome', oque, porque: atras > 0 ? (atras === 1 ? 'Era para ontem' : 'Atrasado desde ' + ddmm(d0)) : 'Combinado para hoje', resp, al: atras > 0, abrir: () => abrirAtendimento(r.id), bt: [{ t: 'Feito', f: () => acoesCard(r.id, { feito: true }) }] });
+      } else if (it.tipo === 'reu') {
+        if (it.realizada || it.passado) return;
+        const donos = it.donos || [];
+        if (!time && !meu(it) && !(donos.length === 0 && G)) return;
+        add({ k: 'm' + (it.aid || it.t), bloco: it.atr ? 'agora' : 'hoje', hora: it.hora || '', quem: it.t, oque: it.s || 'Reunião', porque: it.atr ? it.atrTxt : it.hora ? 'Hoje às ' + it.hora : 'Hoje', resp: time ? nomesDonos(donos) : '', al: !!it.atr, abrir: it.abrir, bt: it.abrir ? [{ t: 'Abrir', f: it.abrir }] : [] });
+      }
+    });
+  });
+  // tarefas avulsas da pessoa (+ Tarefa) e tarefas da Gestão com prazo até hoje
+  tenta(() => (TD_AVULSAS || []).filter(a => !a.feito_em && String(a.data) <= hj).forEach(a => { const x = { tipo: 'avulsa', a, feito: false };
+    add({ k: 'a' + a.id, bloco: String(a.data) < hj ? 'agora' : 'hoje', quem: a.titulo, oque: 'Tarefa sua', porque: String(a.data) < hj ? 'Era para ' + ddmm(String(a.data)) : 'Para hoje', al: String(a.data) < hj, abrir: null, bt: [{ t: 'Feito', f: async () => { await marcarTarefaDia(x); tela(); } }] }); }));
+  const gtIds = new Set();
+  tenta(() => { if (G) (D.gtar || []).filter(t => !t.feito && t.prazo && String(t.prazo).slice(0, 10) <= hj && (time || t.responsavel === eu)).forEach(t => {
+    gtIds.add(String(t.id)); const pz = String(t.prazo).slice(0, 10), x = { tipo: 'gestao', g: t };
+    add({ k: 'g' + t.id, bloco: pz < hj ? 'agora' : 'hoje', quem: nomeCli(t.cliente_id), oque: String(t.titulo || 'Tarefa da Gestão').replace(/^./, c => c.toUpperCase()), porque: pz < hj ? 'Tarefa da Gestão atrasada desde ' + ddmm(pz) : 'Tarefa da Gestão para hoje', resp: time ? primeiroN(t.responsavel) : '', al: pz < hj, abrir: () => abrirFicha(t.cliente_id, 'tarefas'), bt: [{ t: 'Feito', f: async () => { await marcarTarefaDia(x); tela(); } }] });
+  }); });
+  // o resto da Gestão (pedidos de reunião e de diagnóstico, saldos, renovações...) numa linha até a fase 5
+  tenta(() => { if (!G) return; const R = PEND.gestao.itens().filter(x => x.g !== 'Leads para retornar hoje' && !(x.g === 'Tarefas da Gestão para hoje' && gtIds.has(String(x.id))));
+    if (R.length) add({ k: 'gestao', bloco: 'hoje', n: R.length, quem: 'Gestão de Milhas', oque: [...new Set(R.map(x => x.g))].slice(0, 3).map((g, i) => i ? g.charAt(0).toLowerCase() + g.slice(1) : g).join(', '), porque: plural(R.length, 'item', 'itens') + ' na Gestão', abrir: () => abrirPend('gestao'), bt: [{ t: 'Abrir', f: () => abrirPend('gestao') }] }); });
+  // vendas fechadas para lançar
+  tenta(() => { if (C) PEND.posvenda.itens().forEach(x => { const r = D.reunioes.find(y => y.id === x.id);
+    if (!time && r && ![r.responsavel_id, r.assumido_por, r.closer_id, r.created_by].includes(eu)) return;
+    add({ k: 'v' + x.id, bloco: 'hoje', quem: x.t, oque: 'Venda fechada para lançar', porque: x.q.replace(/^./, c => c.toUpperCase()), resp: time && r ? nomesDonos([r.responsavel_id, r.assumido_por]) : '', al: !!x.alerta, abrir: x.abrir, bt: [{ t: 'Lançar', f: x.abrir }] }); }); });
+  // Marketing: o que está com a pessoa na etapa de cada post
+  tenta(() => {
+    if (podeAba('marketing')) MKT.minhasTarefas(eu, pode('mkt_aprovar')).forEach(t => add({ k: 'p' + t.id, bloco: t.atrasado ? 'agora' : 'hoje', quem: t.titulo, oque: 'Marketing', porque: t.desc, al: !!t.atrasado, abrir: () => ir('marketing', () => MKT.editar(t.id)), bt: [{ t: 'Abrir', f: () => ir('marketing', () => MKT.editar(t.id)) }] }));
+    else {
+      (D.gravar || []).forEach(p => { const d = p.gravacao_data || p.data_prevista; add({ k: 'pg' + p.id, bloco: d < hj ? 'agora' : 'hoje', quem: p.titulo, oque: 'Gravar', porque: 'Gravar até ' + ddmm(d), al: d < hj, abrir: () => detalheMkt('g', p.id), bt: [{ t: 'Abrir', f: () => detalheMkt('g', p.id) }] }); });
+      (D.postar || []).forEach(p => add({ k: 'pp' + p.id, bloco: p.data_prevista < hj ? 'agora' : 'hoje', quem: p.titulo, oque: 'Postar', porque: 'Postar ' + ddmm(p.data_prevista), al: p.data_prevista < hj, abrir: () => detalheMkt('p', p.id), bt: [{ t: 'Abrir', f: () => detalheMkt('p', p.id) }] }));
+    }
+    if (ADMIN) { const n = MKT.pend().aprovacao; if (n) add({ k: 'mktap', bloco: 'hoje', n, quem: plural(n, 'post para aprovar', 'posts para aprovar'), oque: 'Marketing', porque: 'Esperando a sua aprovação', abrir: () => ir('marketing', () => MKT.abrir('meu')), bt: [{ t: 'Abrir', f: () => ir('marketing', () => MKT.abrir('meu')) }] }); }
+  });
+  // aniversários: o de hoje entra em Hoje; os próximos, em Esta semana
+  tenta(() => lembretesAniv().forEach(({ p, falta, ano }) => {
+    const bt = [p.celular ? { t: 'Parabéns', href: zapLink(p.celular, p.nome, textoParabens(p)) } : null, { t: 'Enviado', f: async () => { if (await marcarAnivEnviado(p.id, ano)) tela(); } }].filter(Boolean);
+    add({ k: 'n' + p.id, bloco: falta === 0 ? 'hoje' : 'semana', d: maisDias(falta), quem: 'Aniversário de ' + p.nome, oque: falta === 0 ? 'É hoje: mande os parabéns' : 'Mande os parabéns', porque: falta === 0 ? '' : falta === 1 ? 'Amanhã' : 'Em ' + falta + ' dias', abrir: () => ir('crm', () => CRM.abrir(p.id)), bt });
+  }));
+  // Esta semana: retornos e reuniões de amanhã até 7 dias (só para ver; recolhido)
+  tenta(() => { let E = []; try { E = calItens(false, maisDias(1), maisDias(7)); } catch (_) { E = []; }
+    E.filter(it => ((it.tipo === 'rv' || it.tipo === 'rg') && it.r && !it.atr) || (it.tipo === 'reu' && !it.realizada)).filter(it => time || meu(it) || (it.tipo === 'reu' && !(it.donos || []).length && G)).forEach(it =>
+      add({ k: 'w' + (it.rid || it.aid || it.t) + it.d, bloco: 'semana', d: it.d, hora: it.hora || '', quem: it.t, oque: it.tipo === 'reu' ? it.s || 'Reunião' : String(it.passo || 'Retorno').replace(/^./, c => c.toUpperCase()), porque: diaSem(it.d) + (it.hora ? ' às ' + it.hora : ''), resp: time ? nomesDonos(it.donos) : '', abrir: it.abrir || (it.rid ? () => abrirAtendimento(it.rid) : null) })); });
+  const ord = (a, b) => ((b.al ? 1 : 0) - (a.al ? 1 : 0)) || String(a.d || '').localeCompare(String(b.d || '')) || String(a.hora || '99').localeCompare(String(b.hora || '99'));
+  const B = (k) => L.filter(x => x.bloco === k).sort(ord);
+  const R = { agora: B('agora'), hoje: B('hoje'), remarcar: B('remarcar'), semana: B('semana') };
+  R.total = [...R.agora, ...R.hoje, ...R.remarcar].reduce((t, x) => t + (x.n || 1), 0);
+  return R;
+}
+// uma linha da lista: quem (toque abre), o quê e por quê, e o botão da ação
+const htmlItemHoje = (x, i) => `<div class="hj-l${x.al ? ' hj-al' : ''}"><button type="button" class="hj-t" data-hi="${i}" ${x.abrir ? '' : 'tabindex="-1"'}><span>${x.hora && x.bloco !== 'semana' ? `<b class="hj-h">${esc(x.hora)}</b> ` : ''}<b class="hj-q">${esc(x.quem)}</b></span><small>${esc([x.oque, x.porque].filter(Boolean).join('. '))}${x.resp ? `<em class="hj-r"> · com ${esc(x.resp)}</em>` : ''}</small></button>${x.bloco === 'remarcar'
+    ? `<span class="hj-rm"><button type="button" class="cal-ok" data-rm="${i}|1">Amanhã</button><button type="button" class="cal-ok" data-rm="${i}|7">Semana que vem</button><button type="button" class="cal-ok" data-rm="${i}|nf">Não fechou</button></span>`
+    : x.bt.map((b, j) => b.href ? `<a class="cal-ok" href="${esc(b.href)}" target="_blank" rel="noopener">${esc(b.t)}</a>` : `<button type="button" class="cal-ok" data-hb="${i}|${j}">${esc(b.t)}</button>`).join('')}</div>`;
+function ligarItensHoje(raiz, L, antes) {
+  const vai = (f) => { if (antes) antes(); f(); };
+  raiz.querySelectorAll('[data-hi]').forEach(b => b.onclick = () => { const x = L[+b.dataset.hi]; if (x && x.abrir) vai(x.abrir); });
+  raiz.querySelectorAll('[data-hb]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.hb.split('|').map(Number), x = L[i]; if (x && x.bt[j] && x.bt[j].f) vai(x.bt[j].f); });
+  raiz.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const [i, q] = b.dataset.rm.split('|'), x = L[+i]; if (x && x.r) vai(() => remarcarCard(x.r, q)); });
+}
+// Remarcar: Amanhã, Semana que vem ou Não fechou (o mesmo encerramento do card)
+async function remarcarCard(r, q) {
+  if (q === 'nf') { if (ehGestao(r)) return abrirAtendimento(r.id, { etapa: 'Não fechou' }); if (await encerrarNaoFechou(r)) tela(); return; }
+  const data = maisDias(+q);
+  if (await moverRetorno(r, data, 'Remarcado para ' + dataBR(data) + '.')) { aviso(`Retorno de ${r.cliente || 'cliente'} remarcado para ${dataBR(data)}.`); tela(); }
+}
+// muda a data do próximo retorno (o passo continua o mesmo) e, se houver, guarda a anotação no histórico do card
+async function moverRetorno(r, data, nota) {
+  const tipo = r.proximo_passo_tipo || passoDe(r).tipo || null, antes = r.proximo_passo_data ? String(r.proximo_passo_data).slice(0, 10) : null;
+  const { data: novo, error } = await sb.from('atendimentos').update({ proximo_passo_data: data, ...(tipo ? { proximo_passo_tipo: tipo } : {}) }).eq('id', r.id).select().single();
+  if (error) { aviso('Não salvou: ' + limparTec(error.message)); return false; }
+  Object.assign(r, novo);
+  if (nota && D.notas !== null) { const x = await gravarNota(r.id, nota, { origem: 'follow_up', followup_data: antes }); if (x.erro) aviso('O retorno foi salvo, mas a anotação não: ' + x.erro); }
+  return true;
+}
+// Financeiro numa linha só, no fim do Hoje: tocar abre as linhas de sempre
+function resumoFinanceiro(FN) {
+  if (ADMIN) {
+    const R = D.emissoes.filter(aReceberCli), F = aPagar(), cf = verConferir() ? PEND.conferir.itens().length : 0;
+    const s = (X, f) => brlC(X.reduce((t, x) => t + (+f(x) || 0), 0));
+    return [R.length ? 'A receber ' + s(R, faltaDe) : '', F.length ? 'A pagar ' + s(F, e => e.custo) : '', cf ? plural(cf, 'venda a conferir', 'vendas a conferir') : ''].filter(Boolean).join(' · ') || 'Nada pendente';
+  }
+  return FN.map(x => x.t + ': ' + x.n).join(' · ');
+}
+function telaInicio(P) {
+  lerAvulsas();
+  const H = listaHoje(), hora = new Date().getHours(), FN = financeiroInicio(), DP = quandoDerTempo(), e = (D.metas && D.metas.empresa) || {};
+  const ger = ADMIN || GER(), time = HOJE_TIME();
+  const L = [...H.agora, ...H.hoje, ...H.remarcar, ...H.semana], idx = (x) => L.indexOf(x);
+  const bloco = (tit, X, extra) => X.length || extra ? `<div class="secao hj-tit">${tit}${X.length ? ` · ${X.reduce((t, x) => t + (x.n || 1), 0)}` : ''}</div>${extra || ''}${X.length ? `<div class="hj">${X.map(x => htmlItemHoje(x, idx(x))).join('')}</div>` : ''}` : '';
+  const agora = H.agora.filter(x => !x.ck);
+  P.innerHTML = `
+    <h1 class="titulo">${hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'}${D.eu ? ', <em>' + esc(D.eu) + '</em>' : ''}.</h1>
+    <div class="sub hj-resumo">${H.total ? `${time ? 'O time tem' : 'Você tem'} <b>${plural(H.total, 'coisa', 'coisas')}</b> hoje.` : 'Tudo em dia. Nada para hoje.'}</div>
+    ${ger ? `<div class="seg hj-quem" id="hjQuem" role="tablist"><button type="button" data-t="0" class="${time ? '' : 'on'}">Só minhas</button><button type="button" data-t="1" class="${time ? 'on' : ''}">Ver o time</button></div>` : ''}
+    <div class="secao hj-tit">Agora</div>
+    ${htmlCheckins()}
+    ${agora.length ? `<div class="hj" style="margin-top:12px">${agora.map(x => htmlItemHoje(x, idx(x))).join('')}</div>` : ''}
+    ${bloco('Hoje', H.hoje)}
+    ${H.remarcar.length ? `<div class="secao hj-tit">Remarcar · ${H.remarcar.length}</div><div class="sub" style="margin:-4px 0 10px">Retornos vencidos há mais de 3 dias. Escolha uma nova data ou encerre.</div><div class="hj">${H.remarcar.map(x => htmlItemHoje(x, idx(x))).join('')}</div>` : ''}
+    ${H.semana.length ? `<details class="gsec" id="hjSemana" style="margin-top:20px"><summary><span>Esta semana<small>${plural(H.semana.length, 'item', 'itens')} de amanhã até ${ddmm(maisDias(7))}</small></span></summary><div class="hj" style="border:0;border-radius:0">${H.semana.map(x => htmlItemHoje(x, idx(x))).join('')}</div></details>` : ''}
+    <div class="hj-cal"><button type="button" class="ini-res" data-ir-cal="1">Ver o calendário</button><button type="button" class="ini-res" id="hjTarefa">+ Tarefa</button></div>
+    <div id="tdBloco" class="td-bloco" hidden></div>
+    ${FN.length || ADMIN ? `<details class="gsec" id="iniFin" style="margin-top:20px"><summary><span>Financeiro<small${FN.some(x => x.al) ? ' style="color:var(--alerta)"' : ''}>${esc(resumoFinanceiro(FN))}</small></span></summary>${FN.length ? `<div class="hj" style="border:0;border-radius:0">${FN.map((x, i) => `<div class="hj-l"><button type="button" class="hj-t" data-fin="${i}"><span>${esc(x.t)}</span>${x.s ? `<small>${esc(x.s)}</small>` : ''}</button><span class="hj-n ${x.al ? 'al' : ''}">${x.n}</span></div>`).join('')}</div>` : '<div class="vazio" style="padding:0 14px 12px">Nada pendente no financeiro.</div>'}</details>` : ''}
+    ${ADMIN && podeAba('dre') ? `<button type="button" class="ini-mes" id="iniRes"><span>${new Date().toLocaleDateString('pt-BR', { month: 'long' }).replace(/^./, c => c.toUpperCase())}${e.lucro !== undefined ? `: <b>${brl(+e.lucro || 0)}</b> de lucro bruto` : ''}<small>Ver o resultado da empresa</small></span><span class="seta">›</span></button>` : ''}
+    ${blocoDepois(DP)}`;
+  ligarItensHoje(P, L);
+  ligarDepois(P, DP);
+  P.querySelectorAll('[data-fin]').forEach(b => b.onclick = () => FN[+b.dataset.fin].abrir());
+  lerFinanceiro();
+  if ($('hjQuem')) $('hjQuem').onclick = (ev) => { const b = ev.target.closest('[data-t]'); if (!b) return; try { localStorage.setItem('mk_hoje_time', b.dataset.t); } catch (_) {} telaInicio(P); atualizarSino(); };
+  P.querySelectorAll('[data-ir-cal]').forEach(b => b.onclick = () => podeAba('reunioes') ? ir('reunioes', () => { RE_PARTE = 'cal'; }) : ir('agenda'));
+  // + Tarefa: o mesmo formulário de "Minhas tarefas de hoje", aberto aqui
+  $('hjTarefa').onclick = () => { $('hjTarefa').parentNode.hidden = true; $('tdBloco').hidden = false; TD_NOVA = true; desenharTarefasDia(); const i = $('tdForm') && $('tdForm').elements.titulo; if (i) i.focus(); };
+  if ($('ckHr')) $('ckHr').onclick = () => abrirPend('voos');
+  if ($('iniRes')) $('iniRes').onclick = () => ir('dre');
+  if ($('iniFin') && matchMedia('(min-width:1024px)').matches && FN.some(x => x.al)) $('iniFin').open = true;
+}
 // tudo o que está pendente de dinheiro, sempre à vista no Início. Valores só para a administração.
 // O rendimento do mês não entra (decisão de 19/12/2026): continua em Investimentos e caixa.
 let FIN_LIDO = false;
@@ -2890,7 +3071,8 @@ function arrumarDepois() {
   ].filter(x => x[1]);
 }
 let HJ_TODOS = false;
-function telaInicio(P) {
+// Hoje da fase 1 (fila com 5 itens): fica guardado no código, sem uso, desde a fase 2
+function telaInicioFila(P) {
   const DP = quandoDerTempo();
   const hora = new Date().getHours(), L = filaHoje(), FN = financeiroInicio(), V = HJ_TODOS ? L : L.slice(0, 5), e = (D.metas && D.metas.empresa) || {};
   const acao = (x) => { const it = x.it; if (!it) return `<span class="hj-n ${x.al ? 'al' : ''}">${x.n}</span>`;
@@ -2912,7 +3094,7 @@ function telaInicio(P) {
   P.querySelectorAll('[data-calok]').forEach(b => b.onclick = () => acoesCard(b.dataset.calok, { feito: true }));
   P.querySelectorAll('[data-anivok]').forEach(b => b.onclick = async () => { const [pid, ano] = b.dataset.anivok.split('|'); if (await marcarAnivEnviado(pid, ano)) tela(); });
   P.querySelectorAll('[data-ir-cal]').forEach(b => b.onclick = () => { ir('reunioes', () => { RE_PARTE = 'cal'; }); });
-  if ($('hjMais')) $('hjMais').onclick = () => { HJ_TODOS = !HJ_TODOS; telaInicio(P); };
+  if ($('hjMais')) $('hjMais').onclick = () => { HJ_TODOS = !HJ_TODOS; telaInicioFila(P); };
   if ($('ckHr')) $('ckHr').onclick = () => abrirPend('voos');
   if ($('iniRes')) $('iniRes').onclick = () => ir('dre');
   if (DP.length) { P.insertAdjacentHTML('beforeend', blocoDepois(DP)); ligarDepois(P, DP); }
@@ -2980,8 +3162,8 @@ function telaInicioAntigo(P) {
   ligarAnivHoje(P);
   ligarSemHorario(P);
   tarefasDia();
-  ligarPosViagem(P, () => telaInicio(P));
-  ligarAvg(P, () => telaInicio(P));
+  ligarPosViagem(P, () => telaInicioAntigo(P));
+  ligarAvg(P, () => telaInicioAntigo(P));
   P.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => ir(b.dataset.ir));
   ligarAvisos(P);
   if ($('siteResumo')) carregarSite().then(() => { const el = $('siteResumo'); if (!el) return; el.innerHTML = SITE && SITE.ok ? `<div class="lin"><span>Visitas em ${SITE_DIAS} dias</span><span>${num(SITE.ga.sessoes)}</span></div><div class="lin"><span>Cliques no WhatsApp</span><span>${num(SITE.ga.whatsapp)}</span></div>${podeAba('leads') ? `<button class="lin" id="irLeadsSite" style="font-size:16px"><span>Formulários enviados</span><span>${num(SITE.ga.formularios)}<span class="seta">›</span></span></button>` : `<div class="lin"><span>Formulários enviados</span><span>${num(SITE.ga.formularios)}</span></div>`}<div class="lin"><span>Cliques no Google</span><span>${num(SITE.sc.cliques)}</span></div><div class="sub">Cliques no WhatsApp são anônimos: a pessoa aparece direto na conversa do WhatsApp da Maktub.</div>` : '<div class="vazio">Números do site ainda não conectados. Toque em Ver números para ver como ativar.</div>'; if ($('irLeadsSite')) $('irLeadsSite').onclick = () => ir('leads'); });
@@ -4569,13 +4751,13 @@ function desenharTarefasDia() {
     TD_AVULSAS = TD_AVULSAS.filter(y => y !== a); desenharTarefasDia();
   });
   if ($('tdMais')) $('tdMais').onclick = () => { TD_NOVA = true; desenharTarefasDia(); const i = $('tdForm') && $('tdForm').elements.titulo; if (i) i.focus(); };
-  if ($('tdCanc')) $('tdCanc').onclick = () => { TD_NOVA = false; SUJO = false; PREENCHIDO = false; desenharTarefasDia(); };
+  if ($('tdCanc')) $('tdCanc').onclick = () => { TD_NOVA = false; SUJO = false; PREENCHIDO = false; if ($('hjTarefa')) tela(); else desenharTarefasDia(); };
   if ($('tdForm')) $('tdForm').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target, titulo = f.elements.titulo.value.trim(), data = f.elements.data.value || hoje; if (!titulo) return;
     const { data: nova, error } = await sb.from('tarefas_dia').insert({ titulo, data }).select().single();
     if (error) { aviso('Não salvou: ' + limparTec(error.message)); return; }
     TD_AVULSAS.push(nova); TD_NOVA = false; SUJO = false; PREENCHIDO = false;
-    aviso(data > hoje ? `Tarefa guardada para ${dataBR(data)}.` : 'Tarefa adicionada.'); desenharTarefasDia();
+    aviso(data > hoje ? `Tarefa guardada para ${dataBR(data)}.` : 'Tarefa adicionada.'); if ($('hjTarefa')) tela(); else desenharTarefasDia();
   };
 }
 async function marcarTarefaDia(x) {
@@ -4860,22 +5042,59 @@ async function mensagemIA(id) {
 }
 document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-msgia]'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); mensagemIA(b.dataset.msgia); });
 /* ---------- ações rápidas do card no funil (botão ⋯): retorno, Fechou e Não fechou com poucos toques ---------- */
+// "Feito" de um retorno (fase 2): primeiro o resultado em um toque; "Não atendeu" remarca para amanhã sozinho;
+// "Falei" e "Mandei mensagem" pedem o próximo retorno. O resultado vai para as anotações do card.
+const RES_FEITO = { falei: 'Falei com o cliente', nao: 'Não atendeu', msg: 'Mandei mensagem' };
 function folhaAcoesCard(r, o = {}) {
+  if (o.feito && r.resultado === 'Em andamento') return folhaFeito(r);
   return new Promise((ok) => {
     const ativo = r.resultado === 'Em andamento', el = document.createElement('div'); el.className = 'folha';
-    el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">${esc(r.cliente || 'Cliente')}</div>${o.feito ? `<p class="ac-fl">Follow-up feito${passoDe(r).txt ? ': ' + esc(passoDe(r).txt) : ''}. Qual o próximo retorno?</p>` : ''}
+    el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">${esc(r.cliente || 'Cliente')}</div>
       <button type="button" class="folha-item" data-a="abrir">Abrir o card<span>›</span></button>
-      ${!o.feito && podeMsgIA(r) ? '<button type="button" class="folha-item" data-a="msg">Mensagem pronta para o WhatsApp<span>›</span></button>' : ''}
-      ${ativo ? `<div class="folha-tit" style="margin-top:12px">${o.feito ? 'Próximo retorno' : 'Chamar de novo'}</div>
+      ${podeMsgIA(r) ? '<button type="button" class="folha-item" data-a="msg">Mensagem pronta para o WhatsApp<span>›</span></button>' : ''}
+      ${ativo ? `<div class="folha-tit" style="margin-top:12px">Chamar de novo</div>
       <div class="td-dias">${[[1, 'Amanhã'], [3, 'Em 3 dias'], [7, 'Em 1 semana']].map(([n, t]) => `<button type="button" class="ac-sec" data-n="${n}">${t}</button>`).join('')}</div>
-      ${o.feito ? '<button type="button" class="ac-sec" data-a="feito_sem" style="width:100%;margin-top:8px">Feito, sem novo retorno</button>' : ''}
-      <label class="fl" style="margin-top:8px"><span>${o.feito ? 'Observação (opcional, vai para as anotações do card)' : 'Anotação (opcional)'}</span><input id="acNota" maxlength="500" placeholder="Ex.: vai decidir com a família"></label>
+      <label class="fl" style="margin-top:8px"><span>Anotação (opcional)</span><input id="acNota" maxlength="500" placeholder="Ex.: vai decidir com a família"></label>
       <div class="duas-col" style="margin-top:10px"><button type="button" class="ac-sec" data-a="fechou">Fechou</button><button type="button" class="ac-sec" data-a="perdeu">Não fechou</button></div>` : ''}
       <button type="button" class="sec" data-a="0" style="width:100%;margin-top:10px">Voltar</button></div>`;
     const fim = (v) => { el.remove(); ok(v); };
     el.querySelector('.folha-fundo').onclick = () => fim(null);
     el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => fim(b.dataset.a === '0' ? null : { a: b.dataset.a, nota: (el.querySelector('#acNota') || {}).value ? el.querySelector('#acNota').value.trim() : '' }));
     el.querySelectorAll('[data-n]').forEach(b => b.onclick = () => fim({ a: 'retorno', data: maisDias(+b.dataset.n), nota: el.querySelector('#acNota').value.trim() }));
+    document.body.appendChild(el);
+  });
+}
+function folhaFeito(r) {
+  return new Promise((ok) => {
+    const el = document.createElement('div'); el.className = 'folha';
+    const passo = passoDe(r).txt || '';
+    el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa" id="ffCaixa"></div>`;
+    const fim = (v) => { el.remove(); ok(v); };
+    const caixa = el.querySelector('#ffCaixa');
+    const passo1 = () => {
+      caixa.innerHTML = `<div class="ac-ftit">${esc(r.cliente || 'Cliente')}</div><p class="ac-fl">${passo ? esc(passo) + '. ' : ''}O que aconteceu?</p>
+        <button type="button" class="folha-item" data-res="falei">Falei com o cliente<span>›</span></button>
+        <button type="button" class="folha-item" data-res="nao"><span>Não atendeu<small>Remarca para amanhã</small></span><span>›</span></button>
+        <button type="button" class="folha-item" data-res="msg">Mandei mensagem<span>›</span></button>
+        <div class="duas-col" style="margin-top:10px"><button type="button" class="ac-sec" data-a="fechou">Fechou</button><button type="button" class="ac-sec" data-a="perdeu">Não fechou</button></div>
+        <button type="button" class="folha-item" data-a="abrir" style="margin-top:10px">Abrir o card<span>›</span></button>
+        <button type="button" class="sec" data-a="0" style="width:100%;margin-top:10px">Voltar</button>`;
+      caixa.querySelectorAll('[data-a]').forEach(b => b.onclick = () => fim(b.dataset.a === '0' ? null : { a: b.dataset.a, nota: '' }));
+      caixa.querySelectorAll('[data-res]').forEach(b => b.onclick = () => b.dataset.res === 'nao' ? fim({ a: 'retorno', res: 'nao', data: maisDias(1), nota: '' }) : passo2(b.dataset.res));
+    };
+    const passo2 = (res) => {
+      caixa.innerHTML = `<div class="ac-ftit">${esc(r.cliente || 'Cliente')}</div><p class="ac-fl">${esc(RES_FEITO[res])}. Qual o próximo retorno?</p>
+        <div class="td-dias">${[[1, 'Amanhã'], [3, 'Em 3 dias'], [7, 'Em 1 semana']].map(([n, t]) => `<button type="button" class="ac-sec" data-n="${n}">${t}</button>`).join('')}</div>
+        <button type="button" class="ac-sec" data-a="feito_sem" style="width:100%;margin-top:8px">Sem novo retorno</button>
+        <label class="fl" style="margin-top:8px"><span>Observação (opcional, vai para as anotações do card)</span><input id="acNota" maxlength="500" placeholder="Ex.: vai decidir com a família"></label>
+        <button type="button" class="sec" data-volta="1" style="width:100%;margin-top:10px">Voltar</button>`;
+      const nota = () => caixa.querySelector('#acNota').value.trim();
+      caixa.querySelector('[data-volta]').onclick = passo1;
+      caixa.querySelector('[data-a="feito_sem"]').onclick = () => fim({ a: 'feito_sem', res, nota: nota() });
+      caixa.querySelectorAll('[data-n]').forEach(b => b.onclick = () => fim({ a: 'retorno', res, data: maisDias(+b.dataset.n), nota: nota() }));
+    };
+    el.querySelector('.folha-fundo').onclick = () => fim(null);
+    passo1();
     document.body.appendChild(el);
   });
 }
@@ -4983,16 +5202,13 @@ async function acoesCard(id, o = {}) {
     const { data, error } = await sb.from('atendimentos').update({ proximo_passo: null, proximo_passo_tipo: null, proximo_passo_data: null }).eq('id', r.id).select().single();
     if (error) { aviso('Não salvou: ' + limparTec(error.message)); return; }
     Object.assign(r, data);
-    if (D.notas !== null) { const x = await gravarNota(r.id, `${passo}: feito, sem novo retorno.${v.nota ? ' ' + v.nota : ''}`, { origem: 'follow_up', followup_data: antes }); if (x.erro) aviso('O follow-up foi concluído, mas a anotação não: ' + x.erro); }
-    aviso(`Follow-up de ${r.cliente || 'cliente'} concluído. O card continua em ${r.etapa || 'andamento'}, sem retorno marcado.`); tela(); return;
+    if (D.notas !== null) { const x = await gravarNota(r.id, `${passo}: ${v.res ? RES_FEITO[v.res].toLowerCase() : 'feito'}, sem novo retorno.${v.nota ? ' ' + v.nota : ''}`, { origem: 'follow_up', followup_data: antes }); if (x.erro) aviso('O retorno foi concluído, mas a anotação não: ' + x.erro); }
+    aviso(`Retorno de ${r.cliente || 'cliente'} concluído. O card continua em ${rotEtapa(r.etapa) || 'andamento'}, sem retorno marcado.`); tela(); return;
   }
-  // novo retorno: o passo continua o mesmo; a anotação, se houver, entra no histórico do card
-  const tipo = r.proximo_passo_tipo || passoDe(r).tipo || null, antes = r.proximo_passo_data ? String(r.proximo_passo_data).slice(0, 10) : null;
-  const { data, error } = await sb.from('atendimentos').update({ proximo_passo_data: v.data, ...(tipo ? { proximo_passo_tipo: tipo } : {}) }).eq('id', r.id).select().single();
-  if (error) { aviso('Não salvou: ' + limparTec(error.message)); return; }
-  Object.assign(r, data);
-  if (v.nota && D.notas !== null) { const x = await gravarNota(r.id, v.nota, { origem: 'follow_up', followup_data: antes }); if (x.erro) aviso('O retorno foi salvo, mas a anotação não: ' + x.erro); }
-  aviso(`Próximo retorno de ${r.cliente || 'cliente'} em ${dataBR(v.data)}.`); tela();
+  // novo retorno: o passo continua o mesmo; o resultado do "Feito" e a anotação, se houver, entram no histórico do card
+  const nota = v.res ? `${passoDe(r).txt || 'Retorno'}: ${RES_FEITO[v.res].toLowerCase()}.${v.nota ? ' ' + v.nota : ''}` : v.nota;
+  if (!await moverRetorno(r, v.data, nota)) return;
+  aviso(v.res === 'nao' ? `Não atendeu. ${r.cliente || 'Cliente'} fica para amanhã.` : `Próximo retorno de ${r.cliente || 'cliente'} em ${dataBR(v.data)}.`); tela();
 }
 // toque no nome: ficha do cliente no CRM; no resto do card: abre o card
 function abrirNomeCard(id) {
