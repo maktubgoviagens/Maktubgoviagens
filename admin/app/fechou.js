@@ -38,7 +38,7 @@ export function folhaFechar(X, o) {
       L.filter(p => p.i >= 0).forEach(p => { const x = IT[p.i]; if (!porItem.has(x)) porItem.set(x, new Set()); porItem.get(x).add(p.k); });
       // custo de voo: quem escolhe "milhas" ou "pagante" aqui vê os campos do jeito escolhido
       // (só quando a forma ainda não foi escolhida no card; escolhida, aparece só o campo que falta)
-      porItem.forEach((ks, x) => { if ((ks.has('custo') || ks.has('milhas')) && V.ehVoo(x) && !V.ehCliente(x) && !x.pago_em) ks.add('pago_em'); if (ks.has('fornecedor') || ks.has('gestor') || ks.has('pago_em')) ks.add('onde'); });
+      porItem.forEach((ks, x) => { if ((ks.has('custo') || ks.has('milhas')) && V.ehVoo(x) && !V.ehCliente(x) && !x.pago_em) ks.add('pago_em'); if (ks.has('fornecedor') || ks.has('gestor') || ks.has('pago_em') || ks.has('fornecedor_vence_em')) ks.add('onde'); });
       IT.forEach(x => { if (x.grupo && porItem.has(x)) marcarBlocos(x.grupo); });
     };
     marcarItens(faltas);
@@ -50,7 +50,7 @@ export function folhaFechar(X, o) {
     el.innerHTML = '<div class="folha-fundo"></div><div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="fchTit"></div>';
     const caixa = el.querySelector('.folha-caixa');
     let fechado = false;
-    const sair = (ok) => { if (fechado) return; fechado = true; IT.forEach(x => { if (!ok && x._sugOk) x.custo = null; delete x._sugOk; }); el.remove(); document.removeEventListener('keydown', esc_); fim(ok); };
+    const sair = (ok) => { if (fechado) return; fechado = true; IT.forEach(x => { if (!ok && x._sugOk) x.custo = null; delete x._sugOk; if (!ok && x._venceSug) x.fornecedor_vence_em = null; delete x._venceSug; }); el.remove(); document.removeEventListener('keydown', esc_); fim(ok); };
     const esc_ = (e) => { if (e.key === 'Escape') sair(false); };
     document.addEventListener('keydown', esc_);
     el.querySelector('.folha-fundo').onclick = () => sair(false);
@@ -139,6 +139,12 @@ export function folhaFechar(X, o) {
         else if (ks.has('onde')) h.push(milhas
           ? `<div class="duas-col">${inp(`data-it="${i}" data-k="gestor" autocomplete="off"`, 'Gestor da conta', x.gestor)}${inp(`data-it="${i}" data-k="conta" autocomplete="off"`, 'Conta usada', x.conta)}</div>`
           : inp(`data-it="${i}" data-k="fornecedor" list="fchForn" autocomplete="off" placeholder="Buscar ou digitar"`, 'Onde comprou (fornecedor)', x.fornecedor));
+        // fase 6: data para pagar o fornecedor, sugerida pelo prazo usado da última vez com ele (ou hoje)
+        if (ks.has('onde') && V.temFornecedor(x)) {
+          if (!x.fornecedor_vence_em && x._venceSug === undefined) { x.fornecedor_vence_em = X.sugVence ? X.sugVence(V.fornecedorDe(x)) : new Date().toISOString().slice(0, 10); x._venceSug = true; }
+          h.push(inp(`data-it="${i}" data-k="fornecedor_vence_em" type="date"`, 'Data para pagar o fornecedor', x.fornecedor_vence_em));
+          if (x._venceSug) h.push(`<div class="sub" data-vsug="${i}">Sugestão pelo último pagamento a esse fornecedor. Confirme ou corrija.</div>`);
+        }
       }
       if (ks.has('localizador')) h.push(inp(`data-it="${i}" data-k="localizador" autocomplete="off" style="text-transform:uppercase"`, 'Localizador', x.localizador));
       if (ks.has('voos')) {
@@ -312,6 +318,9 @@ export function folhaFechar(X, o) {
           const num = ['venda', 'custo', 'milhas', 'milheiro', 'taxas'].includes(k);
           x[k] = num ? nb(e.value) : k === 'localizador' ? up(e.value) : e.value.trim();
           if (k === 'custo') x._sugOk = false;
+          if (k === 'fornecedor_vence_em') { x._venceSug = false; const s = caixa.querySelector(`[data-vsug="${e.dataset.it}"]`); if (s) s.remove(); }
+          // trocou o fornecedor: a data sugerida acompanha
+          if ((k === 'fornecedor' || k === 'gestor') && x._venceSug && X.sugVence) { x.fornecedor_vence_em = X.sugVence(V.fornecedorDe(x)); const d = caixa.querySelector(`input[data-it="${e.dataset.it}"][data-k="fornecedor_vence_em"]`); if (d) d.value = x.fornecedor_vence_em; }
           conta();
         };
       });
@@ -330,7 +339,10 @@ export function folhaFechar(X, o) {
         const f = V.pendenciasMinimo({ itens: IT, fech: F });
         if (f.length) {
           // leva ao primeiro passo que ainda tem falta
-          const pf = V.faltasMinimo({ itens: IT, fech: F }).map(parteDaFalta), j = P.findIndex(([q]) => pf.includes(q)); if (j >= 0) passo = j;
+          const FM = V.faltasMinimo({ itens: IT, fech: F });
+          // o que falta passa a aparecer no passo (ex.: a data do fornecedor, depois de trocar a forma de compra)
+          FM.filter(p => p.i >= 0).forEach(p => { const x = IT[p.i]; if (!porItem.has(x)) porItem.set(x, new Set()); porItem.get(x).add(p.k); if (['fornecedor', 'gestor', 'fornecedor_vence_em'].includes(p.k)) porItem.get(x).add('onde'); });
+          const pf = FM.map(parteDaFalta), P2 = partes(), j = P2.findIndex(([q]) => pf.includes(q)); if (j >= 0) passo = j;
           desenha('Ainda falta: ' + f.join('; ') + '.'); const m = caixa.querySelector('.fch-msg'); if (m) m.scrollIntoView({ block: 'center' }); return;
         }
         sair(true);

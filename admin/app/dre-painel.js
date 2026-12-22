@@ -58,9 +58,14 @@ const CORES = ['var(--rs-ouro)', 'var(--verde-2)', 'rgba(27,67,50,.62)', 'rgba(2
 const val = (t) => `<span class="cb-valor">${t}</span>`;
 const varia = (n, txt) => n === null ? '' : `<span class="rs-var"><b>${n > 0 ? '▲ ' : n < 0 ? '▼ ' : ''}${Math.abs(n)}%</b> ${txt}</span>`;
 
-export function topo({ brl, lb, rec, n, comp, verReceber, verPagar }) {
-  return `<div class="rs-kpis">
-    <section class="rs-card rs-hero"><div class="rs-l"><span>Lucro bruto</span>${comp ? varia(comp.lucro, comp.txt) : ''}</div><div class="rs-v1">${val(brl(lb))}</div></section>
+// fase 6: uma frase no alto do Resultado com o mês inteiro: vendido, lucro da empresa, falta receber e falta pagar
+const fraseTxt = ({ brl, rec, res, receber, pagar, quando }) => `${quando ? 'Em ' + quando + ': ' : ''}vendido ${val(brl(rec))}, lucro da empresa ${val(res < 0 ? '− ' + brl(-res) : brl(res))}${receber != null ? `, falta receber ${val(brl(receber))}` : ''}${pagar != null ? ` e falta pagar ${val(brl(pagar))}` : ''}.`;
+let QUANDO = '';
+export function frase(el, o) { if (el) el.innerHTML = fraseTxt({ ...o, quando: QUANDO }); }
+export function topo({ brl, lb, rec, res, quando, n, comp, verReceber, verPagar }) {
+  QUANDO = quando || '';
+  return `${res != null ? `<p class="rs-frase" id="rsFrase">${fraseTxt({ brl, rec, res, quando })}</p>` : ''}<div class="rs-kpis">
+    <section class="rs-card rs-hero"><div class="rs-l"><span>Lucro bruto <small>venda menos custo</small></span>${comp ? varia(comp.lucro, comp.txt) : ''}</div><div class="rs-v1">${val(brl(lb))}</div></section>
     <button type="button" class="rs-card rs-bt rs-vend" id="dreVendas"><span class="rs-l">Vendido</span><span class="rs-v">${val(brl(rec))}</span><span class="rs-d">${n} ${n === 1 ? 'emissão' : 'emissões'}${comp && comp.vendas !== null ? ' · ' + varia(comp.vendas, comp.txt) : ''}</span></button>
     ${verReceber ? '<button type="button" class="rs-card rs-bt" id="rsReceber"><span class="rs-l">A receber hoje</span><span class="rs-v">…</span><span class="rs-d">somando</span></button>' : ''}
     ${verPagar ? '<button type="button" class="rs-card rs-bt" id="rsPagar"><span class="rs-l">A pagar hoje</span><span class="rs-v">…</span><span class="rs-d">somando</span></button>' : ''}
@@ -109,11 +114,11 @@ export function liquido({ brl, lb, itens, res }) {
   const r = 74, c = 2 * Math.PI * r, gap = pos.filter(v => v > 0).length > 1 ? 3 : 0; let o = 0;
   const arcos = tot > 0 ? pos.map((v, i) => { const L = c * v / tot, g = Math.min(gap, L / 2), s = v ? `<circle cx="95" cy="95" r="${r}" style="stroke:${CORES[i % CORES.length]}" stroke-dasharray="${(L - g).toFixed(2)} ${(c - L + g).toFixed(2)}" stroke-dashoffset="${(-o).toFixed(2)}"/>` : ''; o += L; return s; }).join('') : '';
   const sinal = (v) => v < 0 ? '+ ' + brl(-v) : '− ' + brl(v);
-  return `<section class="rs-card rs-liq"><h2 class="rs-h">Do lucro bruto ao lucro líquido</h2>
+  return `<section class="rs-card rs-liq"><h2 class="rs-h">Do lucro bruto ao lucro da empresa</h2>
     <div class="rs-par"><span>Lucro bruto</span><b>${val(brl(lb))}</b></div>
     ${arcos ? `<div class="rs-rosca"><svg viewBox="0 0 190 190" aria-hidden="true">${arcos}</svg><div><span>Descontos</span><b>${val(brl(desc))}</b></div></div>` : ''}
     ${I.length ? I.map(([n, v, k], i) => `<button type="button" class="rs-it" data-rsk="${k}"><i style="background:${CORES[i % CORES.length]}"></i><span>${n}</span><b>${val(sinal(v))}</b><small>${v > 0 ? pc[i] + '%' : ''}</small></button>`).join('') : '<div class="vazio">Nenhum desconto no período.</div>'}
-    <div class="rs-tot ${res < 0 ? 'neg' : ''}"><span>Lucro líquido</span><b>${val(res < 0 ? '− ' + brl(-res) : brl(res))}</b></div></section>`;
+    <div class="rs-tot ${res < 0 ? 'neg' : ''}"><span>Lucro da empresa</span><b>${val(res < 0 ? '− ' + brl(-res) : brl(res))}</b></div></section>`;
 }
 
 let FILTRO = 'Tudo', TODAS = false, MES_MOV = '';

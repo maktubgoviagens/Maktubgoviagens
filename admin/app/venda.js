@@ -163,6 +163,8 @@ function pendenciasPax(x) {
 // data e horário de saída de todos os voos. Passageiros, CPF, nascimento, bagagem, print e companhia
 // não travam: a venda sobe e esses itens ficam em "Vendas a conferir". Nada deixa de ser gravado.
 // Cada falta: { k: campo, rot: texto }. O campo diz o que a tela curta do Fechou mostra.
+// fase 6: serviço com fornecedor para pagar (não é milha da Maktub nem do cliente): a venda pede a data para pagar o fornecedor
+export const temFornecedor = (x) => !!x && !ehCliente(x) && x.produto !== 'Taxa de Planejamento' && (!ehVoo(x) || compraDe(x) !== 'maktub');
 export function minimoItem(x) {
   if (ehCliente(x)) return minimoCliente(x);
   const f = [];
@@ -170,6 +172,7 @@ export function minimoItem(x) {
   if (!custoDe(x) && x.produto !== 'Taxa de Planejamento') f.push({ k: usaMilhas(x) ? 'milhas' : 'custo', rot: usaMilhas(x) ? 'custo (milhas, milheiro e taxas)' : 'custo' });
   if (usaMilhas(x)) { if (!String(x.gestor || '').trim() && !String(x.conta || '').trim() && !(x.grupo && compraDe(x) === 'fornecedor' && String(x.fornecedor || '').trim())) f.push({ k: 'gestor', rot: 'gestor ou conta das milhas' }); }
   else if (!String(x.fornecedor || '').trim()) f.push({ k: 'fornecedor', rot: 'onde comprou' });
+  if (temFornecedor(x) && custoDe(x) > 0 && !x.fornecedor_vence_em) f.push({ k: 'fornecedor_vence_em', rot: 'data para pagar o fornecedor' });
   if (ehVoo(x)) {
     if (!String(x.localizador || '').trim()) f.push({ k: 'localizador', rot: 'localizador' });
     // data e horário de saída de cada voo: é deles que saem o aviso de check-in e o envio do bilhete
