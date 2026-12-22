@@ -1046,6 +1046,9 @@ body.sem-valores .cb-valor{color:transparent!important;text-shadow:0 0 9px rgba(
 .em-res-l{font-size:18px;font-weight:500;color:var(--tinta)}
 .em-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.em-tags .tag{margin-top:0}
 #emRes #notaBloco{margin:10px 0 0!important}
+.it-vg{display:flex;flex-direction:column;align-items:flex-start;margin:0 0 10px;padding:10px 12px;border:1px solid var(--linha);border-radius:12px;background:rgba(168,139,74,.07);font-size:16px}
+.it-vg small{font-size:16px;color:var(--tinta-2)}
+.it-vg-b{background:none;border:0;color:var(--dourado);text-decoration:underline;font:inherit;font-size:16px;padding:10px 0 2px;min-height:44px;cursor:pointer;text-align:left}
 .cb-agora{margin:8px 0 0;font-size:16px;color:var(--tinta-2);text-align:center}
 .cb-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 14px}
 .cb-h b{display:block;font-weight:500;font-size:16px;color:var(--verde)}
@@ -1598,13 +1601,13 @@ import * as CART from '/admin/app/carteira.js?v=4';
 import * as CARTOES from '/admin/app/cartoes.js?v=33';
 import * as CALC from '/admin/app/cartoes-calculadora.js?v=6';
 import * as ACV from '/admin/app/acervo.js?v=10';
-import * as CRM from '/admin/app/crm.js?v=36';
+import * as CRM from '/admin/app/crm.js?v=37';
 import * as CAL from '/admin/app/calendario.js?v=3';
 import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=15';
-import * as COT from '/admin/app/cotador.js?v=69';
+import * as COT from '/admin/app/cotador.js?v=70';
 import { ligarBuscaAero } from '/admin/app/cot-colar.js?v=7';
-import * as VENDA from '/admin/app/venda.js?v=51';
+import * as VENDA from '/admin/app/venda.js?v=52';
 import * as FCH from '/admin/app/fechou.js?v=7';
 import * as CONF from '/admin/app/conferencia.js?v=6';
 import * as ATV from '/admin/app/atividades.js?v=4';
@@ -6275,6 +6278,9 @@ function montarPassosCard(P, f, r, base) {
   if (!fechado && cbk('atend')) { const t = cbk('atend').querySelector('.cb-h b'); if (t) t.textContent = 'Serviços e valores'; }
   // Fechar: a etapa, com o Fechou e o Não fechou (no card que não fechou, o motivo vem escrito antes)
   if (r.resultado === 'Não fechou') painel.fechar.insertAdjacentHTML('beforeend', `<section class="cbf-s cb-perdeu"><b>Não fechou${diaNaoFechou(r) ? ' em ' + esc(diaNaoFechou(r)) : ''}</b><div>${r.motivo_perda ? 'Motivo: ' + esc(r.motivo_perda) + '.' : 'Sem motivo anotado.'}</div><div class="sub" style="margin:6px 0 0">Para voltar a falar com o cliente, use "Retomar contato" no alto.</div></section>`);
+  // o cliente decidiu: Fechou e Não fechou à vista no passo Fechar, em qualquer etapa do atendimento
+  if (r.resultado === 'Em andamento') { const pa = ($('cbPrim') || {}).dataset || {};
+    painel.fechar.insertAdjacentHTML('beforeend', `<section class="cbf-s cb-decidiu"><div class="cbf-r"><span class="cbf-rot">O cliente decidiu?</span></div>${pa.acao === 'fechou' ? '' : '<button type="button" class="ac-sec" id="cbFechouJa">Fechou</button>'}<button type="button" class="ac-sec" id="cbNaoFechou">Não fechou</button></section>`); }
   poe('fechar', cbk('etapa'));
   // fase 4: "Cobrar o cliente" desde Cotação enviada (e "Como o cliente fechou" no card fechado ainda sem lançar), aberto no passo Fechar
   { const pre = r.resultado === 'Em andamento' && ETAPAS_COBRAR.includes(etapaDe(r)), semLancar = fechado && !VENDA.concluida(r);
@@ -6429,8 +6435,8 @@ function telaFormReuniao(P) {
       <div id="blPerdeu"><div class="fl" style="margin-bottom:4px"><span>Motivo principal</span></div><div class="chips" id="motivoChips" style="flex-wrap:wrap">${RE_MOTIVOS.map(o => `<button type="button" data-motivo="${esc(o)}" class="${o === r.motivo_perda ? 'on' : ''}">${esc(o)}</button>`).join('')}</div><label class="fl" hidden><span>Motivo principal</span><input type="hidden" name="motivo_perda" value="${esc(r.motivo_perda || '')}"></label><div class="chips" id="frasesPerda" style="margin:2px 0 8px"></div><input type="hidden" name="motivo_frase" value=""><label class="fl"><span id="rotObsPerda">Observação (opcional)</span><textarea name="motivo_detalhe" rows="2" placeholder="Algo a mais que o cliente disse ou que podemos melhorar.">${esc(r.motivo_detalhe || '')}</textarea></label><div class="fl" style="margin:6px 0 4px"><span>Agendar retorno em (opcional)</span></div>${htmlPrazosRetorno('perdRet', 'ret_data', r.resultado === 'Não fechou' && r.proximo_passo_data ? String(r.proximo_passo_data).slice(0, 10) : '', 'Data do retorno (opcional)')}<div class="sub" style="margin:0 0 8px">O card fica como Não fechou. No dia, o retorno aparece em Coisas do dia com o botão Retomar.</div></div>
       ${G ? blAnd : ''}
       ${G ? (GB ? cbFecha : '') + '</div>' : ''}
-      ${G ? '' : (CB ? cbFecha + cbAbre('atend', 'Serviços e dados da emissão', cbRes.atend) + htmlComprasLista(r) : '<div class="grupo">Serviços</div>') + `<div id="reServicos"><label class="fl" style="margin-bottom:4px"><span>Produtos (marque todos que entram)</span></label><div class="chips" id="reProd" style="flex-wrap:wrap">${RE_PRODUTOS.map(o => `<button type="button" data-p="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="reItens"></div></div>`
-        + (CB ? cbFecha + cbAbre('viagem', 'Viagem', cbRes.viagem) : '') + htmlViagemCard(r, V0)
+      ${G ? '' : (CB ? '' : htmlViagemCard(r, V0)) + (CB ? cbFecha + cbAbre('atend', 'Serviços e dados da emissão', cbRes.atend) + htmlComprasLista(r) : '<div class="grupo">Serviços</div>') + `<div id="reServicos"><label class="fl" style="margin-bottom:4px"><span>Produtos (marque todos que entram)</span></label><div class="chips" id="reProd" style="flex-wrap:wrap">${RE_PRODUTOS.map(o => `<button type="button" data-p="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="reItens"></div></div>`
+        + (CB ? cbFecha + cbAbre('viagem', 'Viagem', cbRes.viagem) + htmlViagemCard(r, V0) : '')
         + (CB ? cbFecha + cbAbre('diag', 'Diagnóstico', '', 'Abrir') + '<div id="reDiag" data-livre></div>' : '')
         + (CB ? (D.notas === null ? cbFecha + cbAbre('notas', 'Anotações', cbRes.notas, 'Abrir') + htmlNotas(r, nova) : '') : '<div class="grupo">Anotações</div>' + htmlNotas(r, nova))
         + (CB ? cbFecha + (htmlCustoLucro(r, base) ? cbAbre('custo', 'Custo e lucro', '', 'Abrir') + htmlCustoLucro(r, base) + cbFecha : '') + cbAbre('acomp', 'Valor e próximo passo', cbRes.acomp, 'Abrir') : '<div class="grupo">Valores e próximo passo</div>') + blAnd
@@ -7812,8 +7818,7 @@ function ligarCardLeitura(P, f, r, base, V) {
     if (SUJO && !await pergunta('Há mudanças no card que ainda não foram salvas.\n\nSalve o card antes de adicionar a compra, ou continue sem elas.', { sim: 'Continuar sem salvar' })) return;
     adicionarCompra(base.id);
   };
-  if ($('cbPrim')) $('cbPrim').onclick = () => {
-    const a = $('cbPrim').dataset.acao;
+  const acaoCard = (a) => {
     if (a === 'assumir' && $('assumirAt')) return $('assumirAt').click();
     if (a === 'comecar') return assumirAtendimento(r.id);
     if (a === 'cotar' && $('montarCot')) return $('montarCot').click();
@@ -7825,6 +7830,10 @@ function ligarCardLeitura(P, f, r, base, V) {
     if (a === 'retomar') return retomarCard(r);
     etapa(null);
   };
+  if ($('cbPrim')) $('cbPrim').onclick = () => acaoCard($('cbPrim').dataset.acao);
+  // passo Fechar: o cliente decidiu (Fechou ou Não fechou) a um toque, em qualquer etapa do atendimento
+  if ($('cbFechouJa')) $('cbFechouJa').onclick = () => acaoCard('fechou');
+  if ($('cbNaoFechou')) $('cbNaoFechou').onclick = () => etapa('Não fechou');
   if ($('cbZap')) $('cbZap').addEventListener('click', () => marcarContato(r));
   P.querySelectorAll('[data-cbt]').forEach(b => b.onclick = () => b.dataset.cbt === 'perdeu' ? etapa('Não fechou') : etapa(null));
   // o que mudou desde que o card abriu: nome do campo, de e para

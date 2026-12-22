@@ -372,13 +372,40 @@ const chk = (X, k, i, rot, v, dis) => `<label class="fc" style="margin:8px 0"><i
 // Já emitido, já na planilha ou com milhas do cliente da Gestão: sempre o formulário completo.
 export const naCotacao = (x, ctx) => !!(ctx && ctx.cotacao) && !ehCliente(x) && !enviado(x) && !x.emitido;
 const campoForn = (X, x, i, rot) => `<label class="fl"><span>${rot}</span><input data-it="${i}" data-k="fornecedor" value="${X.esc(x.fornecedor || '')}" list="dlFornV" autocomplete="off" placeholder="Buscar ou cadastrar"></label><button type="button" class="forn-novo" data-fornnovo="${i}" hidden></button>`;
+// Rota e datas são pedidas uma vez só, no bloco Viagem do card. A passagem e o hotel que seguem a viagem mostram uma linha
+// no lugar dos campos; "Outro trecho" abre os campos só daquele serviço. Os valores continuam gravados no serviço (herda e seguirCard).
+const ROTA_PROPRIA = new WeakSet();
+const nrmR = (v) => String(v ?? '').trim().toUpperCase();
+// true: segue a viagem (mostra a linha); 'vazia': nem a viagem nem o serviço têm rota; false: mostra os campos
+function segueViagem(x, ctx) {
+  if (ROTA_PROPRIA.has(x) || x.grupo || !(ehVoo(x) || ehHotel(x))) return false;
+  const C = ctx && ctx.card ? ctx.card() : null; if (!C) return false;
+  if (ehHotel(x)) {
+    const h = C.hotel || {}; if (!h.destino && !h.data_ida) return !x.destino && !x.data_ida ? 'vazia' : false;
+    return nrmR(x.destino) === nrmR(h.destino) && nrmR(x.data_ida) === nrmR(h.data_ida) && nrmR(x.data_volta) === nrmR(h.data_volta);
+  }
+  const v = C.voo || {}; if (!v.origem && !v.destino) return !x.origem && !x.destino ? 'vazia' : false;
+  const tipo = x.tipo_trecho || ctx.tipoPadrao || 'iv';
+  return tipo === (v.tipo_trecho || 'iv') && nrmR(x.origem) === nrmR(v.origem) && nrmR(x.destino) === nrmR(v.destino)
+    && nrmR(x.data_ida) === nrmR(v.data_ida) && (tipo === 'ida' || nrmR(x.data_volta) === nrmR(v.data_volta));
+}
+function htmlDaViagem(X, x, i, sv) {
+  const hotel = ehHotel(x);
+  if (sv === 'vazia') return `<div class="it-vg"><span>${hotel ? 'A cidade e as datas vêm da Viagem do card.' : 'A origem, o destino e as datas vêm da Viagem do card.'}</span><button type="button" class="it-vg-b" data-irviagem="${i}">Preencher em Viagem</button>${hotel ? '' : `<button type="button" class="it-vg-b" data-rotaprop="${i}">Outro trecho nesta passagem</button>`}</div>`;
+  const datas = hotel ? [ddmm(x.data_ida), ddmm(x.data_volta)].filter(Boolean).join(' a ')
+    : [x.data_ida && 'ida ' + ddmm(x.data_ida), x.tipo_trecho !== 'ida' && x.data_volta && 'volta ' + ddmm(x.data_volta)].filter(Boolean).join(', ');
+  const rota = hotel ? X.esc(x.destino || '') : x.tipo_trecho === 'multi' && x.trechos ? X.esc(String(x.trechos).replace(/\n/g, ' · ')) : X.esc([x.origem, x.destino].filter(Boolean).map(nrmR).join(' → '));
+  return `<div class="it-vg"><span><b>${rota || (hotel ? 'Hotel' : 'Passagem')}</b>${datas ? ' · ' + datas : ''} <small>(da viagem)</small></span><button type="button" class="it-vg-b" data-rotaprop="${i}">${hotel ? 'Outras datas neste hotel' : 'Outro trecho nesta passagem'}</button></div>`;
+}
+// serviço com rota própria: o atalho para voltar a seguir a viagem
+const htmlVoltaViagem = (x, i, ctx) => ROTA_PROPRIA.has(x) && ctx && ctx.card && ctx.card() ? `<button type="button" class="it-vg-b" data-rotavg="${i}" style="margin:-2px 0 8px">Usar a rota e as datas da viagem</button>` : '';
 function htmlItemCotacao(X, x, i, ctx) {
-  const voo = ehVoo(x), verCusto = X.verMargem !== false;
+  const voo = ehVoo(x), verCusto = X.verMargem !== false, sv = segueViagem(x, ctx);
   const aero = 'maxlength="40" placeholder="Cidade ou código" data-aero="cod" autocomplete="off"';
-  return `${voo ? dupla(inp(X, 'origem', i, 'Origem', x.origem, 's', aero), inp(X, 'destino', i, 'Destino', x.destino, 's', aero)) + (x.trecho && !x.origem && !x.destino ? `<div class="sub" style="margin:-2px 0 6px">Trecho anotado antes: ${X.esc(x.trecho)}</div>` : '') : ''}
-    ${ehHotel(x) ? inp(X, 'destino', i, 'Cidade', x.destino) : ''}
+  return `${sv ? htmlDaViagem(X, x, i, sv) : voo ? dupla(inp(X, 'origem', i, 'Origem', x.origem, 's', aero), inp(X, 'destino', i, 'Destino', x.destino, 's', aero)) + (x.trecho && !x.origem && !x.destino ? `<div class="sub" style="margin:-2px 0 6px">Trecho anotado antes: ${X.esc(x.trecho)}</div>` : '') : ''}
+    ${!sv && ehHotel(x) ? inp(X, 'destino', i, 'Cidade', x.destino) : ''}
     <div class="cli-lado">${inp(X, 'nome', i, 'Nome', x.nome, 's', `placeholder="${voo ? 'Companhia ou tarifa' : ehHotel(x) ? 'Nome do hotel' : 'Nome do serviço'}" ${voo ? '' : 'list="dlServV"'} autocomplete="off"`)}<div>${campoForn(X, x, i, 'Fornecedor (onde cotou)')}</div></div>
-    ${dupla(inp(X, 'data_ida', i, voo ? 'Ida' : 'Check-in', x.data_ida ?? ctx.ida, 'd'), inp(X, 'data_volta', i, voo ? 'Volta' : 'Check-out', x.data_volta ?? ctx.volta, 'd'))}
+    ${sv ? '' : dupla(inp(X, 'data_ida', i, voo ? 'Ida' : ehHotel(x) ? 'Check-in' : 'Data', x.data_ida ?? ctx.ida, 'd'), voo || ehHotel(x) ? inp(X, 'data_volta', i, voo ? 'Volta' : 'Check-out', x.data_volta ?? ctx.volta, 'd') : '<div></div>') + htmlVoltaViagem(x, i, ctx)}
     ${dupla(inp(X, 'venda', i, 'Valor de venda (R$)', x.venda, 'n'), verCusto ? inp(X, 'custo_dia', i, 'Valor de custo do dia (R$)', x.custo_dia, 'n') : '<div></div>')}
     ${verCusto ? '<div class="sub" style="margin:-2px 0 4px">O custo do dia é interno: não aparece para o cliente nem no link de cotação.</div>' : ''}`;
 }
@@ -397,10 +424,12 @@ function htmlItem(X, x, i, ctx) {
     // print da emissão (bilhete, e-mail da companhia, tela do programa): a IA preenche o que ainda estiver vazio
     det += `<div class="botoes4" style="margin:2px 0 4px"><button type="button" class="sec" data-lercola="${i}">Colar print da emissão</button><label class="sec" style="display:block;text-align:center;cursor:pointer;padding:10px">Escolher print ou PDF<input type="file" accept="image/*,application/pdf" multiple data-lerarq="${i}" style="display:none"></label></div>
       <div class="sub" style="margin:0 0 8px">${x.lido_em ? 'Preenchido pelo print. Confira cada campo.' + (x.lido_obs ? ' ' + X.esc(x.lido_obs) : '') : 'O print da emissão preenche localizador, companhia, datas, saída e chegada de cada voo e passageiros' + (usaMilhas(x) ? ', milhas e taxas' : '') + '. Só o que estiver vazio.'}</div>`;
-    det += `${x.grupo ? '' : `<div class="sub" style="margin:6px 0 0">Trecho</div>${seg('tipo_trecho', i, [['iv', 'Ida e volta'], ['ida', 'Só ida'], ['multi', 'Várias cidades']], x.tipo_trecho || ctx.tipoPadrao)}${htmlInterruptor(X, x, i, trava, ctx)}`}
+    const svF = segueViagem(x, ctx) === true && !trava;
+    det += svF ? htmlDaViagem(X, x, i, true) + (x.grupo ? '' : htmlInterruptor(X, x, i, trava, ctx)) : `${x.grupo ? '' : `<div class="sub" style="margin:6px 0 0">Trecho</div>${seg('tipo_trecho', i, [['iv', 'Ida e volta'], ['ida', 'Só ida'], ['multi', 'Várias cidades']], x.tipo_trecho || ctx.tipoPadrao)}${htmlInterruptor(X, x, i, trava, ctx)}`}
       ${dupla(inp(X, 'origem', i, 'Origem', x.origem, 's', 'maxlength="40" placeholder="Cidade ou código" data-aero="cod" autocomplete="off"'), inp(X, 'destino', i, 'Destino', x.destino, 's', 'maxlength="40" placeholder="Cidade ou código" data-aero="cod" autocomplete="off"'))}
       ${(x.tipo_trecho || ctx.tipoPadrao) === 'multi' ? `<label class="fl"><span>Trechos (um por linha)</span><textarea data-it="${i}" data-k="trechos" rows="3" placeholder="GIG-LIS 10/11&#10;LIS-MAD 15/11&#10;MAD-GIG 22/11">${X.esc(x.trechos || '')}</textarea></label>` : ''}
-      ${dupla(inp(X, 'data_ida', i, x.grupo ? 'Data do voo' : 'Data da ida', x.data_ida ?? ctx.ida, 'd'), (x.tipo_trecho || ctx.tipoPadrao) === 'ida' ? '<div></div>' : inp(X, 'data_volta', i, 'Data da volta', x.data_volta ?? ctx.volta, 'd'))}
+      ${dupla(inp(X, 'data_ida', i, x.grupo ? 'Data do voo' : 'Data da ida', x.data_ida ?? ctx.ida, 'd'), (x.tipo_trecho || ctx.tipoPadrao) === 'ida' ? '<div></div>' : inp(X, 'data_volta', i, 'Data da volta', x.data_volta ?? ctx.volta, 'd'))}${trava ? '' : htmlVoltaViagem(x, i, ctx)}`;
+    det += `
       ${(m => dupla(inp(X, 'hora_ida', i, m ? 'Saída do 1º trecho' : x.grupo ? 'Horário de saída' : 'Horário de saída da ida', x.hora_ida, 'h'), (x.tipo_trecho || ctx.tipoPadrao) === 'ida' ? '<div></div>' : inp(X, 'hora_volta', i, m ? 'Saída do último trecho' : 'Horário de saída da volta', x.hora_volta, 'h')))((x.tipo_trecho || ctx.tipoPadrao) === 'multi')}
       ${(m => dupla(inp(X, 'chegada_ida', i, m ? 'Chegada do 1º trecho' : x.grupo ? 'Horário de chegada' : 'Chegada da ida', x.chegada_ida, 'h'), (x.tipo_trecho || ctx.tipoPadrao) === 'ida' ? '<div></div>' : inp(X, 'chegada_volta', i, m ? 'Chegada do último trecho' : 'Chegada da volta', x.chegada_volta, 'h')))((x.tipo_trecho || ctx.tipoPadrao) === 'multi')}
       ${(x.tipo_trecho || ctx.tipoPadrao) === 'multi' ? (ls => ls.length > 2 ? `<div class="duas-col">${ls.slice(1, -1).map((l, j) => inp(X, 'hrm', i, `Saída do voo ${j + 2}${l.o && l.d ? ` (${l.o} → ${l.d})` : ''}`, l.hora, 'h', `data-hrm="${i}|${j + 1}"`)).join('')}</div>` : '')(voosDaEmissao(x)) : ''}
@@ -417,8 +446,9 @@ function htmlItem(X, x, i, ctx) {
       <div class="emchk" style="margin:4px 0 8px"><button type="button" data-print="${i}" class="${x.print ? 'ok' : ''}"><span class="cx">${x.print ? '✓' : '+'}</span><span>${x.print ? 'Print da tarifa anexado (tocar para ver)' : 'Anexar print da tarifa'}</span></button>${!x.print ? `<button type="button" data-printcola="${i}"><span class="cx">⎘</span><span>Colar print</span></button>` : ''}${x.print ? `<button type="button" data-printtroca="${i}" style="font-size:16px;text-decoration:underline;color:var(--tinta-2)">trocar</button>` : ''}</div>
       <div class="sub" style="margin:-4px 0 8px">Confira no print se a tarifa inclui a mala despachada. Às vezes o bilhete não mostra.</div>`;
   } else if (ehHotel(x)) {
-    det += `${inp(X, 'nome', i, 'Hotel', x.nome)}${dupla(inp(X, 'data_ida', i, 'Check-in', x.data_ida ?? ctx.ida, 'd'), inp(X, 'data_volta', i, 'Check-out', x.data_volta ?? ctx.volta, 'd'))}
-      ${dupla(inp(X, 'destino', i, 'Cidade', x.destino), inp(X, 'localizador', i, 'Nº da reserva', x.localizador))}
+    det += segueViagem(x, ctx) === true && !trava ? `${inp(X, 'nome', i, 'Hotel', x.nome)}${htmlDaViagem(X, x, i, true)}${inp(X, 'localizador', i, 'Nº da reserva', x.localizador)}` : `${inp(X, 'nome', i, 'Hotel', x.nome)}${dupla(inp(X, 'data_ida', i, 'Check-in', x.data_ida ?? ctx.ida, 'd'), inp(X, 'data_volta', i, 'Check-out', x.data_volta ?? ctx.volta, 'd'))}
+      ${dupla(inp(X, 'destino', i, 'Cidade', x.destino), inp(X, 'localizador', i, 'Nº da reserva', x.localizador))}${trava ? '' : htmlVoltaViagem(x, i, ctx)}`;
+    det += `
       ${chk(X, 'carta', i, 'Carta de boas-vindas enviada ao hotel', x.carta)}`;
   } else {
     det += `${dupla(inp(X, 'nome', i, 'Descrição', x.nome, 's', 'placeholder="O que foi comprado"'), inp(X, 'data_ida', i, 'Data', x.data_ida ?? ctx.ida, 'd'))}${inp(X, 'localizador', i, 'Código ou reserva', x.localizador)}`;
@@ -730,6 +760,20 @@ export function editorItens(X, el, IT, ctx, aoMudar) {
       // o toque no botão não tira o foco do campo: assim nada redesenha antes do cadastro
       ['mousedown', 'pointerdown'].forEach(ev => b.addEventListener(ev, (e) => e.preventDefault()));
       b.onclick = async () => { const v = inpF.value.trim(); if (!v) return; b.disabled = true; const ok = await X.novoFornecedor(v); b.disabled = false; if (ok) { IT[+b.dataset.fornnovo].fornecedor = v; desenha(); } };
+    });
+    // rota e datas: seguir a viagem do card, ou abrir os campos só deste serviço
+    el.querySelectorAll('[data-rotaprop]').forEach(b => b.onclick = () => { ROTA_PROPRIA.add(IT[+b.dataset.rotaprop]); desenha(); });
+    el.querySelectorAll('[data-rotavg]').forEach(b => b.onclick = () => {
+      const x = IT[+b.dataset.rotavg], C = ctx.card ? ctx.card() : null; ROTA_PROPRIA.delete(x); if (!C) return desenha();
+      const N = ehVoo(x) ? C.voo : ehHotel(x) ? C.hotel : {};
+      ['origem', 'destino', 'tipo_trecho', 'trechos', 'data_ida', 'data_volta'].forEach(k => { if (k in N) x[k] = /^data_/.test(k) ? (N[k] || null) : N[k]; });
+      desenha();
+    });
+    el.querySelectorAll('[data-irviagem]').forEach(b => b.onclick = () => {
+      const alvo = document.querySelector('[name="vg_origem"]'); if (!alvo) return;
+      const f = alvo.form; if (f && f._verPasso) f._verPasso(alvo);
+      const cb = alvo.closest('.cb'); if (cb && !cb.classList.contains('aberto')) { const e = cb.querySelector('.cb-ed'); if (e) e.click(); }
+      setTimeout(() => { alvo.scrollIntoView({ behavior: 'smooth', block: 'center' }); alvo.focus({ preventScroll: true }); }, 80);
     });
     el.querySelectorAll('[data-hrm]').forEach(e => { const [i, k] = e.dataset.hrm.split('|'), x = IT[+i]; e.removeAttribute('data-it'); e.oninput = () => { x.hrs = Array.isArray(x.hrs) ? x.hrs : []; x.hrs[+k] = e.value; }; });
     el.querySelectorAll('input[data-it],textarea[data-it]').forEach(e => {
