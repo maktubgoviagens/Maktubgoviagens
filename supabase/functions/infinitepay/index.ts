@@ -5,7 +5,8 @@
 //     O link vai com o valor que entra na conta (o do Pix) e com repasse de taxas: o cliente escolhe as parcelas ao pagar.
 //     Um link novo no mesmo card marca o anterior como substituído (o link antigo não é cancelado na InfinitePay).
 // Ações de Contas a receber (com o login: administração ou quem tem o Financeiro). Precisa do sql/007-cobrancas-avulsas.sql.
-//   avulsa_criar { tipo: 'reembolso' | 'indicacao' | 'servico' | 'outro', descricao, valor, pessoa_id?, entra_resultado } -> { url, cobranca }
+//   avulsa_criar { tipo: 'reembolso' | 'indicacao' | 'servico' | 'outro', descricao, valor, pessoa_id?, atendimento_id?, entra_resultado } -> { url, cobranca }
+//     Com atendimento_id (sql/008): a cobrança fica ligada ao card, que recebe a anotação do link e do pagamento.
 //   avulsa_cancelar { id } -> marca como cancelada no app (o link não é cancelado na InfinitePay)
 // Aviso da InfinitePay (POST sem login, mandado para a webhook_url de cada link):
 //   grava em infinitepay_avisos, confirma o pagamento no /payment_check (o aviso não tem assinatura)
@@ -112,7 +113,13 @@ async function avulsaCriar(eu: { id: string }, b: Obj) {
   if (valor > 500000) throw new Error('Valor acima do limite do link. Confira.');
   const pessoa_id = /^[0-9a-f-]{36}$/i.test(String(b.pessoa_id || '')) ? b.pessoa_id : null;
   const entra_resultado = tipo === 'reembolso' ? false : !!b.entra_resultado;
-  const { data: c, error } = await db.from('cobrancas_avulsas').insert({ tipo, descricao, valor, pessoa_id, entra_resultado, criado_por: eu.id }).select().single();
+  let atendimento_id: string | null = null;
+  if (b.atendimento_id) {
+    const { data: a } = await db.from('atendimentos').select('id').eq('id', b.atendimento_id).maybeSingle();
+    if (!a) throw new Error('Card não encontrado. Escolha o card da lista ou deixe em branco.');
+    atendimento_id = a.id;
+  }
+  const { data: c, error } = await db.from('cobrancas_avulsas').insert({ tipo, descricao, valor, pessoa_id, entra_resultado, criado_por: eu.id, ...(atendimento_id ? { atendimento_id } : {}) }).select().single();
   if (error) throw new Error(/cobrancas_avulsas/.test(error.message) ? 'Rode o sql/007-cobrancas-avulsas.sql no Supabase.' : 'Não gravou a cobrança: ' + error.message);
   const { url, erro, resposta } = await gerarLink(valor, 'Maktub Go: ' + descricao, c.order_nsu);
   if (erro) {
@@ -120,6 +127,10 @@ async function avulsaCriar(eu: { id: string }, b: Obj) {
     throw new Error(erro);
   }
   await db.from('cobrancas_avulsas').update({ link_url: url, link_resposta: resposta }).eq('id', c.id);
+  if (atendimento_id) {
+    const tipoTxt = ({ reembolso: 'Reembolso', indicacao: 'Comissão de indicação', servico: 'Serviço avulso' } as Obj)[tipo] || 'Cobrança avulsa';
+    await db.from('atendimento_anotacoes').insert({ atendimento_id, texto: 'Link de cobrança gerado em Contas a receber (' + tipoTxt + '): ' + descricao + ', ' + valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '. Não muda o valor da venda.', autor_id: eu.id, autor_rotulo: 'InfinitePay', origem: 'card' });
+  }
   return { url, cobranca: c.id, com_chave: !!CHAVE };
 }
 async function avulsaCancelar(eu: { id: string }, b: Obj) {
