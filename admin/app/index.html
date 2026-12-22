@@ -1431,21 +1431,35 @@ a.cal-ok{text-decoration:none;display:inline-flex;align-items:center}
     });
     itens = lista.slice(0, 30).map(o => o.v);
     if (!itens.length) return fechar();
-    if (!caixa) { caixa = document.createElement('div'); caixa.className = 'sug'; document.body.appendChild(caixa); }
+    const nova = !caixa || caixa.previousElementSibling !== inp;
+    if (!caixa) { caixa = document.createElement('div'); caixa.className = 'sug'; }
+    // a caixa vai logo depois do campo, dentro do mesmo bloco: fica sempre colada embaixo dele,
+    // dentro ou fora de folhas e com o teclado do celular aberto (sem conta de posição na tela)
+    if (nova) {
+      const pai = inp.parentElement;
+      if (getComputedStyle(pai).position === 'static') pai.style.position = 'relative';
+      inp.insertAdjacentElement('afterend', caixa);
+    }
     alvo = inp; ativo = -1;
     caixa.innerHTML = itens.map((v, i) => {
       const k = tira(v).indexOf(q);
       const h = k < 0 ? esc(v) : esc(v.slice(0, k)) + '<b>' + esc(v.slice(k, k + q.length)) + '</b>' + esc(v.slice(k + q.length));
       return `<button type="button" data-i="${i}">${h}</button>`;
     }).join('');
-    const r = inp.getBoundingClientRect();
-    caixa.style.left = (r.left + window.scrollX) + 'px';
-    caixa.style.top = (r.bottom + window.scrollY) + 'px';
-    caixa.style.width = r.width + 'px';
-    // dentro de folhas com rolagem própria, posiciona como fixo
-    const fixo = inp.closest('.folha,.folha-caixa,[style*="position:fixed"]');
-    if (fixo) { caixa.style.position = 'fixed'; caixa.style.left = r.left + 'px'; caixa.style.top = r.bottom + 'px'; }
-    else caixa.style.position = 'absolute';
+    caixa.style.position = 'absolute';
+    caixa.style.left = inp.offsetLeft + 'px';
+    caixa.style.top = (inp.offsetTop + inp.offsetHeight + 4) + 'px';
+    caixa.style.width = inp.offsetWidth + 'px';
+    // a lista aparece inteira: se o fim dela ficar escondido (teclado ou fim da tela), rola só o necessário
+    if (nova) requestAnimationFrame(() => {
+      if (!caixa) return;
+      const vv = window.visualViewport, fimVis = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      let rol = caixa.parentElement;
+      while (rol && rol !== document.body && !(/(auto|scroll)/.test(getComputedStyle(rol).overflowY) && rol.scrollHeight > rol.clientHeight)) rol = rol.parentElement;
+      const limite = rol && rol !== document.body ? Math.min(rol.getBoundingClientRect().bottom, fimVis) : fimVis;
+      const falta = caixa.getBoundingClientRect().bottom + 8 - limite;
+      if (falta > 0) { if (rol && rol !== document.body) rol.scrollTop += falta; else window.scrollBy(0, falta); }
+    });
   };
   document.addEventListener('focusin', e => { const t = e.target; if (t.tagName === 'INPUT' && (t.dataset.lista || t.getAttribute('list'))) { prepara(t); if (t.value) mostrar(t); } });
   document.addEventListener('input', e => { const t = e.target; if (t.tagName === 'INPUT' && t.dataset.lista && t === document.activeElement) mostrar(t); });
@@ -1465,7 +1479,6 @@ a.cal-ok{text-decoration:none;display:inline-flex;align-items:center}
     else if (e.key === 'Escape') fechar();
   });
   document.addEventListener('focusout', e => { if (e.target === alvo) setTimeout(() => { if (document.activeElement !== alvo) fechar(); }, 150); });
-  document.addEventListener('scroll', e => { if (caixa && alvo && !caixa.contains(e.target)) mostrar(alvo); }, true);
   window.addEventListener('resize', () => { if (caixa && alvo) mostrar(alvo); });
 })();
 </script>
