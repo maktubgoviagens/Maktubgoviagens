@@ -18,6 +18,7 @@ A Maktub Go também desenha viagens sob medida, da rota ao roteiro, e emite pass
 - [Indicações para sua viagem](https://www.maktubgo.com.br/indicacoes/): o que a equipe da Maktub Go leva na mala e contrata quando viaja: mala de bordo, adaptador, carregador, chip de internet, transfer e passeios.
 - [Guia Maktub](https://www.maktubgo.com.br/guia/): artigos da equipe sobre pontos, milhas e planejamento de viagem.
 - [Transferência bonificada: o que é e quando vale a pena](https://www.maktubgo.com.br/guia/transferencia-bonificada/): artigo de Matheus Braga, co-fundador, sobre transferir pontos do cartão para milhas com bônus.
+- [Milhas vencendo: o que fazer antes de perder](https://www.maktubgo.com.br/guia/milhas-vencendo/): artigo de Matheus Braga, co-fundador, sobre o que fazer quando as milhas estão perto de vencer.
 
 ## Sobre
 
