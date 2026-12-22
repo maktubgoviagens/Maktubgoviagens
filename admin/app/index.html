@@ -99,6 +99,9 @@ button.num:focus-visible{outline:2px solid var(--dourado);outline-offset:2px}
 .barra .t i.ouro{background:var(--dourado)}
 .barra .q{font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
 .vazio{color:var(--tinta-3);font-size:16px;padding:10px 0}
+/* fase 5: aviso de valor de referência das milhas em reais */
+.ref-aviso{font-size:16px;line-height:1.4;color:var(--tinta-2);margin-top:6px;font-weight:400;letter-spacing:0;text-transform:none}
+.ge-carta .card{margin:0 0 12px!important;box-shadow:none}
 
 /* chips / abas internas */
 .chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0;scrollbar-width:none}
@@ -2146,7 +2149,7 @@ function lerHash() {
   CO_VER = ABA === 'comissoes' && h[1] ? h[1] : null;
   GE_FUNIL = ABA === 'gestao' && h[1] === 'funil';
   GE_CICLO = ABA === 'gestao' && h[1] === 'ciclo';
-  GE_FERR = ABA === 'gestao' && ['milheiro', 'equipe'].includes(h[1]) ? h[1] : null; GF_ED = null;
+  GE_FERR = ABA === 'gestao' && ['milheiro', 'equipe', 'ferramentas'].includes(h[1]) ? h[1] : null; GF_ED = null;
   RE_ED = ABA === 'reunioes' && h[1] ? h[1] : GE_FUNIL && h[2] ? h[2] : null;
   AG_ED = ABA === 'agenda' && h[1] && !h[1].startsWith('?') ? h[1].split('?')[0] : null;
   if (ABA === 'agenda' && (h[1] || location.hash.includes('ticktick='))) AG_VISTA = 'reunioes';
@@ -2833,6 +2836,45 @@ function abrirVoo(id, o) {
 function abrirCardEm(r, foco) { if (foco) { RE_FOCO = foco; abrirAtendimento(r.id, { etapa: 'Fechou' }); } else abrirAtendimento(r.id); }
 // Gestão: o grupo do "Para resolver hoje" onde a ação mora (confirmar reunião, levar pedido ou indicação ao funil, avisar vencimento)
 let GE_FOCO = null;
+// fase 5: aviso de valor de referência perto de todo valor de milhas em reais, e a nota de pontos de cartão nos totais de economia
+const AVISO_REF = 'Valor de referência, que varia conforme o resgate. Não é saldo em dinheiro.';
+const htmlRef = (st) => `<div class="ref-aviso"${st ? ` style="${st}"` : ''}>${AVISO_REF}</div>`;
+const notaPontos = (id) => (D.eco || []).some(r => (!id || r.cliente_id === id) && (r.categoria === 'acumulo' || r.categoria === 'cartao') && ecoValor(r) > 0) ? '<div class="ref-aviso">Inclui pontos de cartão convertidos pelo valor de referência do milheiro.</div>' : '';
+const telCli = (cid) => { const c = (D.clientes || []).find(x => String(x.id) === String(cid)), pf = (D.pessoas || []).find(x => String(x.cliente_id) === String(cid)); return (c && (c.telefone || c.celular)) || (pf && (pf.celular || pf.telefone)) || ''; };
+const msgVencendo = (p, d) => `Oi, ${String(nomeCli(p.cliente_id) || '').split(' ')[0]}! Aqui é da equipe da Maktub Go. ${num(p.vencimento_quantidade)} ${p.unidade || 'milhas'} do seu ${p.programa} vencem em ${dataCurta(d)}. Vamos combinar o melhor uso antes disso?`;
+// fase 5: os itens da Gestão no formato do Hoje (uma linha por item). A tela da Gestão mostra todos; o Hoje do app tira
+// as tarefas e os retornos, que já entram por conta própria, e em "Só minhas" mostra só os clientes da pessoa.
+const ROT_GE = { 'Pedidos de reunião dos clientes': 'Pediu reunião pelo painel', 'Pedidos de diagnóstico pelo site': 'Pedido de diagnóstico', 'Indicações de clientes': 'Indicação de cliente', 'Leads para retornar hoje': 'Retorno da Gestão',
+  'Milhas de clientes vencendo': 'Milhas vencendo', 'Renovações em 90 dias': 'Renovação do contrato', 'Clientes sem data de entrada': 'Definir a data de entrada', 'Tarefas da Gestão para hoje': 'Tarefa da Gestão' };
+function itensGestao(tela, time = true) {
+  let L = []; try { L = PEND.gestao.itens(); } catch (e) { console.warn('itensGestao', e); return []; }
+  const mes = mesNomeCurto(mesAnterior()), cap = (t) => String(t || '').replace(/^./, c => c.toUpperCase());
+  const cliDo = (x) => { const id = String(x.id);
+    if (['Renovações em 90 dias', 'Clientes sem data de entrada', 'Saldos para atualizar'].includes(x.g)) return (D.clientes || []).find(c => String(c.id) === id);
+    const cid = x.g === 'Milhas de clientes vencendo' ? ((D.progs || []).find(p => String(p.id) === id) || {}).cliente_id : x.g === 'Pedidos de reunião dos clientes' ? ((D.ags || []).find(a => String(a.id) === id) || {}).cliente_id : x.g === 'Tarefas da Gestão para hoje' ? ((D.gtar || []).find(t => String(t.id) === id) || {}).cliente_id : null;
+    return cid ? (D.clientes || []).find(c => String(c.id) === String(cid)) : null; };
+  return L.filter(x => tela || (x.g !== 'Tarefas da Gestão para hoje' && x.g !== 'Leads para retornar hoje'))
+    .filter(x => { if (time) return true; const c = cliDo(x); return !c || !gestorDe(c) || souGestorDe(c); })
+    .map(x => { const saldo = x.g === 'Saldos para atualizar', tar = x.g === 'Tarefas da Gestão para hoje', c = cliDo(x);
+      return { k: 'ge' + x.g + x.id, n: 1, bloco: x.alerta ? 'agora' : 'hoje', quem: x.t, oque: saldo ? 'Atualizar saldos de ' + mes : ROT_GE[x.g] || x.g, porque: cap([x.s, x.q].filter(Boolean).join(' · ')),
+        resp: time && c && gestorDe(c) ? String(gestorDe(c).nome || '').split(' ')[0] : '', al: !!x.alerta, abrir: x.abrir,
+        bt: saldo ? [{ t: 'Atualizar', f: x.abrir }] : tar ? [{ t: 'Feito', f: async () => { if (await gtMarcar(x.id, true)) { aviso('Tarefa feita.'); tela(); } } }] : [{ t: 'Abrir', f: x.abrir }] }; })
+    .sort((a, b) => (b.al ? 1 : 0) - (a.al ? 1 : 0));
+}
+// folha de um item da Gestão (pedido de reunião, pedido de diagnóstico, indicação, milhas vencendo), com os botões de sempre
+function abrirCartaGestao(key) {
+  const src = ABA === 'gestao' && !GE_FERR && !GE_CICLO && !GE_FUNIL ? [...document.querySelectorAll('#geCartas [data-gk]')].find(x => x.dataset.gk === key) : null;
+  if (!src) return ir('gestao', () => { GE_FOCO = key; });
+  const casa = src.parentNode, el = document.createElement('div'); el.className = 'folha';
+  el.innerHTML = '<div class="folha-fundo"></div><div class="folha-caixa ge-carta" role="dialog" aria-modal="true"></div>';
+  const cx = el.querySelector('.folha-caixa'); cx.appendChild(src);
+  const v = document.createElement('button'); v.type = 'button'; v.className = 'ac-sec'; v.textContent = 'Voltar'; cx.appendChild(v);
+  const fim = () => { if (casa && casa.isConnected) casa.appendChild(src); el.remove(); };
+  v.onclick = fim; el.querySelector('.folha-fundo').onclick = fim;
+  // qualquer ação dentro do item fecha a folha depois que a ação roda
+  src.addEventListener('click', (e) => { if (e.target.closest('button,a')) setTimeout(fim, 0); });
+  document.body.appendChild(el);
+}
 function abrirGestaoGrupo(titulo) { ir('gestao', () => { GE_FOCO = titulo; }); }
 const linhaCard = (r, extra) => {
   const quem = [r.responsavel_id, r.assumido_por, r.sdr_id, r.closer_id].filter(Boolean).map(primeiroN).filter(Boolean);
@@ -2853,14 +2895,14 @@ const PEND = {
     itens: () => posVenda().map(r => { const f = VENDA.pendenciasMinimo(r); return { id: r.id, t: r.cliente || 'Card sem nome', s: linhaCard(r), q: f.length ? 'falta: ' + f.join('; ') : 'pronta para lançar', alerta: !!f.length, abrir: () => abrirCardEm(r, 'fechou') }; }) },
   gestao: { t: 'Gestão de Milhas', dica: 'Toque no item para resolver.',
     itens: () => [
-      ...reunioesAConfirmar().map(a => ({ g: 'Pedidos de reunião dos clientes', id: a.id, t: nomeCli(a.cliente_id), s: ['pediu pelo painel', a.data_preferida ? 'prefere ' + dataBR(String(a.data_preferida).slice(0, 10)) : '', a.periodo].filter(Boolean).join(' · '), q: 'confirmar', abrir: () => abrirGestaoGrupo('Pedidos de reunião dos clientes') })),
-      ...pedidosSite().map(r => ({ g: 'Pedidos de diagnóstico pelo site', id: r.id, t: r.nome || 'Pedido do site', s: [r.gasto_mensal && 'cartões ' + r.gasto_mensal, r.programas].filter(Boolean).join(' · '), q: 'novo', abrir: () => abrirGestaoGrupo('Pedidos de diagnóstico pelo site') })),
-      ...indicacoesNovas().map(r => ({ g: 'Indicações de clientes', id: r.id, t: r.nome || 'Indicação', s: 'indicação de ' + nomeCli(r.cliente_id), q: 'nova', abrir: () => abrirGestaoGrupo('Indicações de clientes') })),
+      ...reunioesAConfirmar().map(a => ({ g: 'Pedidos de reunião dos clientes', id: a.id, t: nomeCli(a.cliente_id), s: ['pediu pelo painel', a.data_preferida ? 'prefere ' + dataBR(String(a.data_preferida).slice(0, 10)) : '', a.periodo].filter(Boolean).join(' · '), q: 'confirmar', abrir: () => abrirCartaGestao('Pedidos de reunião dos clientes|' + a.id) })),
+      ...pedidosSite().map(r => ({ g: 'Pedidos de diagnóstico pelo site', id: r.id, t: r.nome || 'Pedido do site', s: [r.gasto_mensal && 'cartões ' + r.gasto_mensal, r.programas].filter(Boolean).join(' · '), q: 'novo', abrir: () => abrirCartaGestao('Pedidos de diagnóstico pelo site|' + r.id) })),
+      ...indicacoesNovas().map(r => ({ g: 'Indicações de clientes', id: r.id, t: r.nome || 'Indicação', s: 'indicação de ' + nomeCli(r.cliente_id), q: 'nova', abrir: () => abrirCartaGestao('Indicações de clientes|' + r.id) })),
       ...retornosHoje().filter(ehGestao).map(r => { const d = passoDe(r).data; return { g: 'Leads para retornar hoje', id: r.id, t: r.cliente || 'Lead', s: linhaCard(r, passoDe(r).txt), q: d < hojeISO() ? 'atrasado desde ' + ddmm(d) : 'hoje', alerta: d < hojeISO(), abrir: () => abrirCardEm(r) }; }),
-      ...vencendo().map(({ p, d }) => ({ g: 'Milhas de clientes vencendo', id: p.id, t: nomeCli(p.cliente_id), s: `${num(p.vencimento_quantidade)} ${p.unidade || 'milhas'} · ${p.programa}`, q: 'vence ' + dataCurta(d), alerta: true, abrir: () => abrirGestaoGrupo('Milhas de clientes vencendo em 30 dias') })),
+      ...vencendo().map(({ p, d }) => ({ g: 'Milhas de clientes vencendo', id: p.id, t: nomeCli(p.cliente_id), s: `${num(p.vencimento_quantidade)} ${p.unidade || 'milhas'} · ${p.programa}`, q: 'vence ' + dataCurta(d), alerta: true, abrir: () => abrirCartaGestao('Milhas de clientes vencendo|' + p.id) })),
       ...renovacoes(90).map(c => ({ g: 'Renovações em 90 dias', id: c.id, t: c.nome_completo, s: 'reunião de renovação', q: diasPara(c.gestao_vencimento) < 0 ? 'vencido' : 'vence ' + dataBR(c.gestao_vencimento), alerta: diasPara(c.gestao_vencimento) <= 30, abrir: () => abrirFicha(c.id) })),
       ...semContrato().map(c => ({ g: 'Clientes sem data de entrada', id: c.id, t: c.nome_completo, s: 'definir a data de entrada na ficha', q: 'definir', alerta: true, abrir: () => abrirFicha(c.id) })),
-      ...saldosDoDia().map(c => ({ g: 'Saldos para atualizar', id: c.id, t: c.nome_completo, s: 'saldos do mês', q: diaHoje() === c.dia_saldos ? 'hoje' : 'atrasada', alerta: diaHoje() !== c.dia_saldos, abrir: () => alimentarBase(c.id) })),
+      ...saldosDoDia().map(c => ({ g: 'Saldos para atualizar', id: c.id, t: c.nome_completo, s: '', q: diaHoje() > PRAZO_BASE ? 'atrasado: o prazo era dia ' + PRAZO_BASE : c.dia_saldos && diaHoje() < c.dia_saldos ? 'planejado para o dia ' + c.dia_saldos : 'prazo até o dia ' + PRAZO_BASE, alerta: diaHoje() > PRAZO_BASE, abrir: () => alimentarBase(c.id) })),
       ...tarefasParaHoje().map(x => ({ g: 'Tarefas da Gestão para hoje', id: x.id, t: nomeCli(x.cliente_id), s: x.titulo || 'tarefa', q: diasPara(x.prazo) < 0 ? 'atrasada desde ' + dataCurta(dia(x.prazo)) : 'hoje', alerta: diasPara(x.prazo) < 0, abrir: () => abrirFicha(x.cliente_id, 'tarefas') }))
     ] }
 };
@@ -2995,9 +3037,8 @@ function listaHoje(o = {}) {
     gtIds.add(String(t.id)); const pz = String(t.prazo).slice(0, 10), x = { tipo: 'gestao', g: t };
     add({ k: 'g' + t.id, bloco: pz < hj ? 'agora' : 'hoje', quem: nomeCli(t.cliente_id), oque: String(t.titulo || 'Tarefa da Gestão').replace(/^./, c => c.toUpperCase()), porque: pz < hj ? 'Tarefa da Gestão atrasada desde ' + ddmm(pz) : 'Tarefa da Gestão para hoje', resp: time ? primeiroN(t.responsavel) : '', al: pz < hj, abrir: () => abrirFicha(t.cliente_id, 'tarefas'), bt: [{ t: 'Feito', f: async () => { await marcarTarefaDia(x); tela(); } }] });
   }); });
-  // o resto da Gestão (pedidos de reunião e de diagnóstico, saldos, renovações...) numa linha até a fase 5
-  tenta(() => { if (!G) return; const R = PEND.gestao.itens().filter(x => x.g !== 'Leads para retornar hoje' && !(x.g === 'Tarefas da Gestão para hoje' && gtIds.has(String(x.id))));
-    if (R.length) add({ k: 'gestao', bloco: 'hoje', n: R.length, quem: 'Gestão de Milhas', oque: [...new Set(R.map(x => x.g))].slice(0, 3).map((g, i) => i ? g.charAt(0).toLowerCase() + g.slice(1) : g).join(', '), porque: plural(R.length, 'item', 'itens') + ' na Gestão', abrir: () => abrirPend('gestao'), bt: [{ t: 'Abrir', f: () => abrirPend('gestao') }] }); });
+  // fase 5: o resto da Gestão (pedidos, saldos do mês, milhas vencendo, renovações...) com uma linha por item
+  tenta(() => { if (G) itensGestao(false, time).forEach(add); });
   // vendas fechadas para lançar
   tenta(() => { if (C) PEND.posvenda.itens().forEach(x => { const r = D.reunioes.find(y => y.id === x.id);
     if (!time && r && ![r.responsavel_id, r.assumido_por, r.closer_id, r.created_by].includes(eu)) return;
@@ -4697,7 +4738,7 @@ async function fiTrajetoria(el, c) {
   const aviso2 = pf ? '' : 'Esta ficha ainda não está ligada ao cadastro do cliente no CRM: o histórico comercial (lead, SDR, diagnóstico e proposta) aparece aqui quando estiver ligada.';
   el.innerHTML = desenhaTrilha('Trajetória do cliente', base(), t0, aviso2, cab) || '<div class="vazio">Nada registrado ainda.</div>';
   const r = await sb.from('reunioes').select('*').eq('cliente_id', c.id).limit(200);
-  if (CLI !== c.id || FI_ABA !== 'trajetoria' || r.error) return;
+  if (CLI !== c.id || !fiAba('trajetoria') || r.error) return;
   const ev = base().concat((r.data || []).filter(x => x.data_reuniao).map(x => [x.data_reuniao, 'Reunião da Gestão', x.titulo || '']));
   el.innerHTML = desenhaTrilha('Trajetória do cliente', ev, t0, aviso2, cab) || '<div class="vazio">Nada registrado ainda.</div>';
 }
@@ -9198,7 +9239,7 @@ function listaLeads() {
     const { error } = await sb.from(s.dataset.t).update({ status: s.value }).eq('id', s.dataset.id);
     if (error) { aviso('Não salvou: ' + error.message); return; }
     const r = (s.dataset.t === 'leads' ? D.leads : D.sols).find(x => x.id === s.dataset.id); if (r) r.status = s.value;
-    if (s.dataset.t !== 'leads' && s.value === 'aprovada' && r) { await aprovarGestao(r); return; }
+    // fase 5: mudar o status não mexe mais no card (aprovar é marcar Fechou no card)
     aviso('Status atualizado.'); telaLeads($('pagina'));
   });
   const assumir = async (id, silencioso) => {
@@ -9364,7 +9405,7 @@ function htmlKpisGestao() {
     ${card('Conversão da call', pc(conv.taxa), `${plural(conv.fechados, 'fechado', 'fechados')} · ${plural(conv.calls, 'call de proposta', 'calls de proposta')} em ${mesNomeCurto(k)}`)}
     ${card('Onboarding no prazo', ob ? pc(ob.taxa) : '-', ob ? `${ob.prazo} de ${ob.prazo + ob.atraso} em ${mesNomeCurto(k)}${ob.andamento ? ` · ${ob.andamento} dentro dos 7 dias` : ''}` : 'Tarefas da Gestão não carregaram')}
     <button class="kpi" type="button" id="kpiCiclo"><div class="l">Clientes com o mês completo</div><div class="v">${at.length ? pct(emDia / at.length * 100) : '-'}</div><div class="d">${emDia} de ${at.length} em ${mesNomeCurto(k)} · mês a mês ›</div></button>
-    ${card('Economia por cliente', at.length ? brlC(eco / at.length) : '-', `no ano · ${brlC(eco)} no total`)}
+    ${card('Economia por cliente', at.length ? brlC(eco / at.length) : '-', `no ano · ${brlC(eco)} no total`, notaPontos())}
     ${card('Renovação', ren ? pc(ren.taxa) : '-', ren ? `${ren.renovaram} de ${plural(ren.venceram, 'contrato vencido', 'contratos vencidos')} em 12 meses` : 'Ciclos da Gestão não carregaram')}
   </div>
   <details class="kalerta ${alerta ? 'al' : ''}"><summary><span>Pontos vencidos de clientes da Gestão${V.conferir.length ? ` · ${plural(V.conferir.length, 'vencimento passado', 'vencimentos passados')} a conferir` : ''}</span><b>${V.semDados ? '-' : num(V.pontos)}</b></summary>
@@ -9421,9 +9462,12 @@ function pendGestao() {
 }
 const pilula = (ok, txt) => `<span class="tag ${ok ? 'ok' : 'alerta'}">${ok ? '✓ ' : ''}${txt}</span>`;
 function htmlCiclo(c, ciclo) {
-  return `${pilula(ciclo.saldos, 'Base')} ${pilula(ciclo.reuniao, 'Reunião')} ${pilula(ciclo.carta, 'Carta de ' + mesNomeCurto(mesAnterior()))}`;
+  return `${pilula(ciclo.saldos, 'Saldos')} ${pilula(ciclo.reuniao, 'Reunião')} ${pilula(ciclo.carta, 'Carta de ' + mesNomeCurto(mesAnterior()))}`;
 }
 // todos os pedidos de diagnóstico do site, com filtro e status (a aba Leads só tem um atalho para cá)
+// fase 5: a situação do pedido vem do card (a etapa no funil); sem card, o status gravado. Aprovar é marcar Fechou no card.
+const situacaoSol = (r) => { if (r.status === 'recusada') return 'Recusado'; const c = cardDaSol(r); if (c) return c.resultado === 'Em andamento' ? 'No funil: ' + (ROT_ETAPA[etapaDe(c)] || etapaDe(c)) : c.resultado;
+  return { nova: 'Novo', em_analise: 'Em análise', diagnostico_agendado: 'Diagnóstico agendado', aprovada: 'Aprovado' }[r.status] || 'Novo'; };
 function htmlPedidosDiagnostico() {
   const todos = D.sols || [];
   const R = todos.filter(r => GE_SOL_FILTRO === 'todos' || r.status === GE_SOL_FILTRO);
@@ -9432,9 +9476,9 @@ function htmlPedidosDiagnostico() {
   return `<details class="gsec" id="gePedidos" style="margin-top:14px"${GE_SOL_ABERTO ? ' open' : ''}><summary><span>Pedidos de diagnóstico<small>Todos os pedidos do site, com o status de cada um</small></span><b style="font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:500;margin-left:auto">${todos.length}</b></summary>
     <div class="chips" style="margin:12px 0">${filtros}</div>
     ${R.length ? R.map(r => `<article class="card ${r.status === 'nova' ? 'novo' : ''}" style="margin-bottom:8px">
-      <div class="cab"><div><div class="nome">${esc(r.nome)}</div><span class="tag ouro">Gestão de Milhas</span></div><span class="quando">${quando(r.created_at)}</span></div>
+      <div class="cab"><div><div class="nome">${esc(r.nome)}</div><span class="tag ${r.status === 'recusada' ? 'alerta' : 'ouro'}">${esc(situacaoSol(r))}</span></div><span class="quando">${quando(r.created_at)}</span></div>
       <div class="info">${infoSol(r)}</div>
-      <div class="acoes">${r.whatsapp ? `<a class="zap" href="${zapLink(r.whatsapp, r.nome, msgSol(r))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${r.email ? `<a class="sec" href="mailto:${esc(r.email)}">E-mail</a>` : ''}${selStatus('solicitacoes_acesso', r.id, r.status, ST_SOL)}</div>
+      <div class="acoes">${r.whatsapp ? `<a class="zap" href="${zapLink(r.whatsapp, r.nome, msgSol(r))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${r.email ? `<a class="sec" href="mailto:${esc(r.email)}">E-mail</a>` : ''}${r.status !== 'recusada' && !cardDaSol(r) ? `<button class="sec" data-recusa-sol="${r.id}">Recusar</button>` : ''}</div>
       <div class="acoes">${cardDaSol(r) ? `<button class="sec" data-abrir-card="${cardDaSol(r).id}">Ver no funil</button>` : `<button class="sec" data-funil-sol="${r.id}">Levar para o funil</button>`}</div>
     </article>`).join('') : '<div class="vazio">Nenhum pedido com esse filtro.</div>'}
   </details>`;
@@ -9442,6 +9486,7 @@ function htmlPedidosDiagnostico() {
 
 function telaGestao(P) {
   if (GE_CICLO) return telaCiclo(P);
+  if (GE_FERR === 'ferramentas') return telaGeFerramentas(P);
   if (GE_FERR) return telaGeFerr(P);
   const ags = reunioesAConfirmar(), sols = pedidosSite(), ind = indicacoesNovas();
   const ret = retornosHoje().filter(ehGestao), venc = vencendo(), renov = renovacoes(90), semc = semContrato();
@@ -9458,89 +9503,75 @@ function telaGestao(P) {
     'Milhas de clientes vencendo em 30 dias': venc.length, 'Renovações em 90 dias': renov.length, 'Clientes sem data de entrada': semc.length };
   const grupo = (titulo, html) => html ? `<details class="gres"><summary><span>${titulo}</span>${NG[titulo] ? `<span class="kpill">${NG[titulo]}</span>` : '<i>›</i>'}</summary><div class="gres-c">${html}</div></details>` : '';
   const primG = [['Saldos do mês para atualizar', baseFalta], ...Object.entries(NG)].find(x => x[1]);
-  P.innerHTML = `
-    <h1 class="titulo">Gestão de <em>Milhas</em></h1>
-    <div class="sub">${total ? plural(total, 'coisa', 'coisas') + ' para resolver' : 'Nada pendente agora'} · ${D.clientes.length} cliente${D.clientes.length === 1 ? '' : 's'}</div>
-    <div class="gh">
-    <details class="gsec gh-res" id="geRes"${GE_SOL_ABERTO ? ' open' : ''}><summary class="ghcard"><span class="ini-rot">Para resolver hoje</span><b class="ini-num">${total ? plural(total, 'coisa', 'coisas') : 'Tudo em dia'}</b><small>${primG ? 'A primeira: ' + esc(primG[0].charAt(0).toLowerCase() + primG[0].slice(1)) + ' (' + primG[1] + ')' : 'Nada pendente agora.'}</small></summary>
-    ${htmlBaseMes()}
-    <button class="ciclo" id="geCiclo">
-      <div class="top"><span>Ciclo de ${mesNomeCurto(mesKey(new Date()))}</span><b>${emDia} de ${D.clientes.length} em dia</b></div>
-      <div class="barra2"><i class="${emDia === D.clientes.length && emDia ? 'ok' : ''}" style="width:${D.clientes.length ? emDia / D.clientes.length * 100 : 0}%"></i></div>
-      <small>Base de ${mesNomeCurto(mesAnterior())} alimentada (conferência do mês), reunião do mês e carta de ${mesNomeCurto(mesAnterior())} publicada. Toque para ver cliente por cliente.</small>
-    </button>
-
-    ${grupo('Tarefas de hoje', htmlTarefasHoje())}
-
-    ${grupo('Implantações em andamento', impl.length ? `<div class="pend">${impl.map(({ c, total, feitas }) => `<button data-ficha="${c.id}" data-fa="tarefas"><span>${esc(c.nome_completo)}${c.onboard_data ? `<small style="display:block;font-size:16px;color:var(--tinta-3)">onboard ${dataHora(c.onboard_data)}</small>` : ''}</span><span><span style="font-size:16px;color:var(--tinta-2)">${feitas} de ${total}</span><span class="seta">›</span></span></button>`).join('')}</div>` : '')}
-
-    ${grupo('Pedidos de reunião dos clientes', ags.map(a => `<article class="card" style="margin-bottom:8px">
+  // fase 5: a tela é a lista Hoje da Gestão (a mesma fonte do Hoje do app e do sino) e três botões.
+  // O que estava aqui foi para Ferramentas (Mês dos clientes, indicadores, funil por etapa, pedidos de diagnóstico, método de venda).
+  const IG = itensGestao(true);
+  const cartas = [
+    ...ags.map(a => [`Pedidos de reunião dos clientes|${a.id}`, `<article class="card" style="margin-bottom:8px">
       <div class="cab"><div><div class="nome">${esc(nomeCli(a.cliente_id))}</div><span class="tag ouro">pediu pelo painel</span></div><span class="quando">${quando(a.created_at)}</span></div>
       <div class="info">${[['Preferência', [a.data_preferida ? dataBR(a.data_preferida) : '', a.periodo].filter(Boolean).join(' · ')], ['Formato', a.formato], ['Pauta', a.pauta]].filter(x => x[1]).map(([k, v]) => `<div><span>${k}:</span> ${esc(v)}</div>`).join('')}</div>
-      <div class="acoes"><button class="zap" data-conf="${a.id}">Confirmar e marcar</button><button class="sec" data-ficha="${a.cliente_id}">Ficha</button></div></article>`).join(''))}
-
-    ${grupo('Pedidos de diagnóstico pelo site', sols.map(r => `<article class="card" style="margin-bottom:8px">
+      <div class="acoes"><button class="zap" data-conf="${a.id}">Confirmar e marcar</button><button class="sec" data-ficha="${a.cliente_id}">Ficha</button></div></article>`]),
+    ...sols.map(r => [`Pedidos de diagnóstico pelo site|${r.id}`, `<article class="card" style="margin-bottom:8px">
       <div class="cab"><div><div class="nome">${esc(r.nome)}</div><span class="tag ouro">quer o diagnóstico</span></div><span class="quando">${quando(r.created_at)}</span></div>
       <div class="info">${infoSol(r)}</div>
-      <div class="acoes">${r.whatsapp ? `<a class="sec" href="${zapLink(r.whatsapp, r.nome, msgSol(r))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="zap" data-funil-sol="${r.id}">Levar para o funil</button><button class="sec" data-recusa-sol="${r.id}">Recusar</button></div></article>`).join(''))}
-
-    ${grupo('Indicações de clientes', ind.map(r => `<article class="card" style="margin-bottom:8px">
+      <div class="acoes">${r.whatsapp ? `<a class="sec" href="${zapLink(r.whatsapp, r.nome, msgSol(r))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="zap" data-funil-sol="${r.id}">Levar para o funil</button><button class="sec" data-recusa-sol="${r.id}">Recusar</button></div></article>`]),
+    ...ind.map(r => [`Indicações de clientes|${r.id}`, `<article class="card" style="margin-bottom:8px">
       <div class="cab"><div><div class="nome">${esc(r.nome)}</div><span class="tag ouro">indicação de ${esc(nomeCli(r.cliente_id))}</span></div><span class="quando">${quando(r.created_at)}</span></div>
       <div class="info">${[['Relação', r.relacao], ['Mensagem', r.mensagem], ['E-mail', r.email]].filter(x => x[1]).map(([k, v]) => `<div><span>${k}:</span> ${esc(v)}</div>`).join('')}</div>
-      <div class="acoes">${r.whatsapp ? `<a class="sec" href="${zapLink(r.whatsapp, r.nome, `Olá, ${String(r.nome || '').split(' ')[0]}! Aqui é da Maktub Go. ${String(nomeCli(r.cliente_id)).split(' ')[0]} nos indicou para conversar com você sobre a Gestão de Milhas Maktub Go.`)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="zap" data-funil-ind="${r.id}">Levar para o funil</button><button class="sec" data-recusa-ind="${r.id}">Não seguiu</button></div></article>`).join(''))}
-
-    ${grupo('Leads para retornar hoje', ret.map(htmlReuniao).join(''))}
-
-    ${grupo('Emissões de clientes da Gestão', emissoesGestao().map(({ e, c }) => `<article class="card" style="margin-bottom:8px">
-      <div class="cab"><div><div class="nome">${esc(c.nome_completo)}</div><span class="tag ouro">${num(e.milhas)} milhas${e.cia ? ' · ' + esc(e.cia) : ''}</span></div><span class="quando">${dataCurta(dia(e.data_negociacao))}</span></div>
-      <div class="info">${e.origem || e.destino ? `<div>${esc(e.origem || '?')} → ${esc(e.destino || '?')}${e.data_ida ? ' · ida ' + dataCurta(dia(e.data_ida)) : ''}</div>` : ''}${e.localizador ? `<div><span>Localizador:</span> ${esc(e.localizador)}</div>` : ''}</div>
-      <div class="acoes"><button class="zap" data-lancar-em="${e.id}" data-cli="${c.id}">Lançar uso na carteira</button><button class="sec" data-ignorar-em="${e.id}">Não usou milhas dele</button></div></article>`).join(''))}
-
-    ${grupo('Milhas de clientes vencendo em 30 dias', venc.map(({ p, d }) => `<article class="card" style="margin-bottom:8px">
+      <div class="acoes">${r.whatsapp ? `<a class="sec" href="${zapLink(r.whatsapp, r.nome, `Olá, ${String(r.nome || '').split(' ')[0]}! Aqui é da Maktub Go. ${String(nomeCli(r.cliente_id)).split(' ')[0]} nos indicou para conversar com você sobre a Gestão de Milhas Maktub Go.`)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="zap" data-funil-ind="${r.id}">Levar para o funil</button><button class="sec" data-recusa-ind="${r.id}">Não seguiu</button></div></article>`]),
+    ...venc.map(({ p, d }) => [`Milhas de clientes vencendo|${p.id}`, `<article class="card" style="margin-bottom:8px">
       <div class="cab"><div><div class="nome">${esc(nomeCli(p.cliente_id))}</div><span class="tag alerta">${num(p.vencimento_quantidade)} ${esc(p.unidade || 'milhas')} · ${esc(p.programa)}</span></div><span class="quando">vence ${dataCurta(d)}</span></div>
-      <div class="acoes"><button class="zap" data-avisado="${p.id}">Já avisei o cliente</button><button class="sec" data-ficha="${p.cliente_id}" data-fa="carteira">Carteira</button></div></article>`).join(''))}
-
-    ${grupo('Renovações em 90 dias', renov.length ? `<div class="pend">${renov.map(x => { const dv = diasPara(x.gestao_vencimento); return `<button data-ficha="${x.id}"><span>${esc(x.nome_completo)}</span><span><span style="${dv <= 30 ? 'color:var(--alerta)' : 'color:var(--tinta-2)'};font-size:16px">${dv < 0 ? 'vencido' : 'vence ' + dataBR(x.gestao_vencimento)}</span><span class="seta">›</span></span></button>`; }).join('')}</div>` : '')}
-
-    ${grupo('Clientes sem data de entrada', semc.length ? `<div class="pend">${semc.map(x => `<button data-ficha="${x.id}"><span>${esc(x.nome_completo)}</span><span><span style="color:var(--alerta);font-size:16px">definir</span><span class="seta">›</span></span></button>`).join('')}</div>` : '')}
-
+      <div class="acoes">${(t => t ? `<a class="zap" data-avisar-zap="${p.id}" href="${zapLink(t, nomeCli(p.cliente_id), msgVencendo(p, d))}" target="_blank" rel="noopener">Avisar pelo WhatsApp</a>` : '')(telCli(p.cliente_id))}<button class="sec" data-avisado="${p.id}">Já avisei o cliente</button><button class="sec" data-ficha="${p.cliente_id}" data-fa="carteira">Carteira</button></div></article>`])
+  ].map(([k, h]) => `<div data-gk="${esc(k)}">${h}</div>`).join('');
+  P.innerHTML = `
+    <h1 class="titulo">Gestão de <em>Milhas</em></h1>
+    <div class="sub">${IG.length ? plural(IG.length, 'coisa', 'coisas') + ' para resolver' : 'Nada pendente agora'} · ${plural(D.clientes.length, 'cliente', 'clientes')}</div>
+    <div class="secao hj-tit">Hoje da Gestão${IG.length ? ' · ' + IG.length : ''}</div>
+    ${IG.length ? `<div class="hj" id="geHoje">${IG.map(htmlItemHoje).join('')}</div>` : '<div class="vazio">Tudo em dia na Gestão.</div>'}
+    <div class="ac-lista ge-3" style="margin-top:20px">
+      <button type="button" class="ac-pes" data-g="clientes"><span><b>Clientes</b><small>${plural(D.clientes.length, 'cliente', 'clientes')} na carteira</small></span><i>›</i></button>
+      <button type="button" class="ac-pes" data-g="funil"><span><b>Funil</b><small>${plural(leads.length, 'card em aberto', 'cards em aberto')}</small></span><i>›</i></button>
+      <button type="button" class="ac-pes" data-gf="ferramentas"><span><b>Ferramentas</b><small>Mês dos clientes, onboarding, pedidos de diagnóstico, indicadores, calendário e cartões</small></span><i>›</i></button>
+    </div>
+    <div id="geCartas" hidden>${cartas}</div>`;
+  ligarItensHoje(P, IG);
+  ligarGestao(P);
+  // veio de uma pendência do Início: abre o grupo certo do "Para resolver hoje" e vai até ele
+  if (GE_FOCO) { const t = GE_FOCO; GE_FOCO = null; if (t.includes('|')) setTimeout(() => abrirCartaGestao(t), 60); }
+  autoLiberar().then(n => { if (n && ABA === 'gestao' && !RE_ED && !GE_FUNIL) tela(); });
+}
+// fase 5: Ferramentas da Gestão. Tudo o que saiu da tela principal mora aqui, cada coisa com uma porta só.
+function telaGeFerramentas(P) {
+  const ciclos = D.clientes.map(c => ({ c, x: cicloCliente(c) })), emDia = ciclos.filter(y => y.x.feitos === 3).length;
+  const pat = D.progs.reduce((t, p) => t + (Number(p.patrimonio_brl) || 0), 0), mi = D.progs.reduce((t, p) => t + (Number(p.saldo) || 0), 0);
+  const leads = D.reunioes.filter(r => ehGestao(r) && r.resultado === 'Em andamento'), c = conversao(reunioesDoPeriodo(mesKey(new Date()), 'ano').filter(ehGestao));
+  const impl = implantacoesAbertas(), sols = pedidosSite();
+  P.innerHTML = `<button class="voltar" id="voltarGfe">‹ Voltar</button>
+    <h1 class="titulo" style="margin-top:6px">Ferramentas da <em>Gestão</em></h1>
+    <div class="ac-lista" style="margin-top:12px">
+      <button type="button" class="ac-pes" id="gaCiclo"><span><b>Mês dos clientes</b><small>${emDia} de ${D.clientes.length} com o mês completo (saldos, reunião e carta)</small></span><i>›</i></button>
+      <button type="button" class="ac-pes" data-g="implantacao"><span><b>Onboarding</b><small>${plural(impl.length, 'implantação aberta', 'implantações abertas')}</small></span><i>›</i></button>
+      <button type="button" class="ac-pes" data-g="calendario"><span><b>Calendário da Gestão</b><small>Retornos, reuniões, renovações e aniversários</small></span><i>›</i></button>
+      ${podeAba('cartoesbase') ? '<button type="button" class="ac-pes" data-g="cartoesbase"><span><b>Catálogo de cartões</b></span><i>›</i></button>' : ''}
+      ${podeAba('calccartoes') ? '<button type="button" class="ac-pes" data-g="calccartoes"><span><b>Calculadora de cartões</b></span><i>›</i></button>' : ''}
+      ${ADMIN ? '<button type="button" class="ac-pes" data-gf="milheiro"><span><b>Valor do milheiro</b><small>Referência por programa para a carteira em reais</small></span><i>›</i></button><button type="button" class="ac-pes" data-gf="equipe"><span><b>Contato da equipe</b><small>Quem aparece no painel do cliente</small></span><i>›</i></button>' : ''}
+    </div>
     ${htmlPedidosDiagnostico()}
-
-    </details>
-    <div class="gh-jor">${htmlJornadaGestao()}</div>
-    <details class="gsec gh-cart"><summary class="ghcard"><span class="ini-rot">Carteira</span><b class="ini-num">${clientesAtivos().length} <span class="ini-de">de ${META_CLIENTES} clientes</span></b><small>meta de ${META_ANO} · ver os indicadores</small></summary>
+    <details class="gsec" id="geInd" style="margin-top:14px"><summary><span>Indicadores da carteira<small>${clientesAtivos().length} de ${META_CLIENTES} clientes ativos · meta de ${META_ANO}</small></span></summary>
       ${htmlKpisGestao()}
       <div class="numeros" style="margin-top:10px">
-      <div class="num destaque"><div class="l">Carteira sob gestão</div><div class="v">${brlC(pat)}</div><div class="d">${milC(mi)} milhas e pontos</div></div>
-      <div class="num"><div class="l">Economia gerada no ano</div><div class="v">${brlC(economiaAno())}</div><div class="d">para os clientes em ${new Date().getFullYear()}</div></div>
+      <div class="num destaque"><div class="l">Carteira sob gestão</div><div class="v">${brlC(pat)}</div><div class="d">${milC(mi)} milhas e pontos</div><div class="ref-aviso">${AVISO_REF}</div></div>
+      <div class="num"><div class="l">Economia gerada no ano</div><div class="v">${brlC(economiaAno())}</div><div class="d">para os clientes em ${new Date().getFullYear()}</div>${notaPontos()}</div>
       <div class="num"><div class="l">Conversão no ano</div><div class="v">${c.taxa === null ? '-' : pct(c.taxa)}</div><div class="d">${c.fechou} de ${c.decididas} leads decididos</div></div>
       <div class="num"><div class="l">Leads em aberto</div><div class="v">${leads.length}</div><div class="d">no funil da Gestão</div></div>
       </div>
     </details>
-    <div class="gh-lista">
-      <div class="ac-lista">
-        <button type="button" class="ac-pes" data-g="clientes"><span><b>Clientes da Gestão</b><small>${plural(D.clientes.length, 'cliente', 'clientes')}</small></span><i>›</i></button>
-        <button type="button" class="ac-pes" data-g="funil"><span><b>Funil da Gestão</b><small>${plural(leads.length, 'card em aberto', 'cards em aberto')}</small></span><i>›</i></button>
-        <button type="button" class="ac-pes" data-g="calendario"><span><b>Calendário da Gestão</b><small>Retornos, reuniões, renovações e aniversários</small></span><i>›</i></button>
-      </div>
-      <details class="gsec"><summary><span>Ferramentas<small>Mês dos clientes, primeira semana, pedidos de diagnóstico, cartões${ADMIN ? ', preço de mil milhas e contato da equipe' : ''}</small></span></summary>
-        <div class="ac-lista">
-          <button type="button" class="ac-pes" id="gaCiclo"><span><b>Ciclo do mês</b><small>${emDia} de ${D.clientes.length} em dia</small></span><i>›</i></button>
-          <button type="button" class="ac-pes" data-g="implantacao"><span><b>Onboarding</b><small>${plural(impl.length, 'implantação aberta', 'implantações abertas')}</small></span><i>›</i></button>
-          <button type="button" class="ac-pes" id="gaPedidos"><span><b>Pedidos de diagnóstico</b><small>${plural(sols.length, 'pedido novo', 'pedidos novos')}</small></span><i>›</i></button>
-          ${podeAba('cartoesbase') ? '<button type="button" class="ac-pes" data-g="cartoesbase"><span><b>Catálogo de cartões</b></span><i>›</i></button>' : ''}
-          ${podeAba('calccartoes') ? '<button type="button" class="ac-pes" data-g="calccartoes"><span><b>Calculadora de cartões</b></span><i>›</i></button>' : ''}
-          ${ADMIN ? '<button type="button" class="ac-pes" data-gf="milheiro"><span><b>Valor do milheiro</b><small>Referência por programa para a carteira em reais</small></span><i>›</i></button><button type="button" class="ac-pes" data-gf="equipe"><span><b>Contato da equipe no painel</b><small>Quem aparece para o cliente, com WhatsApp e horário</small></span><i>›</i></button>' : ''}
-        </div>
-      </details>
-    </div>
-    </div>
-    ${ADMIN ? `<details class="gsec" id="geMetodo"><summary><span>Método de venda da Gestão<small>O texto que a IA segue em toda proposta, e o histórico do que fechou</small></span></summary><label class="fl"><span>Método de venda</span><textarea id="gmTexto" rows="12" placeholder="Carregando..."></textarea></label><button class="zap" type="button" id="gmSalvar" style="width:100%;margin-top:8px">Salvar o método</button><div class="secao">Propostas geradas</div><div id="gmHist" class="sub">Carregando...</div></details>` : ''}`;
+    <details class="gsec" style="margin-top:14px"><summary><span>Funil da Gestão por etapa<small>${plural(leads.length, 'card em aberto', 'cards em aberto')}</small></span></summary><div class="gh-jor">${htmlJornadaGestao()}</div></details>
+    ${ADMIN ? `<details class="gsec" id="geMetodo" style="margin-top:14px"><summary><span>Método de venda da Gestão<small>O texto que a IA segue em toda proposta, e o histórico do que fechou</small></span></summary><label class="fl"><span>Método de venda</span><textarea id="gmTexto" rows="12" placeholder="Carregando..."></textarea></label><button class="zap" type="button" id="gmSalvar" style="width:100%;margin-top:8px">Salvar o método</button><div class="secao">Propostas geradas</div><div id="gmHist" class="sub">Carregando...</div></details>` : ''}`;
+  $('voltarGfe').onclick = () => gfVoltar(P);
   ligarGestao(P);
-  // veio de uma pendência do Início: abre o grupo certo do "Para resolver hoje" e vai até ele
-  if (GE_FOCO) { const t = GE_FOCO; GE_FOCO = null; const g = [...P.querySelectorAll('.gres')].find(d => (d.querySelector('summary span') || {}).textContent === t);
-    if (g) { if ($('geRes')) $('geRes').open = true; g.open = true; setTimeout(() => g.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); } }
-  autoLiberar().then(n => { if (n && ABA === 'gestao' && !RE_ED && !GE_FUNIL) tela(); });
+  // a lista de pedidos abre sozinha quando há pedido novo
+  if (sols.length && $('gePedidos') && !GE_SOL_ABERTO) $('gePedidos').open = true;
 }
 function ligarGestao(P) {
   const gm = $('geMetodo');
@@ -9601,7 +9632,6 @@ function ligarGestao(P) {
     const { error } = await sb.from('solicitacoes_acesso').update({ status: sel.value }).eq('id', sel.dataset.id);
     if (error) { aviso('Não salvou: ' + error.message); return; }
     const r = D.sols.find(x => String(x.id) === String(sel.dataset.id)); if (r) r.status = sel.value;
-    if (sel.value === 'aprovada' && r) { await aprovarGestao(r); return; }
     GE_SOL_ABERTO = true; aviso('Status atualizado.'); telaGestao(P);
   });
   P.querySelectorAll('[data-funil-ind]').forEach(b => b.onclick = async () => {
@@ -9614,6 +9644,11 @@ function ligarGestao(P) {
     CONFIRMA = null;
     if (await muda(sol ? 'solicitacoes_acesso' : 'convites', id, sol ? 'recusada' : 'recusado', sol ? D.sols : D.indic)) { aviso('Registrado.'); telaGestao(P); }
   });
+  P.querySelectorAll('[data-avisar-zap]').forEach(a => a.addEventListener('click', async () => {
+    const { error } = await sb.from('programas_milhas').update({ vencimento_avisado_em: hojeISO() }).eq('id', a.dataset.avisarZap);
+    if (error) return; const p = D.progs.find(x => String(x.id) === a.dataset.avisarZap); if (p) p.vencimento_avisado_em = hojeISO();
+    aviso('Aviso anotado. Sai da lista até o próximo vencimento.'); setTimeout(() => { if (ABA === 'gestao') tela(); }, 400);
+  }));
   P.querySelectorAll('[data-avisado]').forEach(b => b.onclick = async () => {
     const { error } = await sb.from('programas_milhas').update({ vencimento_avisado_em: hojeISO() }).eq('id', b.dataset.avisado);
     if (error) { aviso(/vencimento_avisado_em/.test(error.message) ? tec('Rode o 24-gestao.sql no Supabase para ativar.') : 'Não salvou: ' + error.message); return; }
@@ -9639,7 +9674,7 @@ function ligarGestao(P) {
   ligarCardsReuniao(P);
 }
 /* ---------- Ferramentas da Gestão que vieram do /admin/: valor do milheiro e contato da equipe no painel (só a administração) ---------- */
-const gfVoltar = (P) => { GE_FERR = null; GF_ED = null; history.pushState(null, '', '#gestao'); telaGestao(P); scrollTo(0, 0); };
+const gfVoltar = (P) => { GE_FERR = ['milheiro', 'equipe'].includes(GE_FERR) ? 'ferramentas' : null; GF_ED = null; history.pushState(null, '', GE_FERR ? '#gestao/ferramentas' : '#gestao'); telaGestao(P); scrollTo(0, 0); };
 // todo painel de cliente usa o valor do milheiro: depois de mudar, recalcula todos
 async function recalcularTodos() {
   const refs = await CART.valoresRef(); let ok = 0;
@@ -9720,23 +9755,23 @@ function telaCiclo(P) {
   const L = D.clientes.map(c => ({ c, x: cicloCliente(c) })).sort((a, b) => a.x.feitos - b.x.feitos || String(a.c.nome_completo).localeCompare(String(b.c.nome_completo)));
   const falta = (t) => L.filter(y => !y.x[t]).length;
   P.innerHTML = `<button class="voltar" id="voltarCiclo">‹ Voltar</button>
-    <h1 class="titulo" style="margin-top:6px">Ciclo de <em>${mesNomeCurto(k)}</em></h1>
-    <div class="sub">Tudo aqui é marcado sozinho: salvar a Conferência do mês na carteira marca Base, registrar a reunião realizada marca Reunião e publicar a carta marca Carta.</div>
+    <h1 class="titulo" style="margin-top:6px">Mês dos <em>clientes</em></h1><div class="sub" style="margin-top:-2px">${mesNomeCurto(k).replace(/^./, x => x.toUpperCase())}</div>
+    <div class="sub">Tudo aqui é marcado sozinho: atualizar os saldos na ficha marca Saldos, registrar a reunião realizada marca Reunião e publicar a carta marca Carta.</div>
     <div class="numeros" style="margin-top:12px">
-      <div class="num ${falta('saldos') ? 'alerta' : ''}"><div class="l">Sem base de ${mesNomeCurto(mesAnterior())}</div><div class="v">${falta('saldos')}</div></div>
+      <div class="num ${falta('saldos') ? 'alerta' : ''}"><div class="l">Sem os saldos de ${mesNomeCurto(mesAnterior())}</div><div class="v">${falta('saldos')}</div></div>
       <div class="num ${falta('reuniao') ? 'alerta' : ''}"><div class="l">Sem reunião no mês</div><div class="v">${falta('reuniao')}</div></div>
       <div class="num ${falta('carta') ? 'alerta' : ''}"><div class="l">Sem carta de ${mesNomeCurto(mesAnterior())}</div><div class="v">${falta('carta')}</div></div>
     </div>
     <div class="secao">Ciclo em dia, mês a mês</div>
     <div class="khist">${historicoCiclo(6).map(h => `<div class="m"><span>${mesNomeCurto(h.k)}</span><div class="kb"><i style="width:${h.total ? h.emDia / h.total * 100 : 0}%"></i></div><b>${h.total ? pct(h.emDia / h.total * 100) : '-'}</b></div>`).join('')}</div>
-    <div class="sub" style="margin-top:6px">Em dia = base do mês anterior alimentada (conferência do mês), reunião realizada e carta do mês anterior publicada, sobre os clientes ativos de cada mês. Antes de novembro de 2026 a conferência sem diferença de saldo não deixava registro: nesses meses, qualquer lançamento na carteira conta como base.</div>
+    <div class="sub" style="margin-top:6px">Em dia = saldos do mês anterior atualizados, reunião realizada e carta do mês anterior publicada, sobre os clientes ativos de cada mês. Antes de novembro de 2026 a conferência sem diferença de saldo não deixava registro: nesses meses, qualquer lançamento na carteira conta como base.</div>
     <div class="secao">Cliente por cliente em ${mesNomeCurto(k)}</div>
     <div class="lista">${L.length ? L.map(({ c, x }) => `<article class="card">
       <div class="cab"><div class="nome">${esc(c.nome_completo)}</div><span class="quando">${x.feitos} de 3${c.dia_saldos ? ' · saldos dia ' + c.dia_saldos : ''}</span></div>
       <div style="margin-top:6px">${htmlCiclo(c, x)}</div>
       ${x.feitos < 3 ? `<div class="acoes">${!x.saldos ? `<button class="sec" data-base="${c.id}">Atualizar saldos</button>` : ''}${!x.reuniao ? `<button class="sec" data-ficha="${c.id}" data-fa="reunioes">Reunião</button>` : ''}${!x.carta ? `<button class="sec" data-ficha="${c.id}" data-fa="relatorio">Escrever carta</button>` : ''}</div>` : ''}
     </article>`).join('') : '<div class="vazio">Nenhum cliente na Gestão.</div>'}</div>`;
-  $('voltarCiclo').onclick = () => voltarSeguro('gestao');
+  $('voltarCiclo').onclick = () => { GE_CICLO = false; GE_FERR = 'ferramentas'; history.pushState(null, '', '#gestao/ferramentas'); tela(); scrollTo(0, 0); };
   P.querySelectorAll('[data-base]').forEach(b => b.onclick = () => alimentarBase(b.dataset.base));
   P.querySelectorAll('[data-ficha]').forEach(b => b.onclick = () => abrirFicha(b.dataset.ficha, b.dataset.fa));
 }
@@ -9756,8 +9791,9 @@ function telaClientes(P) {
   const totPat = D.progs.reduce((s, p) => s + (Number(p.patrimonio_brl) || 0), 0);
   P.innerHTML = `
     <button class="voltar" id="voltarCli">‹ Voltar</button>
-    <h1 class="titulo" style="margin-top:6px">Carteira da <em>Gestão</em></h1>
+    <h1 class="titulo" style="margin-top:6px">Clientes da <em>Gestão</em></h1>
     <div class="sub">${D.clientes.length} clientes · ${brlC(totPat)} sob gestão · ${brlC(economiaAno())} de economia em ${new Date().getFullYear()}</div>
+    <div class="ref-aviso">Valores em reais desta lista: ${AVISO_REF.charAt(0).toLowerCase() + AVISO_REF.slice(1)}</div>${notaPontos()}
     <input class="busca" id="busca" type="search" placeholder="Buscar cliente" value="${esc(BUSCA)}">
     <div class="chips" style="margin-top:10px"><button data-f="todos" class="${!['atrasados', 'renovar', 'semcontrato', 'implantacao'].includes(FILTRO) ? 'on' : ''}">Todos</button><button data-f="implantacao" class="${FILTRO === 'implantacao' ? 'on' : ''}">Em onboarding (${implantacoesAbertas().length})</button><button data-f="atrasados" class="${FILTRO === 'atrasados' ? 'on' : ''}">Sem atualização há 30+ dias (${semAtualizacao().length})</button><button data-f="renovar" class="${FILTRO === 'renovar' ? 'on' : ''}">Renovação em 90 dias (${renovacoes(90).length})</button><button data-f="semcontrato" class="${FILTRO === 'semcontrato' ? 'on' : ''}">Sem data de entrada (${semContrato().length})</button></div>
     <div class="lista">${lista.length ? lista.map(({ c, pat, mi, v }) => {
@@ -9772,7 +9808,27 @@ function telaClientes(P) {
   P.querySelectorAll('[data-c]').forEach(b => b.onclick = () => abrirFicha(b.dataset.c));
 }
 /* ---------- ficha do cliente da Gestão ---------- */
-let FI_ABA = 'resumo', FI_FORM = null, FI_PRE = null;
+let FI_ABA = 'hoje', FI_FORM = null, FI_PRE = null, FI_BLOCO = null;
+// fase 5: aba antiga -> aba nova (o resto do app ainda pode abrir a ficha pelo nome antigo)
+const FI_MAPA = { resumo: 'hoje', tarefas: 'hoje', hoje: 'hoje', carteira: 'saldos', saldos: 'saldos', cartoes: 'cartoes', historico: 'historico', trajetoria: 'historico', viagens: 'historico', reunioes: 'historico', relatorio: 'historico', docs: 'historico' };
+const fiAba = (k) => FI_MAPA[FI_ABA] === FI_MAPA[k];
+// aba Hoje: o mês do cliente, as tarefas e o resumo; contrato e cadastro recolhidos no fim
+async function fiHoje(el, c) {
+  const k = mesKey(new Date()), ci = cicloCliente(c), mes = mesNomeCurto(mesAnterior());
+  el.innerHTML = `${precisaBase(c, k) && !ci.saldos ? `<button type="button" class="zap" id="fhSaldos" style="width:100%;margin-top:12px">Atualizar saldos de ${mes}</button>` : ''}
+    <div id="fhTar"></div><div id="fhRes"></div>`;
+  if ($('fhSaldos')) $('fhSaldos').onclick = () => { FI_ABA = 'carteira'; FI_FORM = 'conferencia'; telaFicha($('pagina'), c.id); };
+  fiResumo($('fhRes'), c);
+  await fiTarefas($('fhTar'), c);
+}
+// aba Histórico: reuniões, carta, viagens, trajetória e documentos, cada um recolhido; abre só o que for tocado
+function fiHistorico(el, c) {
+  const B = [['reunioes', 'Reuniões', fiReunioes], ['relatorio', 'Carta do mês', fiRelatorio], ['viagens', 'Viagens', fiViagens], ['trajetoria', 'Trajetória', fiTrajetoria], ['docs', 'Documentos', fiDocs]];
+  el.innerHTML = B.map(([k, t]) => `<details class="gsec fi-hist" data-hb="${k}" style="margin-top:12px"${FI_BLOCO === k ? ' open' : ''}><summary><span>${t}</span></summary><div class="fi-hb"></div></details>`).join('');
+  const abre = (d) => { const b = B.find(x => x[0] === d.dataset.hb); if (!d.open || d._ok || !b) return; d._ok = 1; FI_BLOCO = b[0]; b[2](d.querySelector('.fi-hb'), c); };
+  el.querySelectorAll('details[data-hb]').forEach(d => { d.addEventListener('toggle', () => { if (d.open) FI_BLOCO = d.dataset.hb; abre(d); }); abre(d); });
+  const o = el.querySelector('details[open]'); if (o && FI_BLOCO) setTimeout(() => o.scrollIntoView({ block: 'start' }), 80);
+}
 const PROG_PADRAO = ['Livelo', 'Esfera', 'Smiles', 'LATAM Pass', 'Azul Fidelidade', 'TAP Miles&Go', 'Iberia Plus', 'British Airways Executive Club', 'Qatar Privilege Club', 'AAdvantage', 'Átomos C6', 'Inter Loop', 'Itaú Pontos', 'KMV'];
 const TIPO_CART = { saldo_inicial: 'Saldo herdado', acumulo: 'Acúmulo no cartão', bonus: 'Bônus ou promoção', compra: 'Compra de pontos', clube: 'Clube de pontos', transf_entrada: 'Transferência recebida', transf_saida: 'Transferência enviada', emissao: 'Uso de milhas', expiracao: 'Expiração', ajuste: 'Ajuste', transferencia: 'Transferência' };
 const TIPO_DOC = [['bilhete', 'Bilhete aéreo'], ['voucher', 'Voucher'], ['seguro', 'Seguro viagem'], ['roteiro', 'Roteiro'], ['relatorio', 'Relatório'], ['contrato', 'Contrato'], ['outro', 'Outro']];
@@ -9784,8 +9840,10 @@ function telaFicha(P, id) {
   const c = D.clientes.find(x => x.id === id);
   if (!c) { CLI = null; return telaClientes(P); }
   const g = D.gestores.find(x => x.id === c.gestor_id);
-  const abas = [['resumo', 'Resumo'], ['trajetoria', 'Trajetória'], ['tarefas', 'Tarefas'], ['carteira', 'Carteira'], ['cartoes', 'Cartões'], ['viagens', 'Viagens'], ['reunioes', 'Reuniões'], ['relatorio', 'Carta'], ['docs', 'Docs']];
-  if (!abas.some(a => a[0] === FI_ABA)) FI_ABA = 'resumo';
+  // fase 5: 4 abas. As abas antigas (links de outras telas) caem na aba nova e abrem o bloco certo.
+  const abas = [['hoje', 'Hoje'], ['saldos', 'Saldos'], ['cartoes', 'Cartões'], ['historico', 'Histórico']];
+  if (FI_MAPA[FI_ABA] && FI_MAPA[FI_ABA] !== FI_ABA) { if (FI_MAPA[FI_ABA] === 'historico') FI_BLOCO = FI_ABA; FI_ABA = FI_MAPA[FI_ABA]; }
+  if (!abas.some(a => a[0] === FI_ABA)) FI_ABA = 'hoje';
   P.innerHTML = `
     <button class="voltar" id="voltar">‹ Voltar</button>
     <h1 class="titulo" style="margin-top:6px">${esc(c.nome_completo)}</h1>
@@ -9797,7 +9855,7 @@ function telaFicha(P, id) {
   $('voltar').onclick = () => voltarSeguro('clientes');
   $('fiAbas').onclick = (e) => { const b = e.target.closest('button'); if (b) { FI_ABA = b.dataset.a; FI_FORM = null; telaFicha(P, id); } };
   if ($('fichaAbas')) $('fichaAbas').onclick = (ev) => { const b = ev.target.closest('[data-fa]'); const pf = (D.pessoas || []).find(x => x.cliente_id === c.id); if (b && b.dataset.fa === 'dados' && pf) ir('crm', () => CRM.abrir(pf.id)); };
-  ({ resumo: fiResumo, trajetoria: fiTrajetoria, tarefas: fiTarefas, carteira: fiCarteira, cartoes: fiCartoes, viagens: fiViagens, reunioes: fiReunioes, relatorio: fiRelatorio, docs: fiDocs }[FI_ABA])($('fiCorpo'), c);
+  ({ hoje: fiHoje, saldos: fiCarteira, cartoes: fiCartoes, historico: fiHistorico }[FI_ABA])($('fiCorpo'), c);
 }
 
 function fiResumo(el, c) {
@@ -9807,13 +9865,10 @@ function fiResumo(el, c) {
   const eco = D.eco.filter(r => r.cliente_id === id).sort((a, b) => String(b.data).localeCompare(String(a.data)));
   el.innerHTML = `
     <div class="numeros" style="margin-top:12px">
-      <div class="num destaque"><div class="l">Carteira</div><div class="v">${brlC(patrimonio(id))}</div><div class="d">${milC(milhas(id))} milhas e pontos</div></div>
-      <div class="num"><div class="l">Economia no ano</div><div class="v">${brlC(economiaAno(id))}</div><div class="d">${eco.length} registro${eco.length === 1 ? '' : 's'}</div></div>
+      <div class="num destaque"><div class="l">Carteira</div><div class="v">${brlC(patrimonio(id))}</div><div class="d">${milC(milhas(id))} milhas e pontos</div>${htmlRef()}</div>
+      <div class="num"><div class="l">Economia no ano</div><div class="v">${brlC(economiaAno(id))}</div><div class="d">${eco.length} registro${eco.length === 1 ? '' : 's'}</div>${notaPontos(id)}</div>
     </div>
-    <div class="secao">Contrato da Gestão</div>
-    <section class="bloco" style="margin-top:0" id="blContrato">${htmlContrato(c)}</section>
-    ${ADMIN || pode('gestao') ? '<div class="secao">Contrato para assinatura</div><section class="bloco" style="margin-top:0" id="blAssin"><div class="vazio">Carregando...</div></section>' : ''}
-    <div class="secao">Programas <button data-fa="carteira">Abrir carteira ›</button></div>
+    <div class="secao">Programas <button data-fa="carteira">Ver saldos ›</button></div>
     <div class="bloco" style="margin-top:0">${progs.length ? progs.map(p => { const v = p.vencimento_data ? dia(p.vencimento_data) : null; return `<div class="prog"><div><div class="p">${esc(p.programa)}</div><div class="s">${num(p.saldo)} ${esc(p.unidade || 'milhas')}</div></div><div class="v">${p.patrimonio_brl ? brlC(p.patrimonio_brl) : ''}</div>${v && Number(p.vencimento_quantidade) > 0 && difDias(v) >= 0 ? `<div class="s" style="grid-column:1/-1;${difDias(v) <= 30 ? 'color:var(--alerta)' : ''}">${num(p.vencimento_quantidade)} vencem em ${dataBR(p.vencimento_data)}</div>` : ''}</div>`; }).join('') : '<div class="vazio">Nenhum saldo lançado ainda.</div>'}</div>
     <div class="secao">Próximos na agenda</div>
     ${ev.length ? agrupar(ev) : '<div class="vazio">Nada marcado.</div>'}
@@ -9822,8 +9877,9 @@ function fiResumo(el, c) {
     <div class="acoes" style="display:flex;gap:8px;margin-top:14px">
       <a class="sec" style="flex:1" href="/painel/relatorio.html?cliente=${encodeURIComponent(id)}" target="_blank" rel="noopener">Ver relatório</a>
     </div>
-    <div class="secao">Cadastro</div>
-    <section class="bloco" style="margin-top:0" id="blCad">${htmlCadastroCli(c)}</section>`;
+    <details class="gsec" style="margin-top:20px"><summary><span>Contrato da Gestão<small>${c.gestao_vencimento ? 'vence em ' + dataBR(c.gestao_vencimento) : 'datas e congelamento'}</small></span></summary><section class="bloco" style="margin-top:8px" id="blContrato">${htmlContrato(c)}</section></details>
+    ${ADMIN || pode('gestao') ? '<details class="gsec" style="margin-top:12px"><summary><span>Contrato para assinatura</span></summary><section class="bloco" style="margin-top:8px" id="blAssin"><div class="vazio">Carregando...</div></section></details>' : ''}
+    <details class="gsec" style="margin-top:12px"><summary><span>Cadastro<small>dados do cliente</small></span></summary><section class="bloco" style="margin-top:8px" id="blCad">${htmlCadastroCli(c)}</section></details>`;
   ligarCadastroCli(c);
   ligarContrato(c);
   if ($('blAssin')) CTR.bloco($('blAssin'), c, ctxCTR());
@@ -9952,7 +10008,7 @@ async function fiViagens(el, c) { el.innerHTML = '<div id="blViag"></div>'; awai
 async function fiCarteira(el, c) {
   if (!c._W) el.innerHTML = '<div class="vazio" style="margin-top:14px">Carregando a carteira...</div>';
   const [ex, refs] = await Promise.all([sb.from('extrato_milhas').select('*').eq('cliente_id', c.id), CART.valoresRef()]);
-  if (CLI !== c.id || FI_ABA !== 'carteira' || !$('fiCorpo')) return;
+  if (CLI !== c.id || !fiAba('carteira') || !$('fiCorpo')) return;
   if (ex.error) { el.innerHTML = `<div class="vazio">${esc(limparTec('Não carregou a carteira: ' + ex.error.message))}</div>`; return; }
   c._ex = ex.data || []; c._refs = refs; c._W = CART.calcCarteira(c._ex);
   const W = c._W, L = c._ex.filter(x => !x.arquivado_em).sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.created_at || '').localeCompare(String(a.created_at || ''))).slice(0, 20);
@@ -9960,14 +10016,14 @@ async function fiCarteira(el, c) {
   el.innerHTML = `
     <div class="numeros" style="margin-top:12px">
       <div class="num destaque"><div class="l">Saldo total</div><div class="v">${milC(W.total)}</div><div class="d">${W.programas.filter(p => p.saldo).length} programas</div></div>
-      <div class="num"><div class="l">Carteira em R$</div><div class="v">${brlC(patr)}</div><div class="d">pelo valor do milheiro</div></div>
+      <div class="num"><div class="l">Carteira em R$</div><div class="v">${brlC(patr)}</div><div class="d">pelo valor do milheiro</div>${htmlRef()}</div>
     </div>
     ${(() => { const k = mesKey(new Date()), ref = mesNomeCurto(mesAnterior()); if (!precisaBase(c, k)) return ''; const f = confDoMes(c, k);
-      return `<div class="kbase ${f ? 'ok' : diaHoje() > PRAZO_BASE ? 'al' : ''}" style="margin-top:10px"><div class="kbt"><b>${f ? `Base de ${ref} alimentada` : `Base de ${ref} ainda não alimentada`}</b><span>${f ? `em ${dataCurta(new Date(f.feita_em))}${quemFez(f)}` : `${diaHoje() > PRAZO_BASE ? 'O prazo era' : 'Prazo:'} dia ${PRAZO_BASE}. Salve a Conferência do mês abaixo.`}</span></div></div>`; })()}
+      return `<div class="kbase ${f ? 'ok' : diaHoje() > PRAZO_BASE ? 'al' : ''}" style="margin-top:10px"><div class="kbt"><b>${f ? `Saldos de ${ref} atualizados` : `Atualizar saldos de ${ref}`}</b><span>${f ? `em ${dataCurta(new Date(f.feita_em))}${quemFez(f)}` : `${diaHoje() > PRAZO_BASE ? 'O prazo era' : 'Prazo:'} dia ${PRAZO_BASE}. Toque em "Atualizar saldos" abaixo.`}</span></div></div>`; })()}
     <div class="botoes4">
-      <button class="zap" data-form="conferencia" style="grid-column:1/-1">Conferência do mês</button>
+      <button class="zap" data-form="conferencia" style="grid-column:1/-1">Atualizar saldos de ${mesNomeCurto(mesAnterior())}</button>
       <button class="sec" data-form="entrada">+ Entrada</button>
-      <button class="sec" data-form="uso">Uso de milhas</button>
+      <button class="sec" data-form="uso">Hotel, upgrade ou produto</button>
       <button class="sec" data-form="transf">Transferência</button>
       <button class="sec" data-form="ajuste">Expiração ou ajuste</button>
       <button class="sec" data-form="economia" style="grid-column:1/-1">+ Cashback ou outro ganho</button>
@@ -9975,6 +10031,9 @@ async function fiCarteira(el, c) {
     <div id="ctForm"></div>
     <div class="secao">Por programa</div>
     <div class="bloco" style="margin-top:0">${W.programas.filter(p => p.saldo).length ? W.programas.filter(p => p.saldo).map(p => `<div class="prog"><div><div class="p">${esc(p.programa)}</div><div class="s">${num(p.saldo)} · ${[p.herdado ? 'herdado ' + milC(p.herdado) : '', p.organico ? 'orgânico ' + milC(p.organico) : '', p.pago ? 'pago ' + milC(p.pago) : ''].filter(Boolean).join(' · ')}</div></div><div class="v">${p.custo_medio !== null ? brl2(p.custo_medio) + '<small style="display:block;font-size:16px;color:var(--tinta-3)">milheiro médio</small>' : ''}</div>${p.venc_data ? `<div class="s" style="grid-column:1/-1">${num(p.venc_qtd)} vencem em ${dataBR(p.venc_data)}</div>` : ''}</div>`).join('') : '<div class="vazio">Nenhum lançamento ainda. Comece pelo saldo herdado de cada programa.</div>'}</div>
+    <div class="secao">Uso de milhas</div>
+    <div class="sub" style="margin:-4px 0 8px">Emissão com as milhas do cliente é lançada no card do Comercial, no bloco Passagens, e aparece aqui sozinha.</div>
+    <div class="bloco" style="margin-top:0">${(U => U.length ? U.map(x => `<div class="lanc"><div><b>${esc(x.programa)}</b> · ${num(Math.abs(Number(x.quantidade) || 0))}<small>${dataBR(x.data)}${x.descricao ? ' · ' + esc(x.descricao) : ''}</small></div></div>`).join('') : '<div class="vazio">Nenhum uso de milhas lançado.</div>')(c._ex.filter(x => !x.arquivado_em && x.tipo === 'emissao' && Number(x.quantidade) < 0).sort((a, b) => String(b.data).localeCompare(String(a.data))).slice(0, 10))}</div>
     <div class="secao">Últimos lançamentos</div>
     <div class="bloco" style="margin-top:0">${L.length ? L.map(x => `<div class="lanc"><div><b>${esc(x.programa)}</b> · ${esc(x.tipo === 'emissao' && Number(x.quantidade) > 0 ? 'Estorno de resgate' : TIPO_CART[x.tipo] || x.tipo)}<small>${dataBR(x.data)}${x.descricao ? ' · ' + esc(x.descricao) : ''}${x.emissao_ref ? ` · <a href="#reunioes/${esc(x.atendimento_id || '')}">pelo card</a>` : ''}${x.cancelado_em ? ' · <span style="color:var(--alerta)">cancelada, não conta no saldo</span>' : ''}</small></div><div class="q ${Number(x.quantidade) < 0 ? 'neg' : ''}" style="${x.cancelado_em ? 'text-decoration:line-through;opacity:.6' : ''}">${Number(x.quantidade) > 0 ? '+' : ''}${num(x.quantidade)}${x.emissao_ref || !ADMIN || x.cancelado_em ? '' : `<button class="mini" data-edl="${x.id}">editar</button><button class="mini" data-del="${x.id}">arquivar</button>`}</div></div>`).join('') : '<div class="vazio">Sem lançamentos.</div>'}</div>
     ${ADMIN ? '<div id="blMov"></div><div id="blEco"></div><button type="button" class="ac-sec" id="recalcCli" style="margin-top:14px">Recalcular o painel do cliente</button>' : ''}`;
@@ -10058,9 +10117,9 @@ function formCarteira(c) {
       ${selG('tipo', 'Origem', [['acumulo', 'Acúmulo no cartão ou parceiros'], ['bonus', 'Bônus ou promoção'], ['compra', 'Compra de pontos (pago)'], ['clube', 'Clube de pontos (pago)'], ['saldo_inicial', 'Saldo herdado (já tinha antes)']], 'acumulo')}
       <div class="duas-col">${campo('quantidade', 'Quantidade', '', 'number', 'required min="1"')}<span id="wCusto">${campo('custo_brl', 'Valor pago (R$)', '', 'number')}</span></div>
       ${campo('validade', 'Validade dos pontos (opcional)', '', 'date')}${campo('descricao', 'Descrição', '', 'text', 'placeholder="Ex.: fatura de setembro do Unique"')}`,
-    uso: `<h2>Uso de milhas</h2>
+    uso: `<h2>Hotel, upgrade ou produto com milhas</h2><div class="sub" style="margin-top:0">Passagem com as milhas do cliente é lançada no card do Comercial, no bloco Passagens.</div>
       <div class="duas-col">${campo('data', 'Data', hoje, 'date', 'required')}${selG('programa', 'Programa', comSaldo, (comSaldo[0] || [''])[0])}</div>
-      <div class="duas-col">${campo('quantidade', 'Milhas usadas', '', 'number', 'required min="1"')}${selG('categoria_uso', 'O que foi emitido', [['passagem', 'Passagem aérea'], ['hospedagem', 'Hospedagem'], ['upgrade', 'Upgrade'], ['produto', 'Produtos ou vale-compras'], ['outro', 'Outro']], 'passagem')}</div>
+      <div class="duas-col">${campo('quantidade', 'Milhas usadas', '', 'number', 'required min="1"')}${selG('categoria_uso', 'O que foi emitido', [['hospedagem', 'Hospedagem'], ['upgrade', 'Upgrade'], ['produto', 'Produtos ou vale-compras'], ['outro', 'Outro'], ...(FI_PRE ? [['passagem', 'Passagem aérea']] : [])], FI_PRE ? 'passagem' : 'hospedagem')}</div>
       <div class="duas-col">${campo('taxas_brl', 'Taxas pagas (R$)', '', 'number')}${campo('valor_pagante_brl', 'Valor em dinheiro (R$)', '', 'number')}</div>
       ${campo('valor_rex_brl', 'Tarifa de referência REX (R$, opcional)', '', 'number')}
       ${campo('descricao', 'Descrição', '', 'text', 'required placeholder="Ex.: GRU > SCL, executiva, 2 passageiros"')}
@@ -10078,7 +10137,7 @@ function formCarteira(c) {
     economia: `<h2>Cashback ou outro ganho</h2>
       <div class="duas-col">${campo('data', 'Data', hoje, 'date', 'required')}${selG('categoria', 'Tipo', [['cashback', 'Cashback'], ['outro', 'Outro ganho']], 'cashback')}</div>
       <div class="duas-col">${campo('valor', 'Valor (R$)', '', 'number', 'required')}${campo('descricao', 'Descrição', '', 'text', 'required placeholder="Ex.: cashback Méliuz de setembro"')}</div>
-      <div class="sub" style="margin-top:4px">Passagens entram sozinhas pelo Uso de milhas. Use aqui só o que não passa pela carteira.</div>`
+      <div class="sub" style="margin-top:4px">Passagens entram sozinhas pelo card do Comercial. Use aqui só o que não passa pela carteira.</div>`
   }[tipo];
   box.innerHTML = `<form class="bloco form" id="fCart">${corpo}${dl}<div class="sub" id="prevCart"></div>
     <div style="display:flex;gap:8px;margin-top:10px"><button class="zap" type="submit" id="salvarCart" style="flex:2">Salvar e atualizar o painel</button><button class="sec" type="button" id="cancCart" style="flex:1">Cancelar</button></div></form>`;
@@ -10284,7 +10343,7 @@ function formConferencia(c, vals) {
       <div class="det" hidden></div></div>`;
   const nomes = [...new Set(W.programas.map(p => p.programa).concat(PROG_PADRAO))];
   box.innerHTML = `<form class="bloco form" id="fConf">
-    <h2>Conferência de ${mesNomeCurto(mesKey(new Date()))}</h2>
+    <h2>Atualizar saldos de ${mesNomeCurto(mesAnterior())}</h2>
     <div class="sub" style="margin-top:0">Digite o saldo que aparece hoje em cada programa. O app calcula a diferença e faz os lançamentos sozinho.${primeira ? ' Como é a primeira vez, tudo entra como saldo herdado.' : ''}</div>
     <div class="printConf">
       <div class="cab"><b>Ler pelo print do extrato</b><small>um programa por vez, até 4 prints</small></div>
@@ -10438,7 +10497,7 @@ function formConferencia(c, vals) {
       if (er) semVenc = ' ' + tec('Os vencimentos do print não foram gravados: rode no Supabase o SQL das colunas vencimentos_lidos (' + er + ').');
     }
     c._confExtra = []; c._prints = {};
-    await depoisDaCarteira(c, `Base de ${mesNomeCurto(mesAnterior())} de ${c.nome_completo} alimentada. ` + (linhas.length ? `Conferência salva: ${plural(linhas.length, 'lançamento feito', 'lançamentos feitos')} e painel atualizado.` : 'Conferência salva: nenhum saldo mudou.') + semVenc);
+    await depoisDaCarteira(c, `Saldos de ${mesNomeCurto(mesAnterior())} de ${c.nome_completo} atualizados. ` + (linhas.length ? `${plural(linhas.length, 'lançamento feito', 'lançamentos feitos')} e painel atualizado.` : 'Nenhum saldo mudou.') + semVenc);
   };
 }
 
@@ -10472,7 +10531,7 @@ async function fiRelatorio(el, c) {
   const mes = FI_MES || mesAnterior();
   el.innerHTML = '<div class="vazio" style="margin-top:14px">Carregando...</div>';
   const { data, error } = await sb.from('relatorios_mensais').select('*').eq('cliente_id', c.id).order('mes', { ascending: false });
-  if (CLI !== c.id || FI_ABA !== 'relatorio' || !$('fiCorpo')) return;
+  if (CLI !== c.id || !fiAba('relatorio') || !$('fiCorpo')) return;
   if (error) { el.innerHTML = `<div class="vazio">${esc(limparTec('Não carregou: ' + error.message))}</div>`; return; }
   const r = (data || []).find(x => String(x.mes).slice(0, 7) === mes) || {};
   const prev = `/painel/relatorio.html?mes=${mes}&cliente=${encodeURIComponent(c.id)}`;
@@ -10507,7 +10566,7 @@ async function fiRelatorio(el, c) {
 async function fiDocs(el, c) {
   el.innerHTML = '<div class="vazio" style="margin-top:14px">Carregando...</div>';
   const { data, error } = await sb.from('documentos').select('*').eq('cliente_id', c.id).is('arquivado_em', null).order('created_at', { ascending: false });
-  if (CLI !== c.id || FI_ABA !== 'docs' || !$('fiCorpo')) return;
+  if (CLI !== c.id || !fiAba('docs') || !$('fiCorpo')) return;
   if (error) { el.innerHTML = `<div class="vazio">${esc(limparTec('Não carregou: ' + error.message))}</div>`; return; }
   el.innerHTML = `
     <form class="bloco form" id="fDoc" style="margin-top:12px"><h2>Enviar para o painel do cliente</h2>
@@ -10551,9 +10610,12 @@ const GT_SQL = 'Rode o 36-tarefas-da-gestao.sql no Supabase para ativar as taref
 const GT_SQL_OB = 'Rode o 52-onboarding-gestao.sql e publique a função gestao-cliente-cadastrar no Supabase.';
 const tarefasDe = (cid) => (D.gtar || []).filter(t => String(t.cliente_id) === String(cid)).sort((a, b) => a.ordem - b.ordem || a.id - b.id);
 const diaHoje = () => new Date().getDate();
+// fase 5: uma contagem só para "Atualizar saldos": o mesmo critério do Mês dos clientes (ativo, não congelado, sem a conferência do mês);
+// o dia planejado só ordena
 function saldosDoDia() {
   const k = mesKey(new Date());
-  return (D.clientes || []).filter(c => precisaBase(c, k) && vejoBase(c) && c.dia_saldos && diaHoje() >= c.dia_saldos && !cicloCliente(c).saldos);
+  return (D.clientes || []).filter(c => precisaBase(c, k) && vejoBase(c) && !confDoMes(c, k))
+    .sort((a, b) => (Number(a.dia_saldos) || 99) - (Number(b.dia_saldos) || 99) || String(a.nome_completo).localeCompare(String(b.nome_completo)));
 }
 function tarefasParaHoje() {
   return (D.gtar || []).filter(t => !t.feito && t.prazo && diasPara(t.prazo) <= 0 && D.clientes.some(c => String(c.id) === String(t.cliente_id)))
@@ -10691,7 +10753,7 @@ async function fiTarefas(el, c) {
     <div class="secao" id="gtRotina">Rotina mensal</div>
     <section class="bloco" style="margin-top:0">
       <label class="fl" style="margin-top:0"><span>Dia planejado para atualizar os saldos (prazo: dia ${PRAZO_BASE})</span><select id="gtDia"><option value="">Sem dia planejado</option>${Array.from({ length: Math.max(PRAZO_BASE, Number(c.dia_saldos) || 0) }, (_, i) => `<option value="${i + 1}" ${Number(c.dia_saldos) === i + 1 ? 'selected' : ''}>Todo dia ${i + 1}${i + 1 > PRAZO_BASE ? ' (depois do prazo)' : ''}</option>`).join('')}</select></label>
-      <div class="sub">${cicloCliente(c).saldos ? `Base de ${mesNomeCurto(mesAnterior())} já alimentada.` : diaHoje() > PRAZO_BASE ? `<span style="color:var(--alerta)">Base de ${mesNomeCurto(mesAnterior())} atrasada: o prazo era dia ${PRAZO_BASE}.</span>` : c.dia_saldos && diaHoje() >= c.dia_saldos ? `<span style="color:var(--alerta)">Base de ${mesNomeCurto(mesAnterior())} ainda não alimentada.</span>` : `Base de ${mesNomeCurto(mesAnterior())}: alimentar até o dia ${PRAZO_BASE}${c.dia_saldos ? ', planejado para o dia ' + c.dia_saldos : ''}.`} A base é alimentada salvando a Conferência do mês na carteira, mesmo sem diferença de saldo. No dia, chega aviso no app e no Telegram às 9h, e de novo 3 dias depois se nada for lançado.</div>
+      <div class="sub">${cicloCliente(c).saldos ? `Saldos de ${mesNomeCurto(mesAnterior())} já atualizados.` : diaHoje() > PRAZO_BASE ? `<span style="color:var(--alerta)">Atualizar saldos de ${mesNomeCurto(mesAnterior())}: o prazo era dia ${PRAZO_BASE}.</span>` : c.dia_saldos && diaHoje() >= c.dia_saldos ? `<span style="color:var(--alerta)">Atualizar saldos de ${mesNomeCurto(mesAnterior())}.</span>` : `Atualizar saldos de ${mesNomeCurto(mesAnterior())} até o dia ${PRAZO_BASE}${c.dia_saldos ? ', planejado para o dia ' + c.dia_saldos : ''}.`} Os saldos contam como atualizados quando você salva "Atualizar saldos" na aba Saldos, mesmo sem diferença. No dia, chega aviso no app e no Telegram às 9h, e de novo 3 dias depois se nada for lançado.</div>
       <button class="sec" id="gtDiaOk" style="margin-top:8px;width:100%">Salvar dia planejado</button></section>`;
 
   const P = $('pagina'), de = () => telaFicha(P, c.id);
@@ -10736,7 +10798,7 @@ async function fiTarefas(el, c) {
 
   // texto padrão
   const tx = await sb.from('gestao_textos').select('texto').eq('chave', 'pre_onboard').maybeSingle();
-  if (CLI !== c.id || FI_ABA !== 'tarefas' || !$('gtMsg')) return;
+  if (CLI !== c.id || !fiAba('tarefas') || !$('gtMsg')) return;
   const modelo = tx.data ? tx.data.texto : '';
   $('gtMsg').value = tx.error ? window.msgTec(GT_SQL) : textoPreOnboard(c, modelo);
   $('gtModelo').value = modelo;
