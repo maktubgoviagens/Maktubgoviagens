@@ -64,11 +64,11 @@ export async function desenharEstudo(ctx, R) {
   if (!GERAR_COM_IA && !L.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<div class="secao">${GERAR_COM_IA ? 'Sugestão da IA (opcional)' : 'Estudos com IA anteriores'}</div><section class="bloco" style="margin-top:0">
     ${!GERAR_COM_IA ? '' : podeGerar ? `<button class="zap" type="button" id="esGerar" style="width:100%">Gerar estudo com IA</button>
-      <div class="sub" style="font-size:13px">A IA lê a simulação acima, as regras da casa e o perfil, escolhe o melhor caminho e explica. Leva cerca de 1 minuto e custa em torno de R$ 2 por estudo. O estudo nasce como rascunho e o cliente não vê.</div>`
+      <div class="sub" style="font-size:16px">A IA lê a simulação acima, as regras da casa e o perfil, escolhe o melhor caminho e explica. Leva cerca de 1 minuto e custa em torno de R$ 2 por estudo. O estudo nasce como rascunho e o cliente não vê.</div>`
       : '<div class="vazio">Complete o que falta no perfil para gerar o estudo.</div>'}
     <div id="esCorpo">${aberto ? corpo(aberto, esc) : (L.length ? '' : '<div class="vazio" style="margin-top:8px">Nenhum estudo gerado para este cliente.</div>')}</div>
     ${L.length > (aberto ? 1 : 0) ? `<details style="margin-top:10px"><summary class="sub" style="cursor:pointer">Todos os estudos (${L.length})</summary>
-      ${L.map(e => `<div class="lin"><span>${dataHora(e.criado_em)} · ${esc(STATUS[e.status] || e.status)}${e.erro ? `<small style="display:block;color:var(--alerta);font-size:13px">${esc(e.erro)}</small>` : ''}</span>
+      ${L.map(e => `<div class="lin"><span>${dataHora(e.criado_em)} · ${esc(STATUS[e.status] || e.status)}${e.erro ? `<small style="display:block;color:var(--alerta);font-size:16px">${esc(e.erro)}</small>` : ''}</span>
         <span>${e.saida ? `<button class="mini" data-esv="${e.id}">${e.id === (aberto || {}).id ? 'aberto' : 'ver'}</button>` : ''}</span></div>`).join('')}</details>` : ''}
   </section>`;
   box.querySelectorAll('[data-esv]').forEach(b => b.onclick = () => { ctx.estudoAberto = b.dataset.esv; desenharEstudo(ctx, R); });
@@ -97,15 +97,15 @@ function corpo(e, esc) {
   const s = e.saida || {}, E = e.entrada || {}, cam = Object.fromEntries((E.caminhos || []).map(c => [c.codigo, c]));
   // se a IA citar um código de caminho no texto, mostra o nome do cartão
   const esc0 = esc; esc = (t) => esc0(String(t ?? '').replace(/\bC(\d{1,2})\b/g, (m) => cam[m] ? cam[m].cartao : m));
-  const parteTxt = (x, rot) => x ? `<div style="font-size:13px;color:var(--tinta-2)">${rot}: ${esc(x.cartao)} com ${brl(x.gasto_mes)}/mês${x.limite !== null && x.limite !== undefined ? ` (limite ${brl(x.limite)}${x.limite_estimado ? ', estimado' : ''})` : ''}</div>` : '';
-  const nums = (c) => !c ? '' : `<div style="font-size:14px;margin-top:2px">${(c.milhas_ano || 0).toLocaleString('pt-BR')} milhas/ano · anuidade ${c.anuidade === 0 ? (c.anuidade_isenta_pelo_gasto ? 'isenta pelo gasto' : 'grátis') : brl(c.anuidade)} · vale ${brl(c.valor)} · <b style="font-weight:600">saldo ${brl(c.saldo)}</b></div>
-    ${c.principal ? parteTxt(c.principal, 'Principal') + parteTxt(c.apoio, 'Apoio') : ''}${c.gasto_sem_cartao_mes ? `<div style="font-size:13px;color:var(--alerta)">Sem cartão: ${brl(c.gasto_sem_cartao_mes)}/mês</div>` : ''}
-    <div style="font-size:13px;color:var(--tinta-3)">${esc(c.salas_vip)}</div>${(c.avisos || []).length ? `<div style="font-size:13px;color:var(--alerta);line-height:1.5">${c.avisos.map(esc).join('<br>')}</div>` : ''}`;
-  const fontes = (f) => f && f.length ? `<div style="font-size:13px;color:var(--tinta-3);margin-top:2px">Fontes: ${esc(f.join(', '))}</div>` : '';
+  const parteTxt = (x, rot) => x ? `<div style="font-size:16px;color:var(--tinta-2)">${rot}: ${esc(x.cartao)} com ${brl(x.gasto_mes)}/mês${x.limite !== null && x.limite !== undefined ? ` (limite ${brl(x.limite)}${x.limite_estimado ? ', estimado' : ''})` : ''}</div>` : '';
+  const nums = (c) => !c ? '' : `<div style="font-size:16px;margin-top:2px">${(c.milhas_ano || 0).toLocaleString('pt-BR')} milhas/ano · anuidade ${c.anuidade === 0 ? (c.anuidade_isenta_pelo_gasto ? 'isenta pelo gasto' : 'grátis') : brl(c.anuidade)} · vale ${brl(c.valor)} · <b style="font-weight:600">saldo ${brl(c.saldo)}</b></div>
+    ${c.principal ? parteTxt(c.principal, 'Principal') + parteTxt(c.apoio, 'Apoio') : ''}${c.gasto_sem_cartao_mes ? `<div style="font-size:16px;color:var(--alerta)">Sem cartão: ${brl(c.gasto_sem_cartao_mes)}/mês</div>` : ''}
+    <div style="font-size:16px;color:var(--tinta-3)">${esc(c.salas_vip)}</div>${(c.avisos || []).length ? `<div style="font-size:16px;color:var(--alerta);line-height:1.5">${c.avisos.map(esc).join('<br>')}</div>` : ''}`;
+  const fontes = (f) => f && f.length ? `<div style="font-size:16px;color:var(--tinta-3);margin-top:2px">Fontes: ${esc(f.join(', '))}</div>` : '';
   const lista = (t, L) => L && L.length ? `<div style="margin-top:12px"><b style="font-weight:600">${t}</b><ul style="margin:4px 0 0 18px;padding:0;font-size:16px;line-height:1.5">${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
   const rec = cam[(s.recomendado || {}).caminho];
-  return `<div style="margin-top:12px;font-size:13px;color:var(--tinta-3)">Estudo de ${dataHora(e.criado_em)} · <span class="tag ${e.status === 'rascunho' ? 'ouro' : ''}">${esc(STATUS[e.status] || e.status)}</span> · confiança ${esc(CONF[s.confianca] || s.confianca || '')}</div>
-    ${(s.conferir || []).length ? `<div style="margin-top:8px;padding:8px 12px;border:1px solid var(--alerta);font-size:13px;color:var(--alerta)"><b style="font-weight:600">Conferir antes de usar</b><br>${s.conferir.map(esc).join('<br>')}</div>` : ''}
+  return `<div style="margin-top:12px;font-size:16px;color:var(--tinta-3)">Estudo de ${dataHora(e.criado_em)} · <span class="tag ${e.status === 'rascunho' ? 'ouro' : ''}">${esc(STATUS[e.status] || e.status)}</span> · confiança ${esc(CONF[s.confianca] || s.confianca || '')}</div>
+    ${(s.conferir || []).length ? `<div style="margin-top:8px;padding:8px 12px;border:1px solid var(--alerta);font-size:16px;color:var(--alerta)"><b style="font-weight:600">Conferir antes de usar</b><br>${s.conferir.map(esc).join('<br>')}</div>` : ''}
     <div style="margin-top:10px"><b style="font-weight:600">Objetivo</b><div style="font-size:16px">${esc(s.objetivo)}</div></div>
     <div style="margin-top:10px"><b style="font-weight:600">Estratégia</b><div style="font-size:16px;line-height:1.5">${esc(s.resumo)}</div></div>
     <div style="margin-top:12px;padding:10px 12px;background:var(--creme-2)"><span class="tag ok">recomendado</span> <b style="font-weight:600">${esc(rec ? rec.cartao : (s.recomendado || {}).caminho)}</b>${nums(rec)}
@@ -115,7 +115,7 @@ function corpo(e, esc) {
     ${(s.carteira_atual || []).length ? `<div style="margin-top:12px"><b style="font-weight:600">Carteira de hoje</b>${s.carteira_atual.map(k => `<div style="border-top:1px solid var(--linha);padding:8px 0">
       <b style="font-weight:600">${esc(k.cartao)}</b> <span class="tag ouro">${esc(ACAO[k.acao] || k.acao)}</span><div style="font-size:16px;line-height:1.5">${esc(k.motivo)}</div>${fontes(k.fontes)}</div>`).join('')}</div>` : ''}
     ${lista('Próximos passos da equipe', s.passos)}${lista('Riscos', s.riscos)}${lista('Perguntas ao cliente', s.perguntas_ao_cliente)}${lista('Regras da casa usadas', s.regras_usadas)}
-    ${s.motivo_confianca ? `<div style="margin-top:10px;font-size:13px;color:var(--tinta-3)">Confiança ${esc(CONF[s.confianca] || '')}: ${esc(s.motivo_confianca)}</div>` : ''}
-    <div class="sub" style="font-size:13px;margin-top:10px">Estudo interno: o cliente não vê. Os números vêm da simulação por fórmula do dia do estudo; o texto é da IA e precisa ser conferido. Valor de referência, que varia conforme o resgate. Não é saldo em dinheiro. A aprovação de cartão, limite e upgrade depende do banco.</div>
+    ${s.motivo_confianca ? `<div style="margin-top:10px;font-size:16px;color:var(--tinta-3)">Confiança ${esc(CONF[s.confianca] || '')}: ${esc(s.motivo_confianca)}</div>` : ''}
+    <div class="sub" style="font-size:16px;margin-top:10px">Estudo interno: o cliente não vê. Os números vêm da simulação por fórmula do dia do estudo; o texto é da IA e precisa ser conferido. Valor de referência, que varia conforme o resgate. Não é saldo em dinheiro. A aprovação de cartão, limite e upgrade depende do banco.</div>
     ${e.status !== 'arquivado' ? '<button class="mini" type="button" id="esArquivar" style="margin-top:8px">Arquivar este estudo</button>' : ''}`;
 }

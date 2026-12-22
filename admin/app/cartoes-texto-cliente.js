@@ -126,13 +126,13 @@ export async function desenharTextoCliente(ctx, R) {
     ${t.agora ? `<div style="font-size:16px;line-height:1.5;margin-top:4px"><b style="font-weight:600">Agora:</b> ${esc(t.agora)}</div>` : ''}
     ${t.proximo_passo ? `<div style="font-size:16px;line-height:1.5;margin-top:4px"><b style="font-weight:600">Próximo passo:</b> ${esc(t.proximo_passo)}</div>` : ''}
     ${t.foco ? `<div style="font-size:16px;line-height:1.5;margin-top:4px"><b style="font-weight:600">Foco:</b> ${esc(t.foco)}</div>` : ''}
-    <div style="font-size:13px;color:var(--tinta-3);margin-top:6px;font-style:italic">${RESSALVA}</div>`;
+    <div style="font-size:16px;color:var(--tinta-3);margin-top:6px;font-style:italic">${RESSALVA}</div>`;
   // acompanhamento do plano publicado: o que já foi feito, pelo cliente ou pela equipe
   const P = ctx.planoPub || [];
   const tarefasPub = P.filter(i => i.tarefa), feitas = tarefasPub.filter(i => i.feito_em).length;
-  const verPlano = () => !P.length ? '' : `<div style="margin-top:10px"><b style="font-weight:600">Plano de cartões</b> <span style="font-size:13px;color:var(--tinta-3)">${feitas} de ${tarefasPub.length} feitos</span>
-    ${P.filter(i => i.tipo === 'cartao').map(i => `<div style="font-size:14px;border-top:1px solid var(--linha);padding:5px 0"><b style="font-weight:600">${esc(i.cartao)}</b> <span class="tag ${i.decisao === 'cancelar' ? 'alerta' : i.decisao === 'negociar' ? 'ouro' : 'ok'}">${esc(ROT_DEC[i.decisao] || '')}</span> <span style="color:var(--tinta-2)">${esc(i.motivo || '')}</span></div>`).join('')}
-    ${tarefasPub.length ? `<div style="margin-top:6px;font-size:13px;color:var(--tinta-3)">A fazer</div>${tarefasPub.map(i => `<label class="fc" style="margin:4px 0"><input type="checkbox" data-tcf="${i.id}" ${i.feito_em ? 'checked' : ''}><span style="font-size:14px">${esc(i.tarefa)} <small style="color:var(--tinta-3);font-size:13px">· ${i.responsavel === 'equipe' ? 'equipe' : 'cliente'}${i.feito_em ? ' · feito em ' + dataBR(i.feito_em) : ''}</small></span></label>`).join('')}` : ''}</div>`;
+  const verPlano = () => !P.length ? '' : `<div style="margin-top:10px"><b style="font-weight:600">Plano de cartões</b> <span style="font-size:16px;color:var(--tinta-3)">${feitas} de ${tarefasPub.length} feitos</span>
+    ${P.filter(i => i.tipo === 'cartao').map(i => `<div style="font-size:16px;border-top:1px solid var(--linha);padding:5px 0"><b style="font-weight:600">${esc(i.cartao)}</b> <span class="tag ${i.decisao === 'cancelar' ? 'alerta' : i.decisao === 'negociar' ? 'ouro' : 'ok'}">${esc(ROT_DEC[i.decisao] || '')}</span> <span style="color:var(--tinta-2)">${esc(i.motivo || '')}</span></div>`).join('')}
+    ${tarefasPub.length ? `<div style="margin-top:6px;font-size:16px;color:var(--tinta-3)">A fazer</div>${tarefasPub.map(i => `<label class="fc" style="margin:4px 0"><input type="checkbox" data-tcf="${i.id}" ${i.feito_em ? 'checked' : ''}><span style="font-size:16px">${esc(i.tarefa)} <small style="color:var(--tinta-3);font-size:16px">· ${i.responsavel === 'equipe' ? 'equipe' : 'cliente'}${i.feito_em ? ' · feito em ' + dataBR(i.feito_em) : ''}</small></span></label>`).join('')}` : ''}</div>`;
   const aberto = !!ctx.textoEditando; // publicar é opcional: o formulário só abre quando a equipe pede
   let form = '';
   if (aberto && R) {
@@ -142,22 +142,22 @@ export async function desenharTextoCliente(ctx, R) {
     if (!ctx.planoEdit) ctx.planoEdit = montarPlano(ctx, R);
     const PE = ctx.planoEdit;
     const area = (k, rot) => `<label class="fl"><span>${rot}</span><textarea name="tc_${k}" rows="2">${esc(v[k] || '')}</textarea></label>`;
-    const selResp = (k, val) => `<select data-${k} style="font-size:14px">${[['cliente', 'Cliente faz'], ['equipe', 'Equipe faz']].map(([a, l]) => `<option value="${a}"${val === a ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+    const selResp = (k, val) => `<select data-${k} style="font-size:16px">${[['cliente', 'Cliente faz'], ['equipe', 'Equipe faz']].map(([a, l]) => `<option value="${a}"${val === a ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
     form = `<div style="margin-top:10px;padding:10px 12px;border:1px solid var(--dourado)">
       <label class="fl"><span>Modelo de texto</span><select name="tc_modelo">${MODELOS.map(([k, l]) => `<option value="${k}"${k === modelo ? ' selected' : ''}>${l}${k === sug ? ' (sugerido)' : ''}</option>`).join('')}</select></label>
       ${area('objetivo', 'Objetivo')}${area('agora', 'Agora')}${area('proximo_passo', 'Próximo passo')}${area('foco', 'Foco')}
-      <div style="margin-top:10px"><b style="font-weight:600">Plano de cartões</b><div class="sub" style="font-size:13px;margin-top:0">Vem da carteira ideal. Troque a decisão, o motivo ou quem faz. Cancelar e negociar viram itens "a fazer" no painel do cliente.</div></div>
-      ${PE.cartoes.map((c, i) => `<div style="border-top:1px solid var(--linha);padding:6px 0"><b style="font-weight:600;font-size:14px">${esc(c.cartao)}</b>
+      <div style="margin-top:10px"><b style="font-weight:600">Plano de cartões</b><div class="sub" style="font-size:16px;margin-top:0">Vem da carteira ideal. Troque a decisão, o motivo ou quem faz. Cancelar e negociar viram itens "a fazer" no painel do cliente.</div></div>
+      ${PE.cartoes.map((c, i) => `<div style="border-top:1px solid var(--linha);padding:6px 0"><b style="font-weight:600;font-size:16px">${esc(c.cartao)}</b>
         <div class="duas-col" style="align-items:end"><label class="fl"><span>Decisão</span><select data-pdec="${i}">${DECISOES.map(([k, l]) => `<option value="${k}"${c.decisao === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${c.tarefa ? `<label class="fl"><span>Quem faz</span>${selResp('presp="' + i + '"', c.responsavel)}</label>` : '<span></span>'}</div>
         <label class="fl"><span>Motivo</span><input data-pmot="${i}" value="${esc(c.motivo)}"></label></div>`).join('')}
       ${PE.passos.map((p, i) => `<div style="border-top:1px solid var(--linha);padding:6px 0"><div class="duas-col" style="align-items:end"><label class="fl"><span>Passo ${i + 1}</span><input data-ptar="${i}" value="${esc(p.tarefa)}"></label><label class="fl"><span>Quem faz</span>${selResp('pprs="' + i + '"', p.responsavel)}</label></div></div>`).join('')}
-      <div class="sub" style="font-size:13px">No painel e no PDF, abaixo do texto, aparece sempre: "${RESSALVA}" Não use números nem prometa aprovação.</div>
+      <div class="sub" style="font-size:16px">No painel e no PDF, abaixo do texto, aparece sempre: "${RESSALVA}" Não use números nem prometa aprovação.</div>
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="zap" type="button" id="tcPublicar" style="flex:2">Publicar no painel do cliente</button><button class="sec" type="button" id="tcPdf" style="flex:1">Gerar PDF</button><button class="sec" type="button" id="tcRascunho" style="flex:1">Salvar rascunho</button>${pub ? '<button class="sec" type="button" id="tcCancelar" style="flex:1">Cancelar</button>' : ''}</div></div>`;
   }
   box.innerHTML = `<div class="secao">Publicar para o cliente (opcional)</div><section class="bloco" style="margin-top:0">
-    ${pub ? `<div style="font-size:13px;color:var(--tinta-3)">Publicado no painel em ${dataBR(pub.publicado_em)} <span class="tag ok">no painel</span></div><div style="margin-top:6px">${ver(pub)}</div>${verPlano()}
-      <button class="sec" type="button" id="tcPdfPub" style="width:100%;margin-top:10px">Gerar PDF do que está publicado</button>` : '<div class="sub" style="margin-top:0;font-size:13px">Nada publicado ainda. O texto sai de um modelo aprovado e o plano sai da carteira ideal. Ajuste o que quiser antes de publicar.</div>'}
-    ${rasc && !aberto ? `<div style="font-size:13px;color:var(--tinta-3);margin-top:8px">Há um rascunho salvo em ${dataBR(rasc.atualizado_em)}. <button class="mini" type="button" id="tcAbrirRasc">abrir rascunho</button></div>` : ''}
+    ${pub ? `<div style="font-size:16px;color:var(--tinta-3)">Publicado no painel em ${dataBR(pub.publicado_em)} <span class="tag ok">no painel</span></div><div style="margin-top:6px">${ver(pub)}</div>${verPlano()}
+      <button class="sec" type="button" id="tcPdfPub" style="width:100%;margin-top:10px">Gerar PDF do que está publicado</button>` : '<div class="sub" style="margin-top:0;font-size:16px">Nada publicado ainda. O texto sai de um modelo aprovado e o plano sai da carteira ideal. Ajuste o que quiser antes de publicar.</div>'}
+    ${rasc && !aberto ? `<div style="font-size:16px;color:var(--tinta-3);margin-top:8px">Há um rascunho salvo em ${dataBR(rasc.atualizado_em)}. <button class="mini" type="button" id="tcAbrirRasc">abrir rascunho</button></div>` : ''}
     ${!aberto && R ? '<button class="sec" type="button" id="tcNovo" style="width:100%;margin-top:10px">Preparar para o cliente</button>' : ''}
     ${!R && !pub ? '<div class="vazio">Complete o que falta no perfil para preparar o texto.</div>' : ''}
     ${form}</section>`;

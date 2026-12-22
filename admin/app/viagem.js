@@ -3,7 +3,7 @@
 // passageiros e bagagem. Diagnóstico, cotação e serviços leem daqui, pela mesma regra.
 // Card antigo (coluna viagem vazia): mostra o que o diagnóstico já tinha e, faltando, o "trecho" antigo do card.
 // Nada é gravado sozinho: o card antigo só muda quando alguém salva o card.
-import { codigoDe, carregarNomes, carregarAero, cidadeDe as cidadeAero } from '/admin/app/cot-colar.js?v=6';
+import { codigoDe, carregarNomes, carregarAero, cidadeDe as cidadeAero } from '/admin/app/cot-colar.js?v=7';
 
 export const BAGAGEM = [['0', 'Sem bagagem'], ['1', '1 por pessoa'], ['2', '2 por pessoa'], ['3', '3 por pessoa']];
 let AERO = null;

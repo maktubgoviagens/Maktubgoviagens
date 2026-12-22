@@ -175,10 +175,10 @@ const FICA_APP = ['nome', 'programa'];
 
 export async function telaImportar(P, X, { base, voltar, recarregar }) {
   const { $, esc } = X;
-  const cab = `<button class="voltar" id="voltarImp">‹ Base de cartões</button><h1 class="titulo" style="margin-top:6px">Importar <em>planilha</em></h1>`;
+  const cab = `<button class="voltar" id="voltarImp">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Importar <em>planilha</em></h1>`;
   if (!PLAN) {
-    P.innerHTML = cab + `<div class="sub" style="font-size:13px">Escolha a planilha da base de cartões (.xlsx). Antes de gravar, o app mostra o que entra, o que muda e o que precisa da sua escolha.</div>
-      <section class="bloco"><label class="fl"><span>Planilha</span><input type="file" id="impArq" accept=".xlsx,.xls"></label><div class="sub" id="impMsg" style="font-size:13px"></div></section>`;
+    P.innerHTML = cab + `<div class="sub" style="font-size:16px">Escolha a planilha da base de cartões (.xlsx). Antes de gravar, o app mostra o que entra, o que muda e o que precisa da sua escolha.</div>
+      <section class="bloco"><label class="fl"><span>Planilha</span><input type="file" id="impArq" accept=".xlsx,.xls"></label><div class="sub" id="impMsg" style="font-size:16px"></div></section>`;
     $('voltarImp').onclick = () => { limpar(); voltar(); };
     $('impArq').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -208,20 +208,20 @@ export async function telaImportar(P, X, { base, voltar, recarregar }) {
   const sel = (id) => { const x = CAS[id]; return `<select data-esc="${id}"><option value="">Nenhum: o cartão do app fica como está</option>${x.cands.map(c => `<option value="${c.p.row.regua_id}"${c.p.row.regua_id === x.escolha ? ' selected' : ''}>${esc(nomePl(c.p))}</option>`).join('')}</select>`; };
   const fmt = (v) => v === true ? 'sim' : v === false ? 'não' : typeof v === 'number' ? v.toLocaleString('pt-BR') : esc(v);
   const n = (L, s, p) => `${L.length} ${L.length === 1 ? s : p}`;
-  P.innerHTML = cab + `<div class="sub" style="font-size:13px">${esc(ARQ)}. Confira e toque em Importar. Nada foi gravado ainda.</div>
+  P.innerHTML = cab + `<div class="sub" style="font-size:16px">${esc(ARQ)}. Confira e toque em Importar. Nada foi gravado ainda.</div>
     <div class="numeros" style="margin-top:12px">
       <div class="num"><div class="l">Cartões novos</div><div class="v">${novos.length}</div><div class="d">entram completos</div></div>
       <div class="num"><div class="l">Já no app</div><div class="v">${ids.length - semPar.length}</div><div class="d">só preenche o que está vazio</div></div>
     </div>
-    <div class="sub" style="font-size:13px">Também entram: ${n(PLAN.salas, 'sala VIP', 'salas VIP')}, ${n(PLAN.segs, 'segmento de banco', 'segmentos de bancos')}, ${PLAN.benef.length + PLAN.progs.length} benefícios, ${PLAN.aero.length ? `${PLAN.aero.length} salas e restaurantes em ${new Set(PLAN.aero.map(a => String(a.aeroporto_iata).trim().toUpperCase())).size} aeroportos, ` : ''}e ${n(PLAN.corr, 'correção para revisar', 'correções para revisar')}. O que já estiver no app não entra de novo.</div>
-    ${escolher.length ? `<div class="secao">Escolha a versão (${escolher.length})</div><section class="bloco" style="margin-top:0"><div class="sub" style="font-size:13px;margin-top:0">O cartão do app parece com mais de um da planilha, ou o nome não é igual. Escolha qual é. O que ninguém escolher entra como cartão novo.</div>
+    <div class="sub" style="font-size:16px">Também entram: ${n(PLAN.salas, 'sala VIP', 'salas VIP')}, ${n(PLAN.segs, 'segmento de banco', 'segmentos de bancos')}, ${PLAN.benef.length + PLAN.progs.length} benefícios, ${PLAN.aero.length ? `${PLAN.aero.length} salas e restaurantes em ${new Set(PLAN.aero.map(a => String(a.aeroporto_iata).trim().toUpperCase())).size} aeroportos, ` : ''}e ${n(PLAN.corr, 'correção para revisar', 'correções para revisar')}. O que já estiver no app não entra de novo.</div>
+    ${escolher.length ? `<div class="secao">Escolha a versão (${escolher.length})</div><section class="bloco" style="margin-top:0"><div class="sub" style="font-size:16px;margin-top:0">O cartão do app parece com mais de um da planilha, ou o nome não é igual. Escolha qual é. O que ninguém escolher entra como cartão novo.</div>
       ${escolher.map(id => `<label class="fl"><span><b style="font-weight:600">${esc(nomeApp(appPorId[id]))}</b>${CAS[id].tipo === 'confira' ? ' (sugestão, confira)' : ''}</span>${sel(id)}</label>`).join('')}</section>` : ''}
-    ${DIF.length ? `<div class="secao">Diferenças (${DIF.reduce((s, x) => s + x.dif.length, 0)})</div><section class="bloco" style="margin-top:0"><div class="sub" style="font-size:13px;margin-top:0">O app já tem um valor e a planilha traz outro. Os números (anuidade, isenção, pontos e sala VIP) já vêm marcados para usar a planilha, que é mais nova e tem fonte; nome e programa ficam como no app. Só mexa se quiser trocar algum.</div>
-      ${DIF.map(({ a, dif }) => `<div style="margin-top:12px"><b style="font-weight:600">${esc(nomeApp(a))}</b>${dif.map(d => `<label class="fc" style="align-items:flex-start"><input type="checkbox" data-dif="${a.id}|${d.k}" ${MARC.has(a.id + '|' + d.k) ? 'checked' : ''}><span style="font-size:13px">${d.rot}: no app <b>${fmt(d.app)}</b>, na planilha <b>${fmt(d.plan)}</b>. Usar a planilha</span></label>`).join('')}</div>`).join('')}</section>` : ''}
+    ${DIF.length ? `<div class="secao">Diferenças (${DIF.reduce((s, x) => s + x.dif.length, 0)})</div><section class="bloco" style="margin-top:0"><div class="sub" style="font-size:16px;margin-top:0">O app já tem um valor e a planilha traz outro. Os números (anuidade, isenção, pontos e sala VIP) já vêm marcados para usar a planilha, que é mais nova e tem fonte; nome e programa ficam como no app. Só mexa se quiser trocar algum.</div>
+      ${DIF.map(({ a, dif }) => `<div style="margin-top:12px"><b style="font-weight:600">${esc(nomeApp(a))}</b>${dif.map(d => `<label class="fc" style="align-items:flex-start"><input type="checkbox" data-dif="${a.id}|${d.k}" ${MARC.has(a.id + '|' + d.k) ? 'checked' : ''}><span style="font-size:16px">${d.rot}: no app <b>${fmt(d.app)}</b>, na planilha <b>${fmt(d.plan)}</b>. Usar a planilha</span></label>`).join('')}</div>`).join('')}</section>` : ''}
     <details class="gsec"><summary><span>Ligados automaticamente (${ligados.length})<small>Mesmo nome no app e na planilha</small></span></summary>${ligados.map(id => `<label class="fl"><span>${esc(nomeApp(appPorId[id]))}</span>${sel(id)}</label>`).join('') || '<div class="vazio">Nenhum.</div>'}<div style="height:12px"></div></details>
-    <details class="gsec"><summary><span>Cartões novos (${novos.length})<small>Não existem no app e entram completos</small></span></summary><div style="font-size:13px;padding-bottom:12px">${novos.map(p => esc(nomePl(p))).join('<br>') || 'Nenhum.'}</div></details>
-    <details class="gsec"><summary><span>Do app sem par na planilha (${semPar.length})<small>Ficam como estão</small></span></summary><div style="font-size:13px;padding-bottom:12px">${semPar.map(id => esc(nomeApp(appPorId[id]))).join('<br>') || 'Nenhum.'}</div></details>
-    <button class="zap grande" id="impOk" style="width:100%;margin-top:14px">Importar</button><div class="sub" id="impMsg" style="font-size:13px"></div>`;
+    <details class="gsec"><summary><span>Cartões novos (${novos.length})<small>Não existem no app e entram completos</small></span></summary><div style="font-size:16px;padding-bottom:12px">${novos.map(p => esc(nomePl(p))).join('<br>') || 'Nenhum.'}</div></details>
+    <details class="gsec"><summary><span>Do app sem par na planilha (${semPar.length})<small>Ficam como estão</small></span></summary><div style="font-size:16px;padding-bottom:12px">${semPar.map(id => esc(nomeApp(appPorId[id]))).join('<br>') || 'Nenhum.'}</div></details>
+    <button class="zap grande" id="impOk" style="width:100%;margin-top:14px">Importar</button><div class="sub" id="impMsg" style="font-size:16px"></div>`;
   $('voltarImp').onclick = () => { limpar(); voltar(); };
   const redesenhar = () => { const y = scrollY; telaImportar(P, X, { base, voltar, recarregar }); scrollTo(0, y); };
   P.querySelectorAll('[data-esc]').forEach(s => s.onchange = () => {

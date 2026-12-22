@@ -1,9 +1,9 @@
 // Maktub Go: base de cartões do mercado e cartões dos clientes da Gestão.
 // As contas (anuidade que paga, isenção pelo gasto, pontos e valor no ano) são feitas aqui, por fórmula, sem IA.
-import * as IMPORTAR from '/admin/app/cartoes-importar.js?v=4';
+import * as IMPORTAR from '/admin/app/cartoes-importar.js?v=5';
 import { simular, OBJETIVOS, facilidade } from '/admin/app/cartoes-simulacao.js?v=10';
-import { desenharEstudo } from '/admin/app/cartoes-estudo.js?v=6';
-import { desenharTextoCliente } from '/admin/app/cartoes-texto-cliente.js?v=4';
+import { desenharEstudo } from '/admin/app/cartoes-estudo.js?v=7';
+import { desenharTextoCliente } from '/admin/app/cartoes-texto-cliente.js?v=5';
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
 
 export const MOEDAS = [['USD', 'pontos por US$ 1'], ['BRL', 'pontos por R$ 1'], ['PCT', '% de cashback']];
@@ -36,7 +36,7 @@ const hojeISO = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Americ
 const velho = (d) => !d || (Date.now() - new Date(String(d).slice(0, 10) + 'T12:00:00')) / 864e5 > 90;
 const dataBR = (d) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '';
 const conferido = (d) => `<span${velho(d) ? ' style="color:var(--alerta)"' : ''}>${d ? 'conferido ' + dataBR(d) : 'não conferido'}</span>`;
-const avisoVelhos = (L, X) => { const v = L.filter(x => velho(x.conferido_em)).length; return v ? `<div class="sub" style="margin-top:8px;font-size:13px">${X.num(v)} ${v === 1 ? 'item conferido' : 'itens conferidos'} há mais de 90 dias ou sem data, em laranja: vale revisar no site do banco.</div>` : ''; };
+const avisoVelhos = (L, X) => { const v = L.filter(x => velho(x.conferido_em)).length; return v ? `<div class="sub" style="margin-top:8px;font-size:16px">${X.num(v)} ${v === 1 ? 'item conferido' : 'itens conferidos'} há mais de 90 dias ou sem data, em laranja: vale revisar no site do banco.</div>` : ''; };
 
 // ao entrar pelo menu, abre a lista (e não o cartão que ficou aberto da última vez)
 export function inicio() { ED = null; ABA_B = 'cartoes'; IMP = false; LIN_ED = null; CORR_ED = null; REG_ED = null; SALAS = SEGS = CORR = NPEND = AERO = REGRAS = null; IMPORTAR.limpar(); }
@@ -93,7 +93,7 @@ export async function telaBase(P, X) {
   const { sb, $, esc } = X;
   const voltar = () => { ED = null; X.ir('gestao'); };
   if (!BASE) {
-    P.innerHTML = `<button class="voltar" id="voltar">‹ Gestão</button><h1 class="titulo" style="margin-top:6px">Base de <em>cartões</em></h1><div class="vazio">Carregando...</div>`;
+    P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Base de <em>cartões</em></h1><div class="vazio">Carregando...</div>`;
     $('voltar').onclick = voltar;
     try { await carregarBase(sb); } catch (e) { if (X.aba() === 'cartoesbase') P.querySelector('.vazio').textContent = X.tec('A base de cartões ainda não foi ativada: rode no Supabase o SQL da base de cartões.'); return; }
     if (X.aba() !== 'cartoesbase') return;
@@ -104,7 +104,7 @@ export async function telaBase(P, X) {
   if (LIN_ED) return formLinha(P, X);
   if (REG_ED) return formRegra(P, X);
   if (TEM_NOVAS() && NPEND === null) { NPEND = 0; contarPendentes(sb).then(c => { NPEND = c; const b = P.querySelector('[data-ab="correcoes"]'); if (b) b.textContent = rotuloAba('correcoes', 'Correções'); }); }
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Gestão</button>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button>
     <h1 class="titulo" style="margin-top:6px">Base de <em>cartões</em></h1>
     ${TEM_NOVAS() ? `<div class="chips" id="abasB" style="margin-top:10px">${ABAS_B.map(([k, l]) => `<button data-ab="${k}" class="${ABA_B === k ? 'on' : ''}">${rotuloAba(k, l)}</button>`).join('')}</div>` : ''}
     <div id="corpoB"></div>`;
@@ -140,7 +140,7 @@ function abaCartoes(corpo, P, X) {
       : `<label class="fc" style="margin-top:8px"><input type="checkbox" id="bIlim" ${FILTRO_C === 'ilim' ? 'checked' : ''}><span>Só cartões com sala VIP ilimitada</span></label>`}
     <section class="bloco" style="margin-top:10px">${L.length ? L.slice(0, LIM_B).map(b => `<button type="button" class="lin" data-b="${b.id}" style="width:100%;background:none;border:0;border-top:1px solid var(--linha);text-align:left;cursor:pointer">
         <span><b style="font-weight:600">${esc(nomeBase(b))}</b>${b.ativo === false ? ' <small>(fora da lista)</small>' : b.vendido_hoje === false ? ' <small>(fora de linha)</small>' : ''}${b.a_confirmar ? ' <span class="tag alerta">a confirmar</span>' : ''}
-          <small style="display:block;color:var(--tinta-3);font-size:13px">${esc(resumoCartao(b, brl))}</small></span>
+          <small style="display:block;color:var(--tinta-3);font-size:16px">${esc(resumoCartao(b, brl))}</small></span>
         ${conferido(b.conferido_em)}</button>`).join('')
       : `<div class="vazio">${BASE.length ? 'Nenhum cartão com essa busca.' : 'Nenhum cartão cadastrado ainda.'}</div>`}</section>
     ${L.length > LIM_B ? `<button type="button" class="ac-sec" id="bMais">Mostrar mais ${Math.min(30, L.length - LIM_B)} de ${num(L.length - LIM_B)}</button>` : ''}
@@ -176,9 +176,9 @@ function formBase(P, X) {
   const caixa = (nome, rot, v) => `<label class="fc"><input type="checkbox" name="${nome}" ${v ? 'checked' : ''}><span>${rot}</span></label>`;
   const grupo = (t) => `<div class="secao" style="margin:18px 0 0">${t}</div>`;
   const c = CORR_ED && CORR_ED.catalogo_id === b.id ? CORR_ED : null;
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Base de cartões</button>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button>
     <h1 class="titulo" style="margin-top:6px">${ED === 'novo' ? 'Novo <em>cartão</em>' : esc(nomeBase(b))}</h1>
-    ${c ? `<div class="config" style="margin-top:12px;font-size:14px"><b>Correção a aplicar: ${esc(c.campo)}</b><br>Hoje na base: ${esc(c.valor_na_base || 'vazio')}<br>Valor atual: ${esc(c.valor_atual || '')}${c.observacao ? '<br>' + esc(c.observacao) : ''}<br>Ajuste o campo abaixo e salve: a correção fica como aceita.</div>` : ''}
+    ${c ? `<div class="config" style="margin-top:12px;font-size:16px"><b>Correção a aplicar: ${esc(c.campo)}</b><br>Hoje na base: ${esc(c.valor_na_base || 'vazio')}<br>Valor atual: ${esc(c.valor_atual || '')}${c.observacao ? '<br>' + esc(c.observacao) : ''}<br>Ajuste o campo abaixo e salve: a correção fica como aceita.</div>` : ''}
     <form class="bloco form" id="fBase">
       <div class="duas-col">${campo('banco', 'Banco *', b.banco, 'text', 'required placeholder="Ex.: Santander"')}${campo('nome', 'Cartão *', b.nome, 'text', 'required placeholder="Ex.: Unique Visa Infinite"')}</div>
       <div class="duas-col">${campo('bandeira', 'Bandeira', b.bandeira, 'text', 'placeholder="Visa, Mastercard, Elo"')}${campo('categoria', 'Categoria', b.categoria, 'text', 'placeholder="Gold, Platinum, Black..."')}</div>
@@ -198,7 +198,7 @@ function formBase(P, X) {
       ${novas ? grupo('Sala VIP') : ''}
       <div class="duas-col">${campo('salas_vip_programa', 'Sala VIP: programa', b.salas_vip_programa, 'text', 'placeholder="LoungeKey, Priority Pass, DragonPass..."')}${campo('salas_vip_ano', 'Acessos por ano (titular)', b.salas_vip_ano, 'number', 'placeholder="em branco se não tiver"')}</div>
       <label class="fc"><input type="checkbox" name="salas_vip_ilimitado" ${b.salas_vip_ilimitado ? 'checked' : ''}><span>Sala VIP ilimitada</span></label>
-      ${novas ? '<div class="sub" style="font-size:13px">O detalhe de cada sala (acompanhantes, gasto mínimo, aeroportos) fica na aba Salas VIP.</div>' + grupo('Para ter o cartão') + `<div class="duas-col">${campo('exige_renda', 'Renda mínima (R$/mês)', b.exige_renda, 'number')}${campo('exige_invest', 'Investimento mínimo (R$)', b.exige_invest, 'number')}</div>${campo('exige_outro', 'Outra exigência', b.exige_outro, 'text', 'placeholder="Ex.: cliente Private, via gerente"')}${caixa('somente_convite', 'Somente por convite', b.somente_convite)}` : ''}
+      ${novas ? '<div class="sub" style="font-size:16px">O detalhe de cada sala (acompanhantes, gasto mínimo, aeroportos) fica na aba Salas VIP.</div>' + grupo('Para ter o cartão') + `<div class="duas-col">${campo('exige_renda', 'Renda mínima (R$/mês)', b.exige_renda, 'number')}${campo('exige_invest', 'Investimento mínimo (R$)', b.exige_invest, 'number')}</div>${campo('exige_outro', 'Outra exigência', b.exige_outro, 'text', 'placeholder="Ex.: cliente Private, via gerente"')}${caixa('somente_convite', 'Somente por convite', b.somente_convite)}` : ''}
       ${novas ? grupo('Outros') : ''}
       ${campo('beneficios', 'Outros benefícios e condições', b.beneficios, 'text', 'placeholder="Ex.: acesso exige gasto mínimo, seguro viagem"')}
       ${novas ? campo('seguro_viagem', 'Seguro viagem', b.seguro_viagem) + campo('observacoes', 'Observações', b.observacoes) : ''}
@@ -265,19 +265,19 @@ function abaSalas(corpo, P, X) {
   const grupos = []; L.forEach(s => { const k = s.banco + ' · ' + s.nome_cartao; const g = grupos.find(x => x.k === k); g ? g.L.push(s) : grupos.push({ k, s, L: [s] }); });
   const linha = (s) => `<div style="border-top:1px solid var(--linha);padding:10px 0">
       <div><b style="font-weight:600">${esc(s.rede_ou_sala)}</b> ${s.tipo ? `<span class="tag">${TIPO_SALA[s.tipo] || esc(s.tipo)}</span>` : ''}${s.a_confirmar ? ' <span class="tag alerta">a confirmar</span>' : ''}</div>
-      <div style="font-size:13px;color:var(--tinta-2);margin-top:4px">${esc([acessosTxt(s.acessos_titular_ano), s.acompanhantes ? 'acompanhantes: ' + s.acompanhantes : '', s.adicionais ? 'adicionais: ' + s.adicionais : ''].filter(Boolean).join(' · '))}</div>
-      ${s.gasto_minimo ? `<div style="font-size:13px;margin-top:2px;${temGastoMin(s) ? 'color:var(--verde)' : 'color:var(--tinta-3)'}">Gasto mínimo: ${esc(s.gasto_minimo)}${n(s.gasto_minimo_rs) ? ` (${brl(s.gasto_minimo_rs)}${n(s.gasto_minimo_faturas) > 1 ? ' em ' + s.gasto_minimo_faturas + ' faturas' : n(s.gasto_minimo_faturas) === 1 ? ' na fatura' : ''})` : ''}</div>` : ''}
-      ${s.aeroportos ? `<div style="font-size:13px;color:var(--tinta-3);margin-top:2px">Aeroportos: ${esc(s.aeroportos)}</div>` : ''}
-      ${s.como_acessar || s.condicao_extra ? `<div style="font-size:13px;color:var(--tinta-3);margin-top:2px">${esc([s.como_acessar, s.condicao_extra].filter(Boolean).join(' · '))}</div>` : ''}
-      ${s.mudou_em_2026 ? `<div style="font-size:13px;color:var(--alerta);margin-top:2px">Mudou em 2026: ${esc(s.mudou_em_2026)}</div>` : ''}
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:13px">${conferido(s.conferido_em)}<span><button class="mini" data-se="${s.id}">editar</button>${s.a_confirmar ? `<button class="mini" data-sc="${s.id}">conferida</button>` : ''}</span></div></div>`;
+      <div style="font-size:16px;color:var(--tinta-2);margin-top:4px">${esc([acessosTxt(s.acessos_titular_ano), s.acompanhantes ? 'acompanhantes: ' + s.acompanhantes : '', s.adicionais ? 'adicionais: ' + s.adicionais : ''].filter(Boolean).join(' · '))}</div>
+      ${s.gasto_minimo ? `<div style="font-size:16px;margin-top:2px;${temGastoMin(s) ? 'color:var(--verde)' : 'color:var(--tinta-3)'}">Gasto mínimo: ${esc(s.gasto_minimo)}${n(s.gasto_minimo_rs) ? ` (${brl(s.gasto_minimo_rs)}${n(s.gasto_minimo_faturas) > 1 ? ' em ' + s.gasto_minimo_faturas + ' faturas' : n(s.gasto_minimo_faturas) === 1 ? ' na fatura' : ''})` : ''}</div>` : ''}
+      ${s.aeroportos ? `<div style="font-size:16px;color:var(--tinta-3);margin-top:2px">Aeroportos: ${esc(s.aeroportos)}</div>` : ''}
+      ${s.como_acessar || s.condicao_extra ? `<div style="font-size:16px;color:var(--tinta-3);margin-top:2px">${esc([s.como_acessar, s.condicao_extra].filter(Boolean).join(' · '))}</div>` : ''}
+      ${s.mudou_em_2026 ? `<div style="font-size:16px;color:var(--alerta);margin-top:2px">Mudou em 2026: ${esc(s.mudou_em_2026)}</div>` : ''}
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:16px">${conferido(s.conferido_em)}<span><button class="mini" data-se="${s.id}">editar</button>${s.a_confirmar ? `<button class="mini" data-sc="${s.id}">conferida</button>` : ''}</span></div></div>`;
   corpo.innerHTML = `${modoSalas()}<div class="sub">Uma linha por cartão e por rede ou sala. No painel do cliente só aparecem as já conferidas.</div>
     <div class="chips" style="margin-top:8px">${filtros.map(([k, l]) => `<button data-sf="${k}" class="${SV.filtro === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="duas-col"><label class="fl"><span>Rede ou sala</span><input id="svRede" value="${esc(SV.rede)}" placeholder="LoungeKey, Priority..."></label><label class="fl"><span>Aeroporto</span><input id="svAero" value="${esc(SV.aero)}" placeholder="Ex.: GRU"></label></div>
     <label class="fl"><span>Gasto mínimo para liberar</span><select id="svGasto">${[['todos', 'Todos'], ['sem', 'Sem gasto mínimo'], ['com', 'Com gasto mínimo']].map(([k, l]) => `<option value="${k}"${SV.gasto === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-    ${SV.aero ? '<div class="sub" style="font-size:13px">Aqui o aeroporto só aparece quando a regra do cartão cita o aeroporto. Para ver tudo o que existe num aeroporto, use "Por aeroporto".</div>' : ''}
+    ${SV.aero ? '<div class="sub" style="font-size:16px">Aqui o aeroporto só aparece quando a regra do cartão cita o aeroporto. Para ver tudo o que existe num aeroporto, use "Por aeroporto".</div>' : ''}
     ${grupos.length ? grupos.map(g => `<section class="bloco"><h2 style="margin-bottom:4px">${esc(g.k)}</h2>${g.L.map(linha).join('')}</section>`).join('') : '<div class="vazio">Nenhuma sala com esses filtros.</div>'}
-    <div class="sub" style="margin-top:8px;font-size:13px">${num(L.length)} de ${num(SALAS.length)} linhas.</div>${avisoVelhos(L, X)}`;
+    <div class="sub" style="margin-top:8px;font-size:16px">${num(L.length)} de ${num(SALAS.length)} linhas.</div>${avisoVelhos(L, X)}`;
   ligarModo(corpo, P, X);
   corpo.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { SV.filtro = b.dataset.sf; telaBase(P, X); });
   const texto = (id, k) => { $(id).oninput = (e) => { SV[k] = e.target.value; const pos = e.target.selectionStart; telaBase(P, X); const el = $(id); el.focus(); el.setSelectionRange(pos, pos); }; };
@@ -329,17 +329,17 @@ function abaAeroportos(corpo, P, X) {
   const item = (a) => `<div style="border-top:1px solid var(--linha);padding:10px 0">
       <div><b style="font-weight:600">${esc(a.sala)}</b> <span class="tag">${esc(TIPO_AERO[a.tipo] || a.tipo || 'sala')}</span>${a.a_confirmar ? ' <span class="tag alerta">a confirmar</span>' : ''}</div>
       ${a.sala === 'sem sala VIP' ? '' : `<div style="margin-top:6px">${selos(a)}</div>`}
-      ${a.outras_formas_acesso ? `<div style="font-size:13px;color:var(--tinta-2);margin-top:4px">${esc(a.outras_formas_acesso)}</div>` : ''}
-      <div style="font-size:13px;color:var(--tinta-3);margin-top:2px">${esc([AREA_TXT[a.area] || '', a.localizacao, a.horario].filter(Boolean).join(' · '))}</div>
-      ${a.observacao ? `<div style="font-size:13px;color:var(--tinta-3);margin-top:2px">${esc(a.observacao)}</div>` : ''}
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:13px;gap:8px">${conferido(a.conferido_em)}<span>${a.fonte && /^https?:\/\//.test(a.fonte) ? `<a class="mini" href="${esc(a.fonte)}" target="_blank" rel="noopener">fonte</a>` : ''}<button class="mini" data-ae-ed="${a.id}">editar</button>${a.a_confirmar ? `<button class="mini" data-ae-ok="${a.id}">conferida</button>` : ''}</span></div></div>`;
+      ${a.outras_formas_acesso ? `<div style="font-size:16px;color:var(--tinta-2);margin-top:4px">${esc(a.outras_formas_acesso)}</div>` : ''}
+      <div style="font-size:16px;color:var(--tinta-3);margin-top:2px">${esc([AREA_TXT[a.area] || '', a.localizacao, a.horario].filter(Boolean).join(' · '))}</div>
+      ${a.observacao ? `<div style="font-size:16px;color:var(--tinta-3);margin-top:2px">${esc(a.observacao)}</div>` : ''}
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:16px;gap:8px">${conferido(a.conferido_em)}<span>${a.fonte && /^https?:\/\//.test(a.fonte) ? `<a class="mini" href="${esc(a.fonte)}" target="_blank" rel="noopener">fonte</a>` : ''}<button class="mini" data-ae-ed="${a.id}">editar</button>${a.a_confirmar ? `<button class="mini" data-ae-ok="${a.id}">conferida</button>` : ''}</span></div></div>`;
   const quemEntra = (L) => REDES.filter(([k]) => L.some(a => a[k] === true || a[k] === null)).map(([k, rot]) => { const C = [...CR[k].entries()].sort((x, y) => x[0].localeCompare(y[0]));
-    return `<details style="border-top:1px solid var(--linha);padding:8px 0"><summary style="cursor:pointer;font-size:14px"><b style="font-weight:600">${rot}</b>: ${C.length ? num(C.length) + (C.length === 1 ? ' cartão da base' : ' cartões da base') : 'nenhum cartão da base'}</summary>
-      <div style="font-size:13px;color:var(--tinta-2);margin-top:6px">${C.map(([nm, s]) => `${esc(nm)} (${acessoCurto(s)})`).join('<br>') || 'Nenhum.'}</div></details>`; }).join('');
+    return `<details style="border-top:1px solid var(--linha);padding:8px 0"><summary style="cursor:pointer;font-size:16px"><b style="font-weight:600">${rot}</b>: ${C.length ? num(C.length) + (C.length === 1 ? ' cartão da base' : ' cartões da base') : 'nenhum cartão da base'}</summary>
+      <div style="font-size:16px;color:var(--tinta-2);margin-top:6px">${C.map(([nm, s]) => `${esc(nm)} (${acessoCurto(s)})`).join('<br>') || 'Nenhum.'}</div></details>`; }).join('');
   const bloco = ({ a, L }) => {
     const F = L.filter(x => redeOk(x) && tipoOk(x)), ters = [...new Set(F.map(x => x.terminal || 'Terminal não informado'))];
-    return `<section class="bloco"><h2 style="margin-bottom:2px">${esc(a.aeroporto_iata)} · ${esc(a.cidade || a.aeroporto_nome || '')}</h2><div class="sub" style="margin-top:0;font-size:13px">${esc([a.aeroporto_nome, a.pais].filter(Boolean).join(', '))} · ${num(L.filter(ehSala).length)} salas e ${num(L.filter(x => !ehSala(x)).length)} restaurantes ou experiências</div>
-      ${quemEntra(L) ? `<div style="margin-top:10px"><div style="font-size:13px;color:var(--tinta-3)">Quem entra pelas redes (cartões da base de cartões):</div>${quemEntra(L)}</div>` : ''}
+    return `<section class="bloco"><h2 style="margin-bottom:2px">${esc(a.aeroporto_iata)} · ${esc(a.cidade || a.aeroporto_nome || '')}</h2><div class="sub" style="margin-top:0;font-size:16px">${esc([a.aeroporto_nome, a.pais].filter(Boolean).join(', '))} · ${num(L.filter(ehSala).length)} salas e ${num(L.filter(x => !ehSala(x)).length)} restaurantes ou experiências</div>
+      ${quemEntra(L) ? `<div style="margin-top:10px"><div style="font-size:16px;color:var(--tinta-3)">Quem entra pelas redes (cartões da base de cartões):</div>${quemEntra(L)}</div>` : ''}
       ${ters.length ? ters.map(t => `<div class="secao" style="margin:16px 0 0">${esc(t)}</div>${F.filter(x => (x.terminal || 'Terminal não informado') === t).sort((x, y) => Number(!ehSala(x)) - Number(!ehSala(y)) || String(x.sala).localeCompare(String(y.sala))).map(item).join('')}`).join('') : '<div class="vazio">Nada com esses filtros.</div>'}</section>`;
   };
   const paises = [...new Set([...porIata.values()].map(x => x.a.pais || 'Outros'))].sort((x, y) => (x === 'Brasil' ? -1 : y === 'Brasil' ? 1 : x.localeCompare(y)));
@@ -348,7 +348,7 @@ function abaAeroportos(corpo, P, X) {
     ${q ? `<div class="chips" style="margin-top:8px">${[['todos', 'Tudo'], ['salas', 'Salas'], ['rest', 'Restaurantes e experiências']].map(([k, l]) => `<button data-sat="${k}" class="${SA.tipo === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="chips">${[['todas', 'Qualquer programa'], ...REDES.map(([k, l]) => [k, l])].map(([k, l]) => `<button data-sar="${k}" class="${SA.rede === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${achados.length ? achados.map(bloco).join('') : '<div class="vazio">Nenhum aeroporto com esse nome na base.</div>'}
-      <div class="sub" style="margin-top:8px;font-size:13px">"Priority Pass?" quer dizer que a fonte não confirma: vale olhar o app da rede antes de indicar ao cliente.</div>`
+      <div class="sub" style="margin-top:8px;font-size:16px">"Priority Pass?" quer dizer que a fonte não confirma: vale olhar o app da rede antes de indicar ao cliente.</div>`
     : paises.map(pa => `<div class="secao" style="margin:16px 0 6px">${esc(pa)}</div><div class="chips" style="flex-wrap:wrap">${[...porIata.values()].filter(x => (x.a.pais || 'Outros') === pa).map(({ a, L }) => `<button data-sae="${esc(a.aeroporto_iata)}">${esc(a.aeroporto_iata)} · ${esc(a.cidade || '')} (${L.length})</button>`).join('')}</div>`).join('')}
     ${avisoVelhos(q ? achados.flatMap(x => x.L) : AERO, X)}`;
   ligarModo(corpo, P, X);
@@ -369,16 +369,16 @@ function abaBancos(corpo, P, X) {
   const L = SEGS.filter(s => !BUSCA_BANCO || (s.banco + ' ' + s.segmento).toLowerCase().includes(BUSCA_BANCO.toLowerCase()));
   const bancos = [...new Set(L.map(s => s.banco))];
   const valor = (v, t) => n(v) ? brl(v) : t || 'não informado';
-  const item = (rot, v) => v ? `<div style="font-size:13px;margin-top:6px"><span style="color:var(--tinta-3)">${rot}:</span> ${esc(v)}</div>` : '';
+  const item = (rot, v) => v ? `<div style="font-size:16px;margin-top:6px"><span style="color:var(--tinta-3)">${rot}:</span> ${esc(v)}</div>` : '';
   const seg = (s) => `<details style="border-top:1px solid var(--linha);padding:10px 0"><summary style="cursor:pointer"><b style="font-weight:600">${s.posicao_regua ? s.posicao_regua + '. ' : ''}${esc(s.segmento)}</b>${s.somente_convite ? ' <span class="tag ouro">convite</span>' : ''}${s.a_confirmar ? ' <span class="tag alerta">a confirmar</span>' : ''}
-      <small style="display:block;color:var(--tinta-3);font-size:13px">renda mínima: ${esc(valor(s.renda_minima, s.renda_minima_txt))} · investimento mínimo: ${esc(valor(s.investimento_minimo, s.investimento_minimo_txt))}</small></summary>
-      ${item('Outra exigência', s.outra_exigencia)}${item('Cartões liberados', s.cartoes_liberados)}${(s.cartoes_ids || []).length ? `<div style="font-size:13px;color:var(--tinta-3)">${s.cartoes_ids.length} ligados à base de cartões</div>` : ''}
+      <small style="display:block;color:var(--tinta-3);font-size:16px">renda mínima: ${esc(valor(s.renda_minima, s.renda_minima_txt))} · investimento mínimo: ${esc(valor(s.investimento_minimo, s.investimento_minimo_txt))}</small></summary>
+      ${item('Outra exigência', s.outra_exigencia)}${item('Cartões liberados', s.cartoes_liberados)}${(s.cartoes_ids || []).length ? `<div style="font-size:16px;color:var(--tinta-3)">${s.cartoes_ids.length} ligados à base de cartões</div>` : ''}
       ${item('Isenção pelo relacionamento', s.isencao_relacionamento)}${item('Bônus de pontos', s.bonus_pontos)}${item('Sala VIP do segmento', s.beneficio_sala_vip)}${item('Como subir', s.como_subir)}${item('Observações', s.observacoes)}${item('Fonte', s.fonte)}
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:13px">${conferido(s.conferido_em)}<span><button class="mini" data-be="${s.id}">editar</button>${s.a_confirmar ? `<button class="mini" data-bc="${s.id}">conferido</button>` : ''}</span></div></details>`;
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:16px">${conferido(s.conferido_em)}<span><button class="mini" data-be="${s.id}">editar</button>${s.a_confirmar ? `<button class="mini" data-bc="${s.id}">conferido</button>` : ''}</span></div></details>`;
   corpo.innerHTML = `<div class="sub">Segmentos de cada banco, do de entrada ao topo: o que pedem, que cartões liberam e como subir.</div>
     <label class="fl"><span>Buscar</span><input id="bbBusca" value="${esc(BUSCA_BANCO)}" placeholder="Banco ou segmento"></label>
     ${bancos.length ? bancos.map(bn => `<section class="bloco"><h2 style="margin-bottom:4px">${esc(bn)}</h2>${L.filter(s => s.banco === bn).sort((a, b) => (a.posicao_regua || 99) - (b.posicao_regua || 99)).map(seg).join('')}</section>`).join('') : '<div class="vazio">Nenhum segmento com essa busca.</div>'}
-    <div class="sub" style="margin-top:8px;font-size:13px">${num(L.length)} segmentos de ${num(bancos.length)} bancos.</div>${avisoVelhos(L, X)}`;
+    <div class="sub" style="margin-top:8px;font-size:16px">${num(L.length)} segmentos de ${num(bancos.length)} bancos.</div>${avisoVelhos(L, X)}`;
   $('bbBusca').oninput = (e) => { BUSCA_BANCO = e.target.value; const pos = e.target.selectionStart; telaBase(P, X); const el = $('bbBusca'); el.focus(); el.setSelectionRange(pos, pos); };
   corpo.querySelectorAll('[data-be]').forEach(b => b.onclick = () => { LIN_ED = { tabela: 'bancos_segmentos', id: b.dataset.be }; telaBase(P, X); scrollTo(0, 0); });
   corpo.querySelectorAll('[data-bc]').forEach(b => b.onclick = () => marcarConferido(X, P, 'bancos_segmentos', SEGS, b.dataset.bc));
@@ -413,7 +413,7 @@ function formLinha(P, X) {
   if (!x) return voltar();
   const C = CAMPOS_LIN[LIN_ED.tabela];
   const titulo = LIN_ED.tabela === 'cartoes_salas_vip' ? `${esc(x.banco)} · ${esc(x.nome_cartao)}` : LIN_ED.tabela === 'salas_aeroportos' ? `${esc(x.aeroporto_iata)} · ${esc(x.sala)}` : `${esc(x.banco)}`;
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Base de cartões</button><h1 class="titulo" style="margin-top:6px">${titulo}</h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">${titulo}</h1>
     <form class="bloco form" id="fLin">${C.map(([k, rot, tipo, ops]) => tipo === 'bool' ? `<label class="fc"><input type="checkbox" name="${k}" ${x[k] ? 'checked' : ''}><span>${rot}</span></label>`
       : tipo === 'select' ? `<label class="fl"><span>${rot}</span><select name="${k}">${ops.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(x[k] ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`
       : tipo === 'tri' ? `<label class="fl"><span>${rot}</span><select name="${k}">${[['', 'a confirmar'], ['true', 'sim'], ['false', 'não']].map(([v, l]) => `<option value="${v}"${String(x[k] ?? '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`
@@ -470,14 +470,14 @@ function abaCorrecoes(corpo, P, X) {
     <div class="chips" style="margin-top:8px">${st.map(([k, l]) => `<button data-cs="${k}" class="${CORR_ST === k ? 'on' : ''}">${l} (${CORR.filter(c => c.status === k).length})</button>`).join('')}</div>
     ${L.length ? L.map(c => `<section class="bloco" style="padding:12px 14px">
       <div><b style="font-weight:600">${esc(c.banco)} · ${esc(c.nome_cartao)}</b> <span class="tag">${esc(CAMPO_TXT[c.campo] || c.campo)}</span>${c.origem === 'vigia' ? ' <span class="tag ouro">vigia</span>' : ''}</div>
-      <div style="font-size:13px;margin-top:6px"><span style="color:var(--tinta-3)">Na base:</span> ${esc(c.valor_na_base || 'vazio')}</div>
-      <div style="font-size:14px;margin-top:2px"><span style="color:var(--tinta-3);font-size:13px">Atual:</span> <b style="font-weight:600">${esc(c.valor_atual || '')}</b></div>
-      ${c.observacao ? `<div style="font-size:13px;color:var(--tinta-2);margin-top:4px">${esc(c.observacao)}</div>` : ''}
-      ${c.fonte ? `<div style="font-size:13px;margin-top:4px;overflow-wrap:anywhere">${/^https?:\/\//.test(c.fonte) ? `<a href="${esc(c.fonte)}" target="_blank" rel="noopener">fonte</a>` : esc(c.fonte)}</div>` : ''}
-      ${!cat(c) ? '<div style="font-size:13px;color:var(--alerta);margin-top:4px">Este cartão ainda não está na base.</div>' : ''}
+      <div style="font-size:16px;margin-top:6px"><span style="color:var(--tinta-3)">Na base:</span> ${esc(c.valor_na_base || 'vazio')}</div>
+      <div style="font-size:16px;margin-top:2px"><span style="color:var(--tinta-3);font-size:16px">Atual:</span> <b style="font-weight:600">${esc(c.valor_atual || '')}</b></div>
+      ${c.observacao ? `<div style="font-size:16px;color:var(--tinta-2);margin-top:4px">${esc(c.observacao)}</div>` : ''}
+      ${c.fonte ? `<div style="font-size:16px;margin-top:4px;overflow-wrap:anywhere">${/^https?:\/\//.test(c.fonte) ? `<a href="${esc(c.fonte)}" target="_blank" rel="noopener">fonte</a>` : esc(c.fonte)}</div>` : ''}
+      ${!cat(c) ? '<div style="font-size:16px;color:var(--alerta);margin-top:4px">Este cartão ainda não está na base.</div>' : ''}
       <div style="display:flex;gap:8px;margin-top:10px">${c.status === 'pendente' ? `<button class="zap" data-ca="${c.id}" style="flex:1">${valorAuto(c) !== undefined && cat(c) ? 'Aceitar e aplicar' : cat(c) ? 'Aceitar e ajustar' : 'Aceitar'}</button><button class="sec" data-cr="${c.id}" style="flex:1">Recusar</button>`
         : `<button class="sec" data-cp="${c.id}" style="flex:1">Voltar para pendentes</button>`}</div></section>`).join('') : `<div class="vazio">Nenhuma correção ${CORR_ST === 'pendente' ? 'pendente' : CORR_ST === 'aceita' ? 'aceita' : 'recusada'}.</div>`}
-    <div class="sub" style="margin-top:8px;font-size:13px">${num(L.length)} nesta lista.</div>`;
+    <div class="sub" style="margin-top:8px;font-size:16px">${num(L.length)} nesta lista.</div>`;
   corpo.querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { CORR_ST = b.dataset.cs; telaBase(P, X); });
   const achar = (id) => CORR.find(c => c.id === id);
   corpo.querySelectorAll('[data-cr]').forEach(b => b.onclick = async () => { if (await decidirCorrecao(X, achar(b.dataset.cr), 'recusada')) { aviso('Correção recusada.'); telaBase(P, X); } });
@@ -563,7 +563,7 @@ function ligarLista(box, c, X, onPrimeiro, C, cot, refs) {
         const rot = b ? 'Achei na base: confira' + (ja.has(b.id) ? ' (o cliente já tem esse cartão)' : '')
           : A.length ? `${A0[0]._parcial ? 'Parecido na base' : 'Mais de um na base'} (${A.map(nomeBase).join(', ')}): escolha se for um deles; se não, fica fora da base` : 'Não achei na base: entra como fora da base para cadastrar depois';
         return `<div class="bloco" style="padding:10px 12px;margin-top:8px;${b ? '' : 'border-left:3px solid var(--alerta)'}" data-li="${i}">
-        <div style="font-size:13px;color:var(--tinta-2)">${esc(x.linha)}</div>
+        <div style="font-size:16px;color:var(--tinta-2)">${esc(x.linha)}</div>
         <label class="fl" style="margin-top:6px"><span data-rot${b ? '' : ' style="color:var(--alerta)"'}>${esc(rot)}</span><select name="li_base">${ops(b ? b.id : 'outro')}</select></label>
         <div class="duas-col"><label class="fl"><span>Limite (R$)</span><input name="li_lim" type="number" inputmode="decimal" step="any" value="${x.limite ?? ''}" placeholder="pendente"></label><label class="fl"><span>Observação</span><input name="li_obs" value="${esc(x.obs)}" placeholder="opcional"></label></div></div>`; }).join('')}
       <button class="zap grande" type="button" id="cxSalvarLista" style="width:100%;margin-top:10px">Salvar ${L.length} ${L.length === 1 ? 'cartão' : 'cartões'}</button><div class="sub" id="cxMsgLista"></div>`;
@@ -616,11 +616,11 @@ export async function secaoCliente(box, c, X, onPrimeiro) {
     ].filter(Boolean).join(' · ');
     const res = k.resultado === null ? '' : `<b style="font-weight:600;color:${k.resultado >= 0 ? 'var(--verde)' : 'var(--alerta)'}">${k.resultado >= 0 ? '+' : '−'} ${brl(Math.abs(k.resultado))}/ano</b>`;
     return `<div class="lin" style="align-items:flex-start"><span><b style="font-weight:600">${esc(cat ? nomeBase(cat) : [x.banco, x.categoria].filter(Boolean).join(' '))}</b>${!cat ? ' <small style="color:var(--alerta)">(fora da base)</small>' : ''}
-        <small style="display:block;color:var(--tinta-3);font-size:12px">${esc(det)}</small>
-        ${x.disponivel !== null && x.disponivel !== undefined ? `<small style="display:block;color:var(--tinta-3);font-size:12px">disponível ${brl(x.disponivel)}, informado pelo cliente em ${data(x.disponivel_em)}</small>` : ''}
-        ${x.anuidade_situacao || (cat && n(cat.anuidade_anual) > 0 && k.custo !== null && n(cat.anuidade_anual) > k.custo) ? `<small style="display:block;color:var(--tinta-3);font-size:13px">${esc([(SIT_ANU.find(s => s[0] === x.anuidade_situacao) || [])[1], cat && n(cat.anuidade_anual) > 0 && k.custo !== null && n(cat.anuidade_anual) > k.custo ? `economia de ${brl(n(cat.anuidade_anual) - k.custo)} no ano sobre a anuidade cheia` : '', x.anuidade_mes_renovacao ? 'renova em ' + MESES[x.anuidade_mes_renovacao - 1].toLowerCase() : ''].filter(Boolean).join(' · '))}</small>` : ''}
-        ${x.dia_vencimento ? `<small style="display:block;color:var(--tinta-3);font-size:13px">fatura vence todo dia ${x.dia_vencimento}, informado pelo cliente em ${data(x.vencimento_em)}</small>` : ''}
-        ${x.observacao_interna ? `<small style="display:block;color:var(--tinta-3);font-size:12px">${esc(x.observacao_interna)}</small>` : ''}</span>
+        <small style="display:block;color:var(--tinta-3);font-size:16px">${esc(det)}</small>
+        ${x.disponivel !== null && x.disponivel !== undefined ? `<small style="display:block;color:var(--tinta-3);font-size:16px">disponível ${brl(x.disponivel)}, informado pelo cliente em ${data(x.disponivel_em)}</small>` : ''}
+        ${x.anuidade_situacao || (cat && n(cat.anuidade_anual) > 0 && k.custo !== null && n(cat.anuidade_anual) > k.custo) ? `<small style="display:block;color:var(--tinta-3);font-size:16px">${esc([(SIT_ANU.find(s => s[0] === x.anuidade_situacao) || [])[1], cat && n(cat.anuidade_anual) > 0 && k.custo !== null && n(cat.anuidade_anual) > k.custo ? `economia de ${brl(n(cat.anuidade_anual) - k.custo)} no ano sobre a anuidade cheia` : '', x.anuidade_mes_renovacao ? 'renova em ' + MESES[x.anuidade_mes_renovacao - 1].toLowerCase() : ''].filter(Boolean).join(' · '))}</small>` : ''}
+        ${x.dia_vencimento ? `<small style="display:block;color:var(--tinta-3);font-size:16px">fatura vence todo dia ${x.dia_vencimento}, informado pelo cliente em ${data(x.vencimento_em)}</small>` : ''}
+        ${x.observacao_interna ? `<small style="display:block;color:var(--tinta-3);font-size:16px">${esc(x.observacao_interna)}</small>` : ''}</span>
       <span style="text-align:right">${n(x.limite) !== null ? brl(x.limite) : 'limite a confirmar'}${res ? '<br>' + res : ''}<br>${!cat ? `<button class="mini" data-cb="${x.id}">cadastrar na base</button>` : ''}<button class="mini" data-ce="${x.id}">editar</button><button class="mini" data-cd="${x.id}">excluir</button></span></div>${!cat ? `<div data-cbf="${x.id}" hidden></div>` : ''}`;
   };
   box.innerHTML = (X.abrirCalc ? '<button class="sec" type="button" data-calc style="width:100%;margin:0 0 10px">Abrir na calculadora de cartões</button><div data-sims></div>' : '') + (C.length ? `<div class="numeros" style="margin:0 0 6px">
@@ -628,7 +628,7 @@ export async function secaoCliente(box, c, X, onPrimeiro) {
         <div class="num" data-fx="anu" role="button" tabindex="0" style="cursor:pointer"><div class="l">Anuidades no ano</div><div class="v">${brl(tot.custo)}</div><div class="d">${tot.semAnu ? `${tot.semAnu} sem anuidade conhecida` : 'com as isenções pelo gasto'}${tot.economia ? ` · economia de ${brl(tot.economia)} no ano` : ''}</div></div>
         <div class="num"><div class="l">Valor dos pontos no ano</div><div class="v">${brl(tot.valor)}</div><div class="d">${num(Math.round(tot.pontos))} pts pelo gasto informado</div></div>
         <div class="num" data-fx="vip" role="button" tabindex="0" style="cursor:pointer"><div class="l">Sala VIP</div><div class="v">${tot.vipIlim.length ? 'Ilimitada' : num(tot.vip) + ' acessos'}</div><div class="d">${tot.vipIlim.length ? esc(tot.vipIlim.join(', ')) : 'por ano, somando os cartões; nenhum ilimitado'}</div></div>
-      </div>${K.some(o => !o.cat) ? `<div class="sub" style="color:var(--alerta);margin:4px 0">${K.filter(o => !o.cat).length === 1 ? '1 cartão fora da base' : K.filter(o => !o.cat).length + ' cartões fora da base'}: confira a anuidade no site do banco e toque em "cadastrar na base" para entrar nas contas.</div>` : ''}<div id="cxFiltro"></div><div id="cxLinhas">${K.map((o, i) => `<div data-lin="${i}">${linha(o)}<small data-anu hidden style="display:block;font-size:13px;color:var(--tinta-2);margin:-4px 0 8px"></small></div>`).join('')}</div>` : '<div class="vazio">Nenhum cartão lançado. Eles chegam pelo checklist pré-onboard.</div>')
+      </div>${K.some(o => !o.cat) ? `<div class="sub" style="color:var(--alerta);margin:4px 0">${K.filter(o => !o.cat).length === 1 ? '1 cartão fora da base' : K.filter(o => !o.cat).length + ' cartões fora da base'}: confira a anuidade no site do banco e toque em "cadastrar na base" para entrar nas contas.</div>` : ''}<div id="cxFiltro"></div><div id="cxLinhas">${K.map((o, i) => `<div data-lin="${i}">${linha(o)}<small data-anu hidden style="display:block;font-size:16px;color:var(--tinta-2);margin:-4px 0 8px"></small></div>`).join('')}</div>` : '<div class="vazio">Nenhum cartão lançado. Eles chegam pelo checklist pré-onboard.</div>')
     + `<details style="margin-top:8px" id="cxForm"${C.length ? '' : ' open'}><summary class="sub" style="cursor:pointer">+ Adicionar cartão</summary><div id="cxCampos"></div></details>`
     + `<details style="margin-top:8px" id="cxLista"><summary class="sub" style="cursor:pointer">+ Colar lista de cartões</summary>
         <div class="sub" style="margin-top:6px">Uma linha por cartão: o nome e o limite (ou "pendente"). Ex.: Inter Prime 50.000. O app procura cada um na base e puxa a anuidade.</div>
@@ -756,8 +756,8 @@ export async function secaoCliente(box, c, X, onPrimeiro) {
   // simulações da calculadora (do cliente e dos cards de lead dele): ponto de partida do estudo; tocar abre a calculadora
   if (X.simulacoes && box.querySelector('[data-sims]')) X.simulacoes.listar(c.id).then(L => {
     const el = box.querySelector('[data-sims]'); if (!el || !L || !L.length) return;
-    el.innerHTML = `<div class="sub" style="font-size:13px;margin:0 0 4px">Simulações da calculadora</div>${L.slice(0, 5).map(x => `<button type="button" class="lin" data-simab style="width:100%;background:none;border:0;border-top:1px solid var(--linha);text-align:left;cursor:pointer;font-size:16px">
-      <span>${esc(X.simulacoes.resumo(x))}<small style="display:block;color:var(--tinta-3);font-size:13px">${esc(X.simulacoes.rodape(x))}</small></span></button>`).join('')}<div style="height:10px"></div>`;
+    el.innerHTML = `<div class="sub" style="font-size:16px;margin:0 0 4px">Simulações da calculadora</div>${L.slice(0, 5).map(x => `<button type="button" class="lin" data-simab style="width:100%;background:none;border:0;border-top:1px solid var(--linha);text-align:left;cursor:pointer;font-size:16px">
+      <span>${esc(X.simulacoes.resumo(x))}<small style="display:block;color:var(--tinta-3);font-size:16px">${esc(X.simulacoes.rodape(x))}</small></span></button>`).join('')}<div style="height:10px"></div>`;
     el.querySelectorAll('[data-simab]').forEach(b => b.onclick = () => X.abrirCalc(c.id));
   });
   box.querySelectorAll('[data-ce]').forEach(b => b.onclick = () => { const x = C.find(y => y.id === b.dataset.ce); const d = box.querySelector('#cxForm'); d.open = true; d.querySelector('summary').textContent = 'Editar cartão'; desenharForm(x); d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
@@ -805,7 +805,7 @@ function statusGrupos(ctx) {
 export async function abaCartoesCliente(el, c, X, onPrimeiro) {
   const { sb, esc } = X;
   // a aba em 3 passos: 1. dados do cliente, 2. análise (simulação), 3. relatório (PDF interno e, se quiser, publicar no painel)
-  const grupo = (g, titulo, corpoId, conteudo) => `<details class="cxGrupo" data-g="${g}" style="border-top:1px solid var(--linha);padding:4px 0"><summary style="cursor:pointer;padding:10px 0;font-size:16px"><b style="font-weight:600">${titulo}</b> <span data-st="${g}" style="font-size:13px;color:var(--tinta-3)"></span></summary>
+  const grupo = (g, titulo, corpoId, conteudo) => `<details class="cxGrupo" data-g="${g}" style="border-top:1px solid var(--linha);padding:4px 0"><summary style="cursor:pointer;padding:10px 0;font-size:16px"><b style="font-weight:600">${titulo}</b> <span data-st="${g}" style="font-size:16px;color:var(--tinta-3)"></span></summary>
       <section class="bloco" style="margin-top:0" id="${corpoId}">${conteudo}</section></details>`;
   el.innerHTML = `<div class="chips" id="cxPassos" role="tablist" style="margin-top:12px">${PASSOS_CX.map(([k, l]) => `<button type="button" role="tab" data-passo-bt="${k}">${l}</button>`).join('')}</div>
     <div data-passo="dados"><div id="cxFalta"></div>
@@ -845,13 +845,13 @@ async function beneficiosUsados(ctx) {
   const U = bu.data || [], B = bb.data || [];
   const nomeK = (k) => { const b = (BASE || []).find(x => x.id === k.catalogo_id); return b ? nomeBase(b) : [k.banco, k.categoria].filter(Boolean).join(' '); };
   const valor = (u) => u && n(u.valor_ano) !== null ? u.valor_ano : '';
-  box.innerHTML = meus.length ? `<div class="sub" style="margin-top:0;font-size:13px">Marque o que o cliente usa de verdade. Sala VIP vale pelas visitas lançadas e seguro viagem pelas viagens internacionais do perfil, pelos valores de referência das Regras. Nos outros, informe o valor por ano.</div>
+  box.innerHTML = meus.length ? `<div class="sub" style="margin-top:0;font-size:16px">Marque o que o cliente usa de verdade. Sala VIP vale pelas visitas lançadas e seguro viagem pelas viagens internacionais do perfil, pelos valores de referência das Regras. Nos outros, informe o valor por ano.</div>
     ${meus.map(k => { const L = B.filter(b => b.catalogo_id === k.catalogo_id), usados = U.filter(u => u.cartao_id === k.id && u.usa !== false).length;
-      return `<details style="border-top:1px solid var(--linha);padding:8px 0"><summary style="cursor:pointer"><b style="font-weight:600">${esc(nomeK(k))}</b> <span style="font-size:13px;color:var(--tinta-3)">${usados ? usados + (usados === 1 ? ' benefício usado' : ' benefícios usados') : 'nenhum marcado'} · ${L.length} na base</span></summary>
+      return `<details style="border-top:1px solid var(--linha);padding:8px 0"><summary style="cursor:pointer"><b style="font-weight:600">${esc(nomeK(k))}</b> <span style="font-size:16px;color:var(--tinta-3)">${usados ? usados + (usados === 1 ? ' benefício usado' : ' benefícios usados') : 'nenhum marcado'} · ${L.length} na base</span></summary>
         ${L.length ? L.map(b => { const u = U.find(x => x.cartao_id === k.id && x.beneficio_id === b.id), on = u && u.usa !== false;
-          return `<div style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px dashed var(--linha)"><label class="fc" style="flex:1;margin:0"><input type="checkbox" data-bu="${k.id}|${b.id}" ${on ? 'checked' : ''}><span style="font-size:14px">${esc(b.beneficio)}<small style="display:block;font-size:13px;color:var(--tinta-3)">${esc([b.categoria, b.condicao].filter(Boolean).join(' · '))}</small></span></label>
+          return `<div style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px dashed var(--linha)"><label class="fc" style="flex:1;margin:0"><input type="checkbox" data-bu="${k.id}|${b.id}" ${on ? 'checked' : ''}><span style="font-size:16px">${esc(b.beneficio)}<small style="display:block;font-size:16px;color:var(--tinta-3)">${esc([b.categoria, b.condicao].filter(Boolean).join(' · '))}</small></span></label>
             <input type="number" inputmode="decimal" step="any" data-buv="${k.id}|${b.id}" value="${esc(valor(u))}" placeholder="R$/ano" aria-label="Valor por ano" style="width:110px;font-size:16px" ${on ? '' : 'hidden'}></div>`; }).join('')
-        : '<div class="vazio" style="font-size:14px">A base não tem benefícios deste cartão.</div>'}</details>`; }).join('')}`
+        : '<div class="vazio" style="font-size:16px">A base não tem benefícios deste cartão.</div>'}</details>`; }).join('')}`
     : '<div class="vazio">Lance os cartões do cliente para marcar os benefícios que ele usa.</div>';
   const achar = (kid, bid) => U.find(x => x.cartao_id === kid && x.beneficio_id === bid);
   const salvar = async (kid, bid, campos) => {
@@ -902,15 +902,15 @@ async function desenharSimulacao(ctx) {
   const anuTxt = (c) => c.anuidade === 0 ? (c.isenta ? 'isenta pelo gasto' : 'grátis') : brl(c.anuidade);
   const salaTxt = (s) => !s.redes.length ? 'sem rede de sala VIP' : s.redes.map(r => `${r.rede} ${r.acessos === -1 ? 'ilimitado' : r.acessos ? r.acessos + '/ano' : 'pago'} (${r.por.map(x => `${x.salas} em ${x.aeroporto}`).join(', ')})`).join(' · ')
     + (s.ilimitado && (s.adicionais || s.convidados) ? ` · ${[s.adicionais ? `${s.adicionais} ${s.adicionais === 1 ? 'adicional' : 'adicionais'} com acesso próprio` : '', s.convidados ? `${s.convidados} convidados por ano` : ''].filter(Boolean).join(', ')}` : '');
-  const parte = (x, rot) => `<div style="font-size:14px;margin-top:4px"><span style="color:var(--tinta-3)">${rot}:</span> <b style="font-weight:600">${esc(x.cartao)}</b> com ${brl(x.gasto_mes)}/mês${x.limite !== null ? ` (limite ${brl(x.limite)}${x.limite_estimado ? ', estimado' : ''})` : ''} · ${num(x.milhas)} milhas · anuidade ${anuTxt(x)}${x.outro ? ` · ${num(x.outro.pontos)} pts ${esc(x.outro.programa)}` : ''}</div>`;
+  const parte = (x, rot) => `<div style="font-size:16px;margin-top:4px"><span style="color:var(--tinta-3)">${rot}:</span> <b style="font-weight:600">${esc(x.cartao)}</b> com ${brl(x.gasto_mes)}/mês${x.limite !== null ? ` (limite ${brl(x.limite)}${x.limite_estimado ? ', estimado' : ''})` : ''} · ${num(x.milhas)} milhas · anuidade ${anuTxt(x)}${x.outro ? ` · ${num(x.outro.pontos)} pts ${esc(x.outro.programa)}` : ''}</div>`;
   const linha = (c) => `<details style="border-top:1px solid var(--linha);padding:10px 0"><summary style="cursor:pointer;list-style:none">
       <b style="font-weight:600">${esc(c.principal.cartao)}</b>${c.apoio ? ` <span style="color:var(--tinta-3)">+ ${esc(c.apoio.cartao)}</span>` : ''} ${tagPedir(c.pedir)}${c.dados_a_confirmar ? ' <span class="tag alerta">dados a confirmar</span>' : ''}${c.somente_convite ? ' <span class="tag">convite</span>' : ''}${c.fora_dos_bancos ? ' <span class="tag">fora dos bancos do cliente</span>' : ''}${c.nota !== undefined ? ` <span class="tag">nota ${c.nota}</span>` : ''}
-      <div style="font-size:14px;margin-top:4px">${num(c.milhas)} milhas/ano em ${esc(R.programa)} · anuidades ${brl(c.anuidade)} · vale ${brl(c.valor)} · <b style="font-weight:600;color:${(c.saldo ?? 0) >= 0 ? 'var(--verde)' : 'var(--alerta)'}">saldo ${brl(c.saldo)}</b></div>
-      <div style="font-size:13px;color:var(--tinta-3);margin-top:2px">${esc(salaTxt(c.sala))}</div>
-      ${c.avisos.length ? `<div style="font-size:13px;color:var(--alerta);margin-top:2px">${c.avisos.length === 1 ? '1 aviso' : c.avisos.length + ' avisos'}</div>` : ''}</summary>
-      ${parte(c.principal, 'Principal')}${c.apoio ? parte(c.apoio, 'Apoio') : ''}${c.sem_cartao ? `<div style="font-size:14px;color:var(--alerta);margin-top:4px">Sem cartão: ${brl(c.sem_cartao)}/mês</div>` : ''}
-      ${c.avisos.length ? `<div style="font-size:13px;color:var(--alerta);margin-top:6px;line-height:1.5">${c.avisos.map(esc).join('<br>')}</div>` : ''}
-      <div style="font-size:13px;color:var(--tinta-2);margin-top:6px;line-height:1.5">${[c.pedir.motivo ? 'Para pedir: ' + c.pedir.motivo : '', c.degrau ? 'Degrau: ' + c.degrau : '', ...c.notas,
+      <div style="font-size:16px;margin-top:4px">${num(c.milhas)} milhas/ano em ${esc(R.programa)} · anuidades ${brl(c.anuidade)} · vale ${brl(c.valor)} · <b style="font-weight:600;color:${(c.saldo ?? 0) >= 0 ? 'var(--verde)' : 'var(--alerta)'}">saldo ${brl(c.saldo)}</b></div>
+      <div style="font-size:16px;color:var(--tinta-3);margin-top:2px">${esc(salaTxt(c.sala))}</div>
+      ${c.avisos.length ? `<div style="font-size:16px;color:var(--alerta);margin-top:2px">${c.avisos.length === 1 ? '1 aviso' : c.avisos.length + ' avisos'}</div>` : ''}</summary>
+      ${parte(c.principal, 'Principal')}${c.apoio ? parte(c.apoio, 'Apoio') : ''}${c.sem_cartao ? `<div style="font-size:16px;color:var(--alerta);margin-top:4px">Sem cartão: ${brl(c.sem_cartao)}/mês</div>` : ''}
+      ${c.avisos.length ? `<div style="font-size:16px;color:var(--alerta);margin-top:6px;line-height:1.5">${c.avisos.map(esc).join('<br>')}</div>` : ''}
+      <div style="font-size:16px;color:var(--tinta-2);margin-top:6px;line-height:1.5">${[c.pedir.motivo ? 'Para pedir: ' + c.pedir.motivo : '', c.degrau ? 'Degrau: ' + c.degrau : '', ...c.notas,
         c.notas_objetivos ? 'Notas por prioridade: ' + R.objetivos.map(o => `${o.nome.toLowerCase()} ${Math.round(c.notas_objetivos[o.chave] * 100)}`).join(', ') : ''].filter(Boolean).map(esc).join('<br>')}<br><span style="color:var(--tinta-3)">Fontes: ${esc(c.fontes.join(', '))}</span></div></details>`;
   const porId = Object.fromEntries(R.caminhos.map(c => [c.id, c]));
   const ag = porId[R.escada.agora], fo = porId[R.escada.foco];
@@ -919,34 +919,34 @@ async function desenharSimulacao(ctx) {
   // quadro curto: hoje x recomendado, o próximo passo e o que fazer com cada cartão; as contas ficam em "Ver detalhes da conta"
   const rec = fo || ag;
   const col = (t, x, extra) => `<div style="flex:1;min-width:140px;padding:10px 12px;background:${t === 'Hoje' ? 'var(--creme-2)' : 'transparent'};border:1px solid ${t === 'Hoje' ? 'var(--linha)' : 'var(--dourado)'}">
-      <div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--tinta-3)">${t}</div>${extra}
+      <div style="font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:var(--tinta-3)">${t}</div>${extra}
       <div style="font-size:16px;margin-top:6px"><b style="font-weight:600">${num(x.milhas)}</b> milhas/ano</div>
-      <div style="font-size:14px;color:var(--tinta-2)">anuidades ${brl(x.anuidade)}</div>
-      <div style="font-size:14px;color:${(x.saldo ?? 0) >= 0 ? 'var(--verde)' : 'var(--alerta)'}">saldo ${brl(x.saldo)} no ano</div>
-      ${x.sala ? `<div style="font-size:14px;color:var(--tinta-2)">${x.sala.ilimitado && x.sala.cumpre ? 'sala VIP ilimitada' : 'sem sala VIP ilimitada'}</div>` : ''}</div>`;
+      <div style="font-size:16px;color:var(--tinta-2)">anuidades ${brl(x.anuidade)}</div>
+      <div style="font-size:16px;color:${(x.saldo ?? 0) >= 0 ? 'var(--verde)' : 'var(--alerta)'}">saldo ${brl(x.saldo)} no ano</div>
+      ${x.sala ? `<div style="font-size:16px;color:var(--tinta-2)">${x.sala.ilimitado && x.sala.cumpre ? 'sala VIP ilimitada' : 'sem sala VIP ilimitada'}</div>` : ''}</div>`;
   const CI = R.carteira_ideal, TAGC = { manter: ['ok', 'manter'], negociar: ['ouro', 'negociar'], cortar: ['alerta', 'cortar'], avaliar: ['', 'avaliar'] };
   const ordCI = { manter: 0, negociar: 1, cortar: 2, avaliar: 3 };
   const carteiraCurta = CI && CI.itens.length ? `<div style="margin-top:14px"><b style="font-weight:600;font-size:16px">O que fazer com cada cartão</b>
-      ${CI.itens.slice().sort((a, b) => ordCI[a.acao] - ordCI[b.acao]).map(i => `<div style="border-top:1px solid var(--linha);padding:6px 0;font-size:14px"><b style="font-weight:600">${esc(i.cartao)}</b> <span class="tag ${TAGC[i.acao][0]}">${TAGC[i.acao][1]}</span>${i.motivos.length ? `<div style="font-size:13px;color:var(--tinta-2)">${esc(i.motivos[0])}</div>` : ''}</div>`).join('')}
-      <div style="font-size:13px;color:var(--tinta-3);margin-top:4px">Só recomendação: nada é cancelado sozinho.</div></div>` : '';
+      ${CI.itens.slice().sort((a, b) => ordCI[a.acao] - ordCI[b.acao]).map(i => `<div style="border-top:1px solid var(--linha);padding:6px 0;font-size:16px"><b style="font-weight:600">${esc(i.cartao)}</b> <span class="tag ${TAGC[i.acao][0]}">${TAGC[i.acao][1]}</span>${i.motivos.length ? `<div style="font-size:16px;color:var(--tinta-2)">${esc(i.motivos[0])}</div>` : ''}</div>`).join('')}
+      <div style="font-size:16px;color:var(--tinta-3);margin-top:4px">Só recomendação: nada é cancelado sozinho.</div></div>` : '';
   box.innerHTML = `<section class="bloco" style="margin-top:12px">
-    ${R.avisos.map(a => `<div class="sub" style="color:var(--alerta);font-size:13px;margin-top:0">${esc(a)}</div>`).join('')}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${col('Hoje', R.atual, '')}${rec ? col('Recomendado', rec, `<div style="font-size:16px;margin-top:4px"><b style="font-weight:600">${esc(rec.principal.cartao)}</b>${rec.apoio ? ` + ${esc(rec.apoio.cartao)}` : ''}</div><div style="margin-top:4px">${tagPedir(rec.pedir)}${rec.relacionamento && !rec.ja_tem ? ' <span class="tag ok">banco do cliente</span>' : ''}${rec.dados_a_confirmar ? ' <span class="tag alerta">dados a confirmar</span>' : ''}</div>${R.escada.escolhido ? '<div style="font-size:13px;color:var(--tinta-3);margin-top:4px">Escolhido pela equipe <button class="mini" type="button" data-fe="">voltar ao sugerido</button></div>' : ''}`) : '<div class="vazio" style="flex:1">Nenhum caminho alcançável com os dados de hoje.</div>'}</div>
+    ${R.avisos.map(a => `<div class="sub" style="color:var(--alerta);font-size:16px;margin-top:0">${esc(a)}</div>`).join('')}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${col('Hoje', R.atual, '')}${rec ? col('Recomendado', rec, `<div style="font-size:16px;margin-top:4px"><b style="font-weight:600">${esc(rec.principal.cartao)}</b>${rec.apoio ? ` + ${esc(rec.apoio.cartao)}` : ''}</div><div style="margin-top:4px">${tagPedir(rec.pedir)}${rec.relacionamento && !rec.ja_tem ? ' <span class="tag ok">banco do cliente</span>' : ''}${rec.dados_a_confirmar ? ' <span class="tag alerta">dados a confirmar</span>' : ''}</div>${R.escada.escolhido ? '<div style="font-size:16px;color:var(--tinta-3);margin-top:4px">Escolhido pela equipe <button class="mini" type="button" data-fe="">voltar ao sugerido</button></div>' : ''}`) : '<div class="vazio" style="flex:1">Nenhum caminho alcançável com os dados de hoje.</div>'}</div>
     ${opcoesBox(R, rec, esc, num, brl, tagPedir)}
-    ${ag && fo && ag.id !== fo.id ? `<div style="font-size:14px;margin-top:10px"><span style="color:var(--tinta-3)">Enquanto isso:</span> concentrar no <b style="font-weight:600">${esc(ag.principal.cartao)}</b>.</div>` : ''}
-    ${R.escada.passos.length ? `<div style="margin-top:12px"><b style="font-weight:600;font-size:16px">Próximo passo</b><div style="font-size:14px;line-height:1.5">${R.escada.passos.map(esc).join('<br>')}</div></div>` : ''}
-    ${porId[R.escada.a_confirmar] ? `<div style="margin-top:8px;font-size:13px;color:var(--alerta)">O <b style="font-weight:600">${esc(porId[R.escada.a_confirmar].principal.cartao)}</b> seria melhor, mas tem dados a confirmar na Base de cartões.</div>` : ''}
+    ${ag && fo && ag.id !== fo.id ? `<div style="font-size:16px;margin-top:10px"><span style="color:var(--tinta-3)">Enquanto isso:</span> concentrar no <b style="font-weight:600">${esc(ag.principal.cartao)}</b>.</div>` : ''}
+    ${R.escada.passos.length ? `<div style="margin-top:12px"><b style="font-weight:600;font-size:16px">Próximo passo</b><div style="font-size:16px;line-height:1.5">${R.escada.passos.map(esc).join('<br>')}</div></div>` : ''}
+    ${porId[R.escada.a_confirmar] ? `<div style="margin-top:8px;font-size:16px;color:var(--alerta)">O <b style="font-weight:600">${esc(porId[R.escada.a_confirmar].principal.cartao)}</b> seria melhor, mas tem dados a confirmar na Base de cartões.</div>` : ''}
     ${carteiraCurta}
-    ${R.falta.length ? `<div class="config" style="margin-top:12px;font-size:14px"><b>Para escolher melhor, falta:</b> ${R.falta.map(esc).join(', ')}.</div>` : ''}
-    <div class="sub" style="font-size:13px;margin-top:10px">Valor de referência, que varia conforme o resgate. Não é saldo em dinheiro. A aprovação de cartão, limite e upgrade depende do banco.</div>
+    ${R.falta.length ? `<div class="config" style="margin-top:12px;font-size:16px"><b>Para escolher melhor, falta:</b> ${R.falta.map(esc).join(', ')}.</div>` : ''}
+    <div class="sub" style="font-size:16px;margin-top:10px">Valor de referência, que varia conforme o resgate. Não é saldo em dinheiro. A aprovação de cartão, limite e upgrade depende do banco.</div>
     <button class="zap" type="button" data-ir="relatorio" style="width:100%;margin-top:10px">Ir para o relatório</button>
     <details style="margin-top:12px"><summary class="sub" style="cursor:pointer">Ver detalhes da conta</summary>
-    <div class="sub" style="font-size:13px">Gasto nacional de ${brl(R.gasto_mes)} por mês, com o cartão principal até o limite e o resto no melhor cartão de apoio que o cliente já tem. Milhas contadas em ${esc(R.programa || 'programa não informado')}${R.bonus_transferencia ? ` com bônus de transferência de ${num(R.bonus_transferencia)}%` : ''}${R.milheiro !== null ? `, milheiro de R$ ${String(R.milheiro).replace('.', ',')}` : ''}. Aeroportos: ${esc(R.aeroportos.join(', ') || 'não informado')}. ${R.objetivos.length ? 'Ordem pelas prioridades: ' + esc(R.objetivos.map((o, i) => `${i + 1}. ${o.nome}`).join(', ')) + '.' : 'Sem prioridades: ordem pelo saldo.'} Contas por fórmula, sem IA. Só a equipe vê.</div>
+    <div class="sub" style="font-size:16px">Gasto nacional de ${brl(R.gasto_mes)} por mês, com o cartão principal até o limite e o resto no melhor cartão de apoio que o cliente já tem. Milhas contadas em ${esc(R.programa || 'programa não informado')}${R.bonus_transferencia ? ` com bônus de transferência de ${num(R.bonus_transferencia)}%` : ''}${R.milheiro !== null ? `, milheiro de R$ ${String(R.milheiro).replace('.', ',')}` : ''}. Aeroportos: ${esc(R.aeroportos.join(', ') || 'não informado')}. ${R.objetivos.length ? 'Ordem pelas prioridades: ' + esc(R.objetivos.map((o, i) => `${i + 1}. ${o.nome}`).join(', ')) + '.' : 'Sem prioridades: ordem pelo saldo.'} Contas por fórmula, sem IA. Só a equipe vê.</div>
     <div style="margin-top:10px;padding:10px 12px;background:var(--creme-2)"><b style="font-weight:600">Hoje, cartão por cartão</b>
-      ${hojeL.map(x => `<div style="font-size:13px;margin-top:4px;color:var(--tinta-2)"><b style="font-weight:600">${esc(x.cartao)}</b>: gasto ${brl(x.gasto)}/mês${x.gasto_estimado ? ' (estimado)' : ''} · ${x.outro ? `${num(x.outro.pontos)} pts ${esc(x.outro.programa)}` : num(x.milhas) + ' milhas'} · retorno ${brl(x.retorno)}${x.valor_beneficios ? ` (com ${brl(x.valor_beneficios)} de benefícios)` : ''} · anuidade ${brl(x.anuidade)}${x.economia ? ` · economia ${brl(x.economia)}` : ''}${x.anuidade_maior_que_retorno ? ' · <span style="color:var(--alerta)">anuidade maior que o retorno: negociar</span>' : ''}</div>`).join('')}
-      <div style="font-size:13px;color:var(--tinta-3);margin-top:4px">Com o gasto médio lançado em cada cartão${hojeL.some(x => x.gasto_estimado) ? '; onde ele falta, o gasto total dividido pelos limites' : ''}.${R.atual.cartoes.some(x => x.fora_da_base) ? ' Cartões fora da base não entram na conta.' : ''}</div></div>
+      ${hojeL.map(x => `<div style="font-size:16px;margin-top:4px;color:var(--tinta-2)"><b style="font-weight:600">${esc(x.cartao)}</b>: gasto ${brl(x.gasto)}/mês${x.gasto_estimado ? ' (estimado)' : ''} · ${x.outro ? `${num(x.outro.pontos)} pts ${esc(x.outro.programa)}` : num(x.milhas) + ' milhas'} · retorno ${brl(x.retorno)}${x.valor_beneficios ? ` (com ${brl(x.valor_beneficios)} de benefícios)` : ''} · anuidade ${brl(x.anuidade)}${x.economia ? ` · economia ${brl(x.economia)}` : ''}${x.anuidade_maior_que_retorno ? ' · <span style="color:var(--alerta)">anuidade maior que o retorno: negociar</span>' : ''}</div>`).join('')}
+      <div style="font-size:16px;color:var(--tinta-3);margin-top:4px">Com o gasto médio lançado em cada cartão${hojeL.some(x => x.gasto_estimado) ? '; onde ele falta, o gasto total dividido pelos limites' : ''}.${R.atual.cartoes.some(x => x.fora_da_base) ? ' Cartões fora da base não entram na conta.' : ''}</div></div>
     ${carteiraBox(R, esc)}
-    ${R.realizado.length ? `<div style="margin-top:10px;font-size:13px"><b style="font-weight:600">Previsto e realizado nos últimos 12 meses</b>${R.realizado.map(r => `<div>${esc(r.programa)}: previsto ${r.previsto !== null ? num(r.previsto) : '·'} pts, entrou ${r.realizado !== null ? num(r.realizado) : '·'} pts</div>`).join('')}<div style="color:var(--tinta-3)">Entrou: acúmulo, clube e bônus lançados no extrato. Visitas a sala VIP no ano: ${num(R.visitas_sala_ano)}.</div></div>` : ''}
+    ${R.realizado.length ? `<div style="margin-top:10px;font-size:16px"><b style="font-weight:600">Previsto e realizado nos últimos 12 meses</b>${R.realizado.map(r => `<div>${esc(r.programa)}: previsto ${r.previsto !== null ? num(r.previsto) : '·'} pts, entrou ${r.realizado !== null ? num(r.realizado) : '·'} pts</div>`).join('')}<div style="color:var(--tinta-3)">Entrou: acúmulo, clube e bônus lançados no extrato. Visitas a sala VIP no ano: ${num(R.visitas_sala_ano)}.</div></div>` : ''}
     <div style="margin-top:10px"><b style="font-weight:600">Todos os caminhos</b></div>
     ${top.map(linha).join('')}
     ${resto.length ? `<details><summary class="sub" style="cursor:pointer">Ver mais ${resto.length} caminhos</summary>${resto.map(linha).join('')}</details>` : ''}
@@ -966,15 +966,15 @@ function opcoesBox(R, rec, esc, num, brl, tagPedir) {
   const recId = rec ? String(rec.principal.id) : null;
   const novos = unicos.filter(c => !c.ja_tem && String(c.principal.id) !== recId).sort((a, c) => (a.pedir.r === 'não') - (c.pedir.r === 'não'));
   const top = novos.slice(0, 3), resto = unicos.filter(c => !top.includes(c) && String(c.principal.id) !== recId);
-  const item = (c, rot) => `<div style="border-top:1px solid var(--linha);padding:10px 0;display:flex;gap:10px;align-items:flex-start;justify-content:space-between"><span style="flex:1">${rot ? `<span style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dourado)">${rot}</span><br>` : ''}<b style="font-weight:600;font-size:16px">${esc(c.principal.cartao)}</b>
+  const item = (c, rot) => `<div style="border-top:1px solid var(--linha);padding:10px 0;display:flex;gap:10px;align-items:flex-start;justify-content:space-between"><span style="flex:1">${rot ? `<span style="font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:var(--dourado)">${rot}</span><br>` : ''}<b style="font-weight:600;font-size:16px">${esc(c.principal.cartao)}</b>
       <div style="margin-top:2px">${tagPedir(c.pedir)}${c.relacionamento && !c.ja_tem ? ' <span class="tag ok">banco do cliente</span>' : ''}${c.dados_a_confirmar ? ' <span class="tag alerta">dados a confirmar</span>' : ''}</div>
-      <div style="font-size:14px;color:var(--tinta-2);margin-top:2px">${num(c.milhas)} milhas/ano · anuidade ${brl(c.principal.anuidade)} · ${c.sala.ilimitado && c.sala.cumpre ? 'sala VIP ilimitada' : 'sem sala ilimitada'}</div>
-      ${c.pedir.motivo ? `<div style="font-size:13px;color:var(--tinta-3)">${esc(c.pedir.motivo)}</div>` : ''}</span>
-      <button class="zap" type="button" data-fe="${esc(String(c.principal.id))}" style="padding:8px 14px;font-size:13px">Escolher</button></div>`;
+      <div style="font-size:16px;color:var(--tinta-2);margin-top:2px">${num(c.milhas)} milhas/ano · anuidade ${brl(c.principal.anuidade)} · ${c.sala.ilimitado && c.sala.cumpre ? 'sala VIP ilimitada' : 'sem sala ilimitada'}</div>
+      ${c.pedir.motivo ? `<div style="font-size:16px;color:var(--tinta-3)">${esc(c.pedir.motivo)}</div>` : ''}</span>
+      <button class="zap" type="button" data-fe="${esc(String(c.principal.id))}" style="padding:8px 14px;font-size:16px">Escolher</button></div>`;
   return `<div style="margin-top:14px"><b style="font-weight:600;font-size:18px">Opções de cartão novo</b>
-    <div style="font-size:13px;color:var(--tinta-3)">Primeiro os bancos em que o cliente já tem relacionamento. Toque em "Escolher" para tornar o recomendado.</div>
+    <div style="font-size:16px;color:var(--tinta-3)">Primeiro os bancos em que o cliente já tem relacionamento. Toque em "Escolher" para tornar o recomendado.</div>
     ${top.length ? top.map((c, i) => item(c, `Opção ${i + 1}`)).join('') : '<div class="vazio">Nenhum cartão novo na simulação.</div>'}
-    ${resto.length ? `<details style="margin-top:6px"><summary class="sub" style="cursor:pointer;font-size:15px">Ver todos os cartões (${resto.length})</summary>${resto.map(c => item(c, '')).join('')}</details>` : ''}</div>`;
+    ${resto.length ? `<details style="margin-top:6px"><summary class="sub" style="cursor:pointer;font-size:16px">Ver todos os cartões (${resto.length})</summary>${resto.map(c => item(c, '')).join('')}</details>` : ''}</div>`;
 }
 // a escolha fica no perfil do cliente (foco_escolhido, 74-foco-escolhido.sql); sem o SQL, vale só até recarregar a ficha
 const ESCOLHA_CX = {};
@@ -994,9 +994,9 @@ function desenharRelatorio(ctx, R) {
   if (!box) return;
   if (!R) { box.innerHTML = '<section class="bloco" style="margin-top:12px"><div class="vazio">O relatório sai da análise. Complete os dados do cliente primeiro.</div><button class="sec" type="button" data-ir="dados" style="width:100%;margin-top:8px">Completar os dados</button></section>'; ligarIr(ctx, box); return; }
   box.innerHTML = `<div class="secao">Estudo interno</div><section class="bloco" style="margin-top:0">
-    <div class="sub" style="margin-top:0;font-size:14px">PDF para a equipe: hoje, o recomendado, o próximo passo e o que fazer com cada cartão. Só uso interno, o cliente não recebe.</div>
+    <div class="sub" style="margin-top:0;font-size:16px">PDF para a equipe: hoje, o recomendado, o próximo passo e o que fazer com cada cartão. Só uso interno, o cliente não recebe.</div>
     <button class="zap" type="button" id="relPdf" style="width:100%;margin-top:10px">Gerar PDF do estudo</button>
-    <div class="sub" style="font-size:13px;margin-top:8px">Para o cliente ver no painel, use "Publicar para o cliente" logo abaixo. É opcional.</div></section>`;
+    <div class="sub" style="font-size:16px;margin-top:8px">Para o cliente ver no painel, use "Publicar para o cliente" logo abaixo. É opcional.</div></section>`;
   box.querySelector('#relPdf').onclick = () => { if (!pdfEstudo(ctx, R)) X.aviso('Libere as janelas do navegador para gerar o PDF.'); };
 }
 function pdfEstudo(ctx, R) {
@@ -1043,11 +1043,11 @@ function carteiraBox(R, esc) {
   const L = C.itens.slice().sort((a, b) => ordem[a.acao] - ordem[b.acao]);
   const conta = (k) => C.itens.filter(i => i.acao === k).length;
   return `<div id="cxCarteira" style="margin-top:10px;padding:10px 12px;border:1px solid var(--linha)"><b style="font-weight:600">Carteira ideal</b>
-    <div style="font-size:14px;margin-top:4px">Fica com ${C.ficam} de ${C.total} cartões (máximo de ${C.max}) · ${conta('manter')} manter · ${conta('negociar')} negociar · ${conta('cortar')} cortar · limite que fica ${brl(C.limite_que_fica)} (o gasto pede ${brl(C.limite_necessario)})</div>
-    ${C.avisos.map(a => `<div style="font-size:13px;color:var(--alerta)">${esc(a)}</div>`).join('')}
-    ${L.map(i => `<div style="border-top:1px solid var(--linha);padding:6px 0;font-size:14px"><b style="font-weight:600">${esc(i.cartao)}</b> ${i.acao === 'cortar' && !(i.anuidade > 0) ? '<span class="tag alerta">cortar</span>' : TAG[i.acao]}
-      <div style="font-size:13px;color:var(--tinta-2)">${esc([i.saldo !== undefined && i.saldo !== null ? `rende ${i.saldo < 0 ? 'menos ' + brl(-i.saldo) : brl(i.saldo)} por ano já descontada a anuidade` : '', ...i.motivos].filter(Boolean).join(' · '))}</div></div>`).join('')}
-    <div style="font-size:13px;color:var(--tinta-3);margin-top:4px">Só recomendação: nada é cancelado sozinho. Antes de cortar, negociar a anuidade e manter limite suficiente.</div></div>`;
+    <div style="font-size:16px;margin-top:4px">Fica com ${C.ficam} de ${C.total} cartões (máximo de ${C.max}) · ${conta('manter')} manter · ${conta('negociar')} negociar · ${conta('cortar')} cortar · limite que fica ${brl(C.limite_que_fica)} (o gasto pede ${brl(C.limite_necessario)})</div>
+    ${C.avisos.map(a => `<div style="font-size:16px;color:var(--alerta)">${esc(a)}</div>`).join('')}
+    ${L.map(i => `<div style="border-top:1px solid var(--linha);padding:6px 0;font-size:16px"><b style="font-weight:600">${esc(i.cartao)}</b> ${i.acao === 'cortar' && !(i.anuidade > 0) ? '<span class="tag alerta">cortar</span>' : TAG[i.acao]}
+      <div style="font-size:16px;color:var(--tinta-2)">${esc([i.saldo !== undefined && i.saldo !== null ? `rende ${i.saldo < 0 ? 'menos ' + brl(-i.saldo) : brl(i.saldo)} por ano já descontada a anuidade` : '', ...i.motivos].filter(Boolean).join(' · '))}</div></div>`).join('')}
+    <div style="font-size:16px;color:var(--tinta-3);margin-top:4px">Só recomendação: nada é cancelado sozinho. Antes de cortar, negociar a anuidade e manter limite suficiente.</div></div>`;
 }
 // visitas a salas VIP que a equipe lança: o painel mostra usadas e restantes no ano
 async function usoSalas(ctx) {
@@ -1060,7 +1060,7 @@ async function usoSalas(ctx) {
   const L = u.data || [], salasDe = (cat) => [...new Set((sv.data || []).filter(s => s.catalogo_id === cat).map(s => s.rede_ou_sala))];
   const nomeK = (id) => { const k = ctx.cartoes.find(x => x.id === id); return k ? [k.banco, k.categoria].filter(Boolean).join(' ') : 'cartão removido'; };
   box.innerHTML = `${L.length ? L.map(x => `<div class="lin"><span>${dataBR(x.data)} · <b style="font-weight:600">${esc(x.rede_ou_sala)}</b> · ${x.pessoas} ${x.pessoas === 1 ? 'visita' : 'visitas'}
-      <small style="display:block;color:var(--tinta-3);font-size:13px">${esc([nomeK(x.cartao_id), x.observacao].filter(Boolean).join(' · '))}</small></span><span><button class="mini" data-usx="${x.id}">excluir</button></span></div>`).join('')
+      <small style="display:block;color:var(--tinta-3);font-size:16px">${esc([nomeK(x.cartao_id), x.observacao].filter(Boolean).join(' · '))}</small></span><span><button class="mini" data-usx="${x.id}">excluir</button></span></div>`).join('')
       : '<div class="vazio">Nenhuma visita lançada neste ano. O que entrar aqui aparece no painel como visitas usadas e restantes.</div>'}
     <details style="margin-top:8px"><summary class="sub" style="cursor:pointer">+ Lançar visita</summary>
       <div class="duas-col">${campo('us_data', 'Data', new Date().toLocaleDateString('sv-SE'), 'date')}${campo('us_pessoas', 'Visitas que contam (titular e acompanhantes)', 1, 'number')}</div>
@@ -1107,9 +1107,9 @@ function desenharBancos(ctx) {
   const { X, bancos, segs } = ctx, { esc, campo } = X, box = ctx.el.querySelector('#cxBancos');
   const segNome = (b) => (segs.find(s => s.id === b.segmento_id) || {}).segmento || b.segmento_txt || 'segmento não informado';
   const linha = (b) => `<div class="lin" style="align-items:flex-start"><span><b style="font-weight:600">${esc(b.banco)}</b> · ${esc(segNome(b))}
-      <small style="display:block;color:var(--tinta-3);font-size:13px">${esc([b.correntista_desde ? 'correntista desde ' + dataBR(b.correntista_desde).slice(3) : '', rotFaixa(FAIXA_INV, b.faixa_investimento) ? 'investe ' + rotFaixa(FAIXA_INV, b.faixa_investimento).toLowerCase() : '', b.recebe_salario ? 'recebe salário' : '', b.movimenta_pj ? 'movimenta PJ' : ''].filter(Boolean).join(' · '))}</small>
-      ${b.gerente_nome || b.gerente_contato ? `<small style="display:block;color:var(--tinta-3);font-size:13px">Gerente: ${esc([b.gerente_nome, b.gerente_contato].filter(Boolean).join(', '))}</small>` : ''}
-      ${b.observacao_interna ? `<small style="display:block;color:var(--tinta-3);font-size:13px">${esc(b.observacao_interna)}</small>` : ''}</span>
+      <small style="display:block;color:var(--tinta-3);font-size:16px">${esc([b.correntista_desde ? 'correntista desde ' + dataBR(b.correntista_desde).slice(3) : '', rotFaixa(FAIXA_INV, b.faixa_investimento) ? 'investe ' + rotFaixa(FAIXA_INV, b.faixa_investimento).toLowerCase() : '', b.recebe_salario ? 'recebe salário' : '', b.movimenta_pj ? 'movimenta PJ' : ''].filter(Boolean).join(' · '))}</small>
+      ${b.gerente_nome || b.gerente_contato ? `<small style="display:block;color:var(--tinta-3);font-size:16px">Gerente: ${esc([b.gerente_nome, b.gerente_contato].filter(Boolean).join(', '))}</small>` : ''}
+      ${b.observacao_interna ? `<small style="display:block;color:var(--tinta-3);font-size:16px">${esc(b.observacao_interna)}</small>` : ''}</span>
       <span><button class="mini" data-cbe="${b.id}">editar</button><button class="mini" data-cbx="${b.id}">excluir</button></span></div>`;
   const ed = CB_ED === 'novo' ? {} : bancos.find(b => b.id === CB_ED);
   const nomesBancos = [...new Set(segs.map(s => s.banco))];
@@ -1125,7 +1125,7 @@ function desenharBancos(ctx) {
       <label class="fc"><input type="checkbox" name="cb_pj" ${b.movimenta_pj ? 'checked' : ''}><span>Movimenta a empresa (PJ) neste banco</span></label>
       <div class="duas-col">${campo('cb_ger', 'Gerente', b.gerente_nome || '')}${campo('cb_gerc', 'Contato do gerente', b.gerente_contato || '', 'text', 'placeholder="WhatsApp ou e-mail"')}</div>
       ${campo('cb_obs', 'Observação interna', b.observacao_interna || '')}
-      <div class="sub" style="font-size:13px">Só a equipe vê estes dados. O cliente não vê gerente, investimento nem observação.</div>
+      <div class="sub" style="font-size:16px">Só a equipe vê estes dados. O cliente não vê gerente, investimento nem observação.</div>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="zap" type="button" id="cbSalvar" style="flex:2">Salvar banco</button><button class="sec" type="button" id="cbCanc" style="flex:1">Cancelar</button></div></div>`;
   };
   // bancos do diagnóstico da Gestão ainda não lançados: um toque traz, depois de confirmar
@@ -1181,9 +1181,9 @@ function desenharPerfil(ctx) {
   const { X, diag } = ctx, { esc, campo, brl } = X, p = ctx.perfil || {}, box = ctx.el.querySelector('#cxPerfil');
   // gasto do diagnóstico só entra sozinho quando é um número; faixa fica como dica para a equipe conferir
   const gastoDiag = numeroSolto(diag.gasto), pixDiag = numeroSolto(diag.pix);
-  const dica = (t) => t ? `<div class="sub" style="font-size:13px;margin-top:2px">No diagnóstico: ${esc(t)}</div>` : '';
+  const dica = (t) => t ? `<div class="sub" style="font-size:16px;margin-top:2px">No diagnóstico: ${esc(t)}</div>` : '';
   const vazioP = !ctx.perfil;
-  box.innerHTML = `${vazioP && (diag.gasto || diag.programas || diag.viagens) ? '<div class="sub" style="font-size:13px;margin-top:0">Ainda não salvo. Abaixo, o que o cliente informou no diagnóstico e na qualificação: confira e complete.</div>' : ''}
+  box.innerHTML = `${vazioP && (diag.gasto || diag.programas || diag.viagens) ? '<div class="sub" style="font-size:16px;margin-top:0">Ainda não salvo. Abaixo, o que o cliente informou no diagnóstico e na qualificação: confira e complete.</div>' : ''}
     <form id="fPerfil">
       <div class="duas-col">${campo('pf_aero', 'Aeroporto de saída', p.aeroporto_saida || (vazioP ? diag.aeroporto || '' : ''), 'text', 'maxlength="40" data-aero="cod" autocomplete="off" placeholder="Digite a cidade"')}${campo('pf_cia', 'Companhia preferida', p.companhia_preferida || (vazioP ? diag.companhia || '' : ''), 'text', 'placeholder="LATAM, GOL, Azul..."')}</div>${diag.aeroportoTxt && !diag.aeroporto ? dica('aeroporto ' + diag.aeroportoTxt) : ''}
       ${campo('pf_prog', 'Programa de pontos preferido', p.programa_preferido || '', 'text', 'placeholder="Livelo, Esfera, Smiles, LATAM Pass..."')}${dica(diag.programas)}${dica(diag.cartoes ? 'cartões: ' + diag.cartoes : '')}${dica(diag.salaVip ? 'sala VIP: ' + diag.salaVip : '')}
@@ -1191,13 +1191,13 @@ function desenharPerfil(ctx) {
       <div class="duas-col">${campo('pf_pessoas', 'Pessoas que viajam junto (com o cliente)', p.pessoas_viagem ?? '', 'number')}<label class="fl"><span>Quer viajar de executiva</span><select name="pf_exec">${[['', 'Não informado'], ['true', 'Sim'], ['false', 'Não']].map(([k, l]) => `<option value="${k}"${String(p.quer_executiva ?? (vazioP && diag.executiva ? 'true' : '')) === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
       <div class="duas-col">${campo('pf_psala', 'Pessoas que usam sala VIP junto (além do cliente)', p.pessoas_sala ?? '', 'number')}${campo('pf_padic', 'Dessas, quantas podem ter cartão adicional', p.pessoas_adicionais ?? '', 'number')}</div>
       ${campo('pf_aeros', 'Outros aeroportos que usa', (p.aeroportos_frequentes || []).join(', '), 'text', 'placeholder="Ex.: GIG, SDU, CGH"')}
-      <div class="sub" style="font-size:13px;margin-top:6px"><b>Prioridades do cliente</b>, em ordem. A simulação ordena os caminhos por elas.</div>
+      <div class="sub" style="font-size:16px;margin-top:6px"><b>Prioridades do cliente</b>, em ordem. A simulação ordena os caminhos por elas.</div>
       <div class="duas-col">${[0, 1, 2].map(i => `<label class="fl"><span>${i + 1}ª prioridade</span><select name="pf_obj${i}"><option value="">Não definida</option>${OBJETIVOS.map(([k, l]) => `<option value="${k}"${(p.objetivos_ordem || [])[i] === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
       <div class="duas-col">${campo('pf_gasto', 'Gasto total no cartão por mês (R$)', p.gasto_cartao_mes ?? (vazioP && gastoDiag !== null ? gastoDiag : ''), 'number')}${campo('pf_pix', 'Pix que poderia ir para o crédito (R$/mês)', p.pix_credito_mes ?? (vazioP && pixDiag !== null ? pixDiag : ''), 'number')}</div>
-      ${diag.gasto || diag.pix ? `<div class="sub" style="font-size:13px;margin-top:2px">No diagnóstico: ${esc([diag.gasto ? 'cartões ' + diag.gasto : '', diag.pix ? 'Pix ' + diag.pix : ''].filter(Boolean).join(' · '))}</div>` : ''}
+      ${diag.gasto || diag.pix ? `<div class="sub" style="font-size:16px;margin-top:2px">No diagnóstico: ${esc([diag.gasto ? 'cartões ' + diag.gasto : '', diag.pix ? 'Pix ' + diag.pix : ''].filter(Boolean).join(' · '))}</div>` : ''}
       <label class="fl"><span>Renda mensal</span><select name="pf_renda">${FAIXA_RENDA.map(([k, l]) => `<option value="${k}"${(p.faixa_renda || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       ${campo('pf_obs', 'Observação interna', p.observacao_interna || '')}
-      <div class="sub" style="font-size:13px">Renda e observação são só da equipe. ${p.atualizado_em ? 'Atualizado em ' + new Date(p.atualizado_em).toLocaleDateString('pt-BR') + '.' : ''}</div>
+      <div class="sub" style="font-size:16px">Renda e observação são só da equipe. ${p.atualizado_em ? 'Atualizado em ' + new Date(p.atualizado_em).toLocaleDateString('pt-BR') + '.' : ''}</div>
       <button class="zap" type="submit" style="width:100%;margin-top:10px">Salvar perfil</button></form>`;
   box.querySelector('#fPerfil').onsubmit = async (e) => {
     e.preventDefault();
@@ -1235,11 +1235,11 @@ function abaRegras(corpo, P, X) {
     <button class="zap" id="rgNova" style="width:100%;margin-top:10px">+ Nova regra</button>
     ${L.length ? L.map(r => `<section class="bloco" style="padding:12px 14px">
       <div><b style="font-weight:600">${esc(r.titulo)}</b> ${r.status === 'validada' ? '<span class="tag ok">validada</span>' : '<span class="tag ouro">critério de campo</span>'}${r.ativa ? '' : ' <span class="tag">desativada</span>'}</div>
-      <div style="font-size:13px;color:var(--tinta-3);margin-top:4px">${esc([rotL(TIPO_REGRA, r.tipo), r.aplica_tipo === 'geral' ? 'vale para todos' : rotL(APLICA, r.aplica_tipo) + ': ' + (r.aplica_a || 'não informado'), r.valor !== null && r.valor !== undefined ? 'número: ' + Number(r.valor).toLocaleString('pt-BR') : '', `${num(r.casos || 0)} ${Number(r.casos) === 1 ? 'caso' : 'casos'}`].filter(Boolean).join(' · '))}</div>
-      <div style="font-size:14px;margin-top:6px;line-height:1.5">${esc(r.regra)}</div>
+      <div style="font-size:16px;color:var(--tinta-3);margin-top:4px">${esc([rotL(TIPO_REGRA, r.tipo), r.aplica_tipo === 'geral' ? 'vale para todos' : rotL(APLICA, r.aplica_tipo) + ': ' + (r.aplica_a || 'não informado'), r.valor !== null && r.valor !== undefined ? 'número: ' + Number(r.valor).toLocaleString('pt-BR') : '', `${num(r.casos || 0)} ${Number(r.casos) === 1 ? 'caso' : 'casos'}`].filter(Boolean).join(' · '))}</div>
+      <div style="font-size:16px;margin-top:6px;line-height:1.5">${esc(r.regra)}</div>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="sec" data-re="${r.id}" style="flex:1">Editar</button><button class="sec" data-ra="${r.id}" style="flex:1">${r.ativa ? 'Desativar' : 'Ativar'}</button></div></section>`).join('')
       : '<div class="vazio">Nenhuma regra nesta lista.</div>'}
-    <div class="sub" style="margin-top:8px;font-size:13px">"Casos" é quantos resultados de clientes sustentam a regra. A partir da Etapa 8, conta sozinho com os resultados validados pela equipe.</div>`;
+    <div class="sub" style="margin-top:8px;font-size:16px">"Casos" é quantos resultados de clientes sustentam a regra. A partir da Etapa 8, conta sozinho com os resultados validados pela equipe.</div>`;
   corpo.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { REG_FILTRO = b.dataset.rf; telaBase(P, X); });
   corpo.querySelector('#rgNova').onclick = () => { REG_ED = 'nova'; telaBase(P, X); scrollTo(0, 0); };
   corpo.querySelectorAll('[data-re]').forEach(b => b.onclick = () => { REG_ED = b.dataset.re; telaBase(P, X); scrollTo(0, 0); });
@@ -1256,14 +1256,14 @@ function formRegra(P, X) {
   const voltar = () => { REG_ED = null; telaBase(P, X); };
   if (!r) return voltar();
   const sel = (nome, rot, L, v) => `<label class="fl"><span>${rot}</span><select name="${nome}">${L.map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Regras da casa</button><h1 class="titulo" style="margin-top:6px">${REG_ED === 'nova' ? 'Nova <em>regra</em>' : esc(r.titulo)}</h1>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">${REG_ED === 'nova' ? 'Nova <em>regra</em>' : esc(r.titulo)}</h1>
     <form class="bloco form" id="fRegra">
       ${campo('titulo', 'Título *', r.titulo || '', 'text', 'required placeholder="Ex.: Santander Unlimited para sala VIP ilimitada"')}
       <label class="fl"><span>Regra *</span><textarea name="regra" rows="5" required placeholder="Escreva a regra como a equipe explicaria a um colega novo.">${esc(r.regra || '')}</textarea></label>
       <div class="duas-col">${sel('aplica_tipo', 'Vale para', APLICA, r.aplica_tipo)}${campo('aplica_a', 'Qual (banco, cartão ou programa)', r.aplica_a || '', 'text', 'placeholder="em branco se for geral"')}</div>
       <div class="duas-col">${sel('tipo', 'Tipo', TIPO_REGRA, r.tipo)}${sel('status', 'Status', [['criterio_de_campo', 'Critério de campo'], ['validada', 'Validada']], r.status)}</div>
       <div class="duas-col">${campo('valor', 'Número da regra (opcional)', r.valor ?? '', 'number', 'placeholder="ex.: bônus médio em %"')}${campo('casos', 'Casos que sustentam', r.casos ?? 0, 'number')}</div>
-      <div class="sub" style="font-size:13px">Use o número quando a simulação precisa dele. Ex.: na regra de transferência, o bônus médio que a equipe considera (80 = 80%).</div>
+      <div class="sub" style="font-size:16px">Use o número quando a simulação precisa dele. Ex.: na regra de transferência, o bônus médio que a equipe considera (80 = 80%).</div>
       <label class="fc"><input type="checkbox" name="ativa" ${r.ativa !== false ? 'checked' : ''}><span>Ativa: vai para o estudo de cartões</span></label>
       <button class="zap" type="submit" style="width:100%;margin-top:12px">Salvar regra</button></form>`;
   $('voltar').onclick = voltar;

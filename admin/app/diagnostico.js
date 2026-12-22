@@ -2,7 +2,7 @@
 // Dois modelos: planejamento de viagem (29 perguntas, enviadas pela Nayara) e Gestão de Milhas (19 perguntas).
 // Preenchimento rápido durante a reunião: nada é obrigatório, chips e Sim/Não onde couber, salva sozinho.
 // Os administradores renomeiam, reordenam, escondem e acrescentam perguntas (configuracoes.diagnostico), sem mexer no código.
-import { carregarAero } from '/admin/app/cot-colar.js?v=6';
+import { carregarAero } from '/admin/app/cot-colar.js?v=7';
 
 /* ---------- modelos padrão ----------
    tipo: texto (uma linha) | longo | simnao | opcao (um chip) | multi (vários chips) | moeda | data | datas (ida e volta)
@@ -248,22 +248,22 @@ export function estilos() {
   if (document.getElementById('dgEstilo')) return;
   const s = document.createElement('style'); s.id = 'dgEstilo';
   s.textContent = `.dg{margin-top:4px}.dg-c{padding:12px 0;border-top:1px solid var(--linha)}.dg-c:first-child{border-top:0}
-.dg-t{display:flex;gap:8px;align-items:baseline;font-size:16px;color:var(--verde);font-weight:500;margin-bottom:8px}.dg-n{flex:none;min-width:24px;font-size:14px;color:var(--tinta-3);font-weight:400}
+.dg-t{display:flex;gap:8px;align-items:baseline;font-size:16px;color:var(--verde);font-weight:500;margin-bottom:8px}.dg-n{flex:none;min-width:24px;font-size:16px;color:var(--tinta-3);font-weight:400}
 .dg-c.ok .dg-n{color:var(--dourado-claro,#715E32);font-weight:600}
 .dg input,.dg textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--linha);border-radius:12px;background:#fff;color:var(--tinta)}
-.dg-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}.dg-chips button{border-radius:999px}.dg-sug button{font-size:14px;padding:6px 12px}
-.dg-sub{font-size:14px;color:var(--tinta-2);margin:8px 0 0}.dg-sub:first-child{margin-top:0}
+.dg-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}.dg-chips button{border-radius:999px}.dg-sug button{font-size:16px;padding:6px 12px}
+.dg-sub{font-size:16px;color:var(--tinta-2);margin:8px 0 0}.dg-sub:first-child{margin-top:0}
 .dg-linha{display:flex;gap:6px;align-items:center;margin:6px 0}.dg-linha input{flex:1;min-width:0}.dg-linha .dg-chips{margin:0;flex:none}
 .dg-cartao{border:1px solid var(--linha);border-radius:12px;padding:6px 10px;margin:6px 0}
 .dg-x{flex:none;background:none;border:0;font-size:22px;color:var(--tinta-3);cursor:pointer;padding:4px 8px;line-height:1}
-.dg-ob{flex:none;border:1px solid var(--linha);background:#fff;border-radius:999px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;color:var(--tinta-2)}.dg-ob.on{background:var(--verde);color:#fff;border-color:var(--verde)}
+.dg-ob{flex:none;border:1px solid var(--linha);background:#fff;border-radius:999px;padding:8px 12px;font:inherit;font-size:16px;cursor:pointer;color:var(--tinta-2)}.dg-ob.on{background:var(--verde);color:#fff;border-color:var(--verde)}
 .dg-mais{background:none;border:0;color:var(--verde);text-decoration:underline;font:inherit;font-size:16px;cursor:pointer;padding:8px 0}
 .dg-prog{flex:none;min-width:70px;font-size:16px;color:var(--verde)}
 .dg-pax{display:grid;grid-template-columns:110px 1fr;gap:8px}.dg-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 @media(max-width:700px){.dg-3{grid-template-columns:1fr}}
-.dg-topo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 6px}.dg-prog-n{font-size:14px;color:var(--tinta-2)}.dg-salvo{font-size:14px;color:var(--tinta-3);margin-left:auto}
+.dg-topo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 6px}.dg-prog-n{font-size:16px;color:var(--tinta-2)}.dg-salvo{font-size:16px;color:var(--tinta-3);margin-left:auto}
 .dg-acoes{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}.dg-acoes button{flex:1 1 auto}
-.cb.dg-dest{border-color:var(--dourado,#A88B4A);box-shadow:inset 3px 0 0 var(--dourado,#A88B4A)}.dg-motivo{font-size:14px;color:var(--dourado-claro,#715E32);margin:0 0 8px}
+.cb.dg-dest{border-color:var(--dourado,#A88B4A);box-shadow:inset 3px 0 0 var(--dourado,#A88B4A)}.dg-motivo{font-size:16px;color:var(--dourado-claro,#715E32);margin:0 0 8px}
 .dg-fecha{text-align:center;margin:6px 0 4px}`;
   document.head.appendChild(s);
 }

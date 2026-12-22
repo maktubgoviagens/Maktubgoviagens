@@ -2,10 +2,10 @@
 // Dois modelos: "Maktub Go" (proposta de experiência, com opções, roteiro, voos, hotel, carro e investimento)
 // e "Maktub Corporativo" (cotação objetiva de voos). Gera o HTML pronto, no visual aprovado, sem mostrar custo.
 
-import { lerColado, completarVoo, carregarAero, cidadeDe, carregarNomes, codigoDe } from '/admin/app/cot-colar.js?v=6';
+import { lerColado, completarVoo, carregarAero, cidadeDe, carregarNomes, codigoDe } from '/admin/app/cot-colar.js?v=7';
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
-import { acharPessoa } from '/admin/app/venda.js?v=20';
-import * as VG from '/admin/app/viagem.js?v=4';
+import { acharPessoa } from '/admin/app/venda.js?v=49';
+import * as VG from '/admin/app/viagem.js?v=5';
 export const prepararAero = carregarNomes;
 let LISTA = null, ED = null, S = null, MARCA = null, RAPM = null, PRE = null, PEDIR = null;
 // toda cotação pertence a um card do funil (S.reuniao_id). Sem card, o app pede para escolher um antes de abrir.
@@ -77,7 +77,7 @@ const NOVO_RAP = () => { const p = padraoRap(); return { modelo: 'rapida', marca
 // seções recolhidas que a pessoa abriu continuam abertas quando o formulário redesenha
 const ABERTOS = new Set();
 const dobra = (id, titulo, corpo) => `<details data-d="${id}" ${ABERTOS.has(id) ? 'open' : ''} style="margin-top:8px;border-top:1px solid var(--linha);padding-top:6px"><summary class="sub" style="cursor:pointer;margin:0">${titulo}</summary>${corpo}</details>`;
-const caixaColar = (ajuda, exemplo) => `<div class="config" style="margin:6px 0 4px"><b>Colar e preencher</b><br>${ajuda}<br><span style="font-family:monospace;font-size:12px">${exemplo}</span></div>
+const caixaColar = (ajuda, exemplo) => `<div class="config" style="margin:6px 0 4px"><b>Colar e preencher</b><br>${ajuda}<br><span style="font-family:monospace;font-size:16px">${exemplo}</span></div>
     <label class="fl"><textarea id="colaTxt" rows="4" placeholder="Cole aqui a tela da companhia"></textarea></label>
     <div class="botoes4" style="margin:2px 0 6px"><button type="button" class="zap" id="colaImg">Colar print</button><label class="sec" style="display:block;text-align:center;cursor:pointer;padding:10px">Escolher da galeria<input type="file" accept="image/*" multiple id="colaPrint" style="display:none"></label></div>`;
 /* ler print: os prints vão para a função ler-print do Supabase (Claude), que devolve os voos.
@@ -172,7 +172,7 @@ function escolherCard(P, X, escolhido, voltar) {
   VG.preparar();
   const abertos = (D.reunioes || []).filter(r => r.resultado === 'Em andamento' && r.produto !== 'Gestão de Milhas')
     .sort((a, b) => String(b.created_at || b.data).localeCompare(String(a.created_at || a.data)));
-  P.innerHTML = `<button class="voltar" id="voltarCard">‹ ${voltar ? 'Cotação' : 'Cotações'}</button>
+  P.innerHTML = `<button class="voltar" id="voltarCard">‹ Voltar</button>
     <h1 class="titulo" style="margin-top:6px">Para qual <em>atendimento</em>?</h1>
     <div class="sub">Toda cotação fica ligada a um card do funil. Assim o card anda sozinho quando você envia e, no Fechou, a venda já vem preenchida.</div>
     <label class="fl" style="margin-top:10px"><input id="buscaCard" placeholder="Buscar pelo nome ou destino" autocomplete="off"></label>
@@ -240,7 +240,7 @@ function ligarCard(P, X, r) {
 }
 function faixaCard(X) {
   const r = cardDe(X, S.reuniao_id);
-  if (r) return `<div class="config" style="margin-top:8px;display:flex;justify-content:space-between;gap:8px;align-items:center"><span>Card <b>${X.esc(numC(r) + r.cliente)}</b>${r.etapa ? ' · ' + X.esc(r.etapa) : ''}</span><button type="button" data-trocacard="1" style="background:none;border:0;color:var(--verde);text-decoration:underline;font:inherit;font-size:12px;cursor:pointer">trocar</button></div>`;
+  if (r) return `<div class="config" style="margin-top:8px;display:flex;justify-content:space-between;gap:8px;align-items:center"><span>Card <b>${X.esc(numC(r) + r.cliente)}</b>${r.etapa ? ' · ' + X.esc(r.etapa) : ''}</span><button type="button" data-trocacard="1" style="background:none;border:0;color:var(--verde);text-decoration:underline;font:inherit;font-size:16px;cursor:pointer">trocar</button></div>`;
   return `<div class="config" style="margin-top:8px;border-color:var(--alerta)"><b style="color:var(--alerta)">Cotação sem card.</b> Ligue a um atendimento antes de enviar ao cliente.<button type="button" class="zap" data-trocacard="1" style="width:100%;margin-top:8px">Ligar a um card</button></div>`;
 }
 function ligarFaixa(P, X) {
@@ -372,19 +372,20 @@ function ir(X, id) { ED = id; history.pushState(null, '', '#cotador' + (id ? '/'
 
 async function lista(P, X) {
   const { $, sb, esc } = X;
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Comercial</button><h1 class="titulo" style="margin-top:6px"><em>Cotações</em></h1>
+  const abas = window.abasComercial ? window.abasComercial('cotacoes') : '';
+  P.innerHTML = `${abas || '<button class="voltar" id="voltar">‹ Voltar</button>'}<h1 class="titulo" style="margin-top:6px"><em>Cotações</em></h1>
     <div class="sub">Preencha só o que muda; o visual, a economia e as parcelas saem prontos. Nunca mostra o custo.</div>
     <button class="zap grande" id="novoRap" style="width:100%;margin-top:12px">Nova cotação ›</button>
     <details class="gsec" style="margin-top:8px"><summary><span>Outro modelo<small>Maktub Go ou Corporativo</small></span></summary><div class="botoes4" style="margin:0 0 12px"><button class="sec" id="novoGo">+ Maktub Go</button><button class="sec" id="novoCorp">+ Corporativo</button></div></details>
     ${PRE ? `<div class="config" style="margin-top:10px">Cotação para <b>${esc(PRE.cliente || '')}</b>${PRE.destino ? ' · ' + esc(PRE.destino) : ''}. Ao enviar, o atendimento vai para "Cotação enviada" no funil.</div>` : ''}
     <div class="lista" id="lsC"><div class="vazio">Carregando...</div></div>`;
-  $('voltar').onclick = () => X.ir('reunioes');
+  if ($('voltar')) $('voltar').onclick = () => X.ir('reunioes');
   $('novoGo').onclick = () => comCard(P, X, () => { S = comPre(NOVO_GO()); PRE = null; ir(X, 'novo'); });
   $('novoCorp').onclick = () => comCard(P, X, () => { S = comPre(NOVO_CORP()); PRE = null; ir(X, 'novo'); });
   $('novoRap').onclick = () => comCard(P, X, () => { S = comPre(NOVO_RAP()); PRE = null; ir(X, 'novo'); });
   const r = await sb.from('propostas').select('id,modelo,titulo,cliente,destino,atualizado_em,dados').is('arquivado_em', null).order('atualizado_em', { ascending: false }).limit(300);
   if (!$('lsC')) return;
-  if (r.error) { $('lsC').innerHTML = '<div class="config">Rode o 1-cotador.sql no Supabase para guardar as cotações. Dá para montar e baixar mesmo sem ele.</div>'; LISTA = []; return; }
+  if (r.error) { $('lsC').innerHTML = '<div class="config">' + (window.msgTec || (x => x))('Rode o 1-cotador.sql no Supabase para guardar as cotações. Dá para montar e baixar mesmo sem ele.') + '</div>'; LISTA = []; return; }
   LISTA = r.data || [];
   $('lsC').innerHTML = LISTA.length ? LISTA.map(c => `<button class="cli" data-c="${c.id}"><div><div class="nome">${esc(c.titulo || 'Sem título')}</div><div class="meta">${c.modelo === 'corp' ? 'Corporativo' : c.modelo === 'rapida' ? 'Rápida' : 'Maktub Go'}${c.cliente ? ' · ' + esc(c.cliente) : ''}${c.destino ? ' · ' + esc(c.destino) : ''}${(k => k ? ' · card ' + esc(numC(k).trim() || k.cliente) : ' · <span style="color:var(--alerta)">sem card</span>')(cardDe(X, c.dados && c.dados.reuniao_id))}</div></div><div class="val"><span>${new Date(c.atualizado_em).toLocaleDateString('pt-BR')}</span></div></button>`).join('')
     : '<div class="vazio">Nenhuma cotação ainda. Comece por Nova cotação.</div>';
@@ -403,14 +404,14 @@ function inp(p, rot, tipo = 'text', extra = '') {
 const sel = (p, rot, ops) => `<label class="fl"><span>${rot}</span><select data-k="${p}">${ops.map(o => `<option ${get(p) === o ? 'selected' : ''}>${h(o)}</option>`).join('')}</select></label>`;
 const duas = (a, b) => `<div class="duas-col">${a}${b}</div>`;
 const btnMais = (acao, rot) => `<button type="button" class="sec" data-mais="${acao}" style="width:100%;margin-top:6px">${rot}</button>`;
-const btnTira = (acao) => `<button type="button" data-tira="${acao}" style="background:none;border:0;color:var(--tinta-3);text-decoration:underline;font:inherit;font-size:12px;cursor:pointer;float:right">remover</button>`;
+const btnTira = (acao) => `<button type="button" data-tira="${acao}" style="background:none;border:0;color:var(--tinta-3);text-decoration:underline;font:inherit;font-size:16px;cursor:pointer;float:right">remover</button>`;
 
 function editor(P, X) {
   const { $ } = X;
   if (!S) { if (ED !== 'novo' && LISTA) { const c = LISTA.find(x => String(x.id) === ED); if (c) { S = JSON.parse(JSON.stringify(c.dados)); S._id = c.id; } } if (!S) { ED = null; return lista(P, X); } }
   if (S.modelo === 'rapida') return editorRapida(P, X);
   const corp = S.modelo === 'corp';
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Cotações</button>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button>
     <h1 class="titulo" style="margin-top:6px">${corp ? 'Cotação <em>corporativa</em>' : 'Cotação <em>Maktub Go</em>'}</h1>${faixaCard(X)}${htmlHistorico(X)}
     <form class="form" id="fCot" autocomplete="off" onsubmit="return false">${corp ? formCorp(X) : formGo(X)}</form>
     <div class="botoes4" style="margin-top:14px"><button class="zap" id="verC">Ver como o cliente</button><button class="sec" id="baixarC">Baixar HTML</button></div>
@@ -483,7 +484,7 @@ function formGo(X) {
   const op = S.opcoes.map((o, i) => {
     const b = `opcoes.${i}`;
     const vs = o.voos.filter(v => v.origem || v.destino);
-    const resumoVoos = vs.length ? `<div style="font-size:13px">${vs.map(v => linhaX(`<b>${h(v.rotulo || 'Voo')}</b> ${ddmm(v.data)} · ${h(v.origem)} ${h(v.saida)} → ${h(v.destino)} ${h(v.chegada)}${dmais(v) ? ` (+${dmais(v)})` : ''} · ${h(v.tipo)}`, `data-xvoo="${b}.voos#${o.voos.indexOf(v)}"`)).join('')}</div>` : '<div class="sub" style="margin:0">Nenhum voo ainda. Cole a tela da companhia acima ou preencha abaixo.</div>';
+    const resumoVoos = vs.length ? `<div style="font-size:16px">${vs.map(v => linhaX(`<b>${h(v.rotulo || 'Voo')}</b> ${ddmm(v.data)} · ${h(v.origem)} ${h(v.saida)} → ${h(v.destino)} ${h(v.chegada)}${dmais(v) ? ` (+${dmais(v)})` : ''} · ${h(v.tipo)}`, `data-xvoo="${b}.voos#${o.voos.indexOf(v)}"`)).join('')}</div>` : '<div class="sub" style="margin:0">Nenhum voo ainda. Cole a tela da companhia acima ou preencha abaixo.</div>';
     return `<div class="grupo">${multi ? `Opção ${i + 1} ${btnTira('opcoes#' + i)}` : 'A viagem'}</div>
       ${multi ? inp(b + '.nome', 'Nome da opção', 'text', 'placeholder="Ex.: Voo direto + hotel no centro"') : ''}
       <div class="sub" style="margin-top:6px"><b>Voos</b></div>
@@ -607,7 +608,7 @@ function resumoValores(o) {
 function listaCorp(pre) {
   const l = get(pre + 'voos') || [], vs = ordenarVoos(l.filter(FMT_C.ok));
   if (!vs.length) return '';
-  return `<div class="config" style="margin:6px 0;font-size:13px">${vs.map(v => linhaX(`<b>${h(v.rotulo || 'Voo')}</b> ${ddmm(v.data)} · ${h(v.ocod)} ${h(v.saida)} → ${h(v.dcod)} ${h(v.chegada)} · ${h(v.tipo)}`, `data-xvoo="${pre}voos#${l.indexOf(v)}"`)).join('')}</div>`;
+  return `<div class="config" style="margin:6px 0;font-size:16px">${vs.map(v => linhaX(`<b>${h(v.rotulo || 'Voo')}</b> ${ddmm(v.data)} · ${h(v.ocod)} ${h(v.saida)} → ${h(v.dcod)} ${h(v.chegada)} · ${h(v.tipo)}`, `data-xvoo="${pre}voos#${l.indexOf(v)}"`)).join('')}</div>`;
 }
 function voosCorp(pre) {
   return `${get(pre + 'voos').map((v, j) => `<div style="border-top:1px solid var(--linha);padding-top:6px;margin-top:6px">${btnTira(pre + 'voos#' + j)}
@@ -622,7 +623,7 @@ function voosCorp(pre) {
 function formCorp() {
   if (!S.extras) S.extras = [];
   const multi = S.extras.length > 0;
-  return `<div class="config" style="margin:6px 0 4px"><b>Colar e preencher</b><br>Copie a tela da companhia (do horário até o subtotal) e cole aqui. Ou escreva curto, uma linha por voo:<br><span style="font-family:monospace;font-size:12px">02/12 GIG 12:20 SCL 17:00 direto<br>09/12 SCL 14:10 GIG 21:25 1 parada<br>site 1.670,93 maktub 1.655</span><br>Para várias opções, comece cada uma com "Opção 1", "Opção 2".</div>
+  return `<div class="config" style="margin:6px 0 4px"><b>Colar e preencher</b><br>Copie a tela da companhia (do horário até o subtotal) e cole aqui. Ou escreva curto, uma linha por voo:<br><span style="font-family:monospace;font-size:16px">02/12 GIG 12:20 SCL 17:00 direto<br>09/12 SCL 14:10 GIG 21:25 1 parada<br>site 1.670,93 maktub 1.655</span><br>Para várias opções, comece cada uma com "Opção 1", "Opção 2".</div>
     <label class="fl"><textarea id="colaTxt" rows="5" placeholder="Cole aqui"></textarea></label>
     <div class="botoes4"><button type="button" class="zap" data-colar="tudo">${(S.voos || []).some(FMT_C.ok) ? 'Preencher e somar' : 'Preencher'}</button><button type="button" class="sec" data-colar="nova">Colar como nova opção</button></div>
     ${(S.voos || []).some(FMT_C.ok) ? '<div class="sub" style="margin:2px 0 0">Colar outra tela acrescenta os trechos novos e soma o valor do site. Para tirar um trecho, toque no X dele.</div>' : ''}
@@ -647,7 +648,7 @@ function formCorp() {
     ${inp('bagagem', 'Bagagem incluída')}
     ${inp('forma', 'Forma de pagamento')}
     <label class="fl"><span>Print do site da companhia (opcional)</span><input type="file" accept="image/*" data-print="1"></label>
-    ${S.print ? `<img src="${S.print}" style="max-width:100%;border:1px solid var(--linha);margin:6px 0"><button type="button" data-tira="_print#0" style="background:none;border:0;color:var(--tinta-3);text-decoration:underline;font:inherit;font-size:12px">remover print</button>` : ''}
+    ${S.print ? `<img src="${S.print}" style="max-width:100%;border:1px solid var(--linha);margin:6px 0"><button type="button" data-tira="_print#0" style="background:none;border:0;color:var(--tinta-3);text-decoration:underline;font:inherit;font-size:16px">remover print</button>` : ''}
     ${inp('rodape', 'Condições', 'area', 'rows="4"')}`;
 }
 
@@ -1083,7 +1084,7 @@ function resumoParc() {
   for (let n = 1; n <= 12; n++) { const t = n <= pr.n ? c.total : cartao(pr.piso, n).total, par = Math.round(t * 100 / n) / 100;
     lin.push(`<div style="display:flex;justify-content:space-between;padding:3px 0;border-top:1px solid var(--linha);${n <= pr.n ? 'font-weight:600' : ''}"><span>${n}x de ${brl(par)}</span><span>${brl(t)}${n <= pr.n ? ' · sem juros' : ''}</span></div>`); }
   return `<div class="config" style="margin:0"><b>Pix:</b> ${brl(pr.pix)} (spread de ${brl(pr.pix - pr.piso)})<br><b>Na cotação:</b> ${brl(c.total)} em até ${pr.n}x de ${brl(c.parcela)} sem juros
-    ${dobra('rpTab', 'Cliente pediu mais parcelas? Tabela de 1x a 12x', `<div style="font-size:13px;margin-top:4px">${lin.join('')}</div><div class="sub" style="margin:6px 0 0">Esses valores já garantem os ${brl(pr.piso)} para a Maktub. A cotação enviada continua mostrando só até ${pr.n}x.</div>`)}
+    ${dobra('rpTab', 'Cliente pediu mais parcelas? Tabela de 1x a 12x', `<div style="font-size:16px;margin-top:4px">${lin.join('')}</div><div class="sub" style="margin:6px 0 0">Esses valores já garantem os ${brl(pr.piso)} para a Maktub. A cotação enviada continua mostrando só até ${pr.n}x.</div>`)}
     <div class="sub" style="margin:6px 0 0">Link da InfinitePay: o total da linha escolhida, sem repassar a taxa, com o número de parcelas dela.</div></div>`;
 }
 // colar de novo com voos já na cotação: sempre soma os trechos (ex.: ida de 1 passageiro + ida e volta de 2); para tirar, o X de cada trecho
@@ -1097,7 +1098,7 @@ function editorRapida(P, X) {
   const vs = rapVoos(), paxTot = Math.max(1, parseInt(S.pessoas) || 1);
   const ed = S.voos.includes(RAP_ED) ? RAP_ED : (RAP_ED = null);
   const textoVoo = (v, tot) => { const n = paxTrecho(v, tot); return `<b>${h(v.rotulo || 'Trecho')}</b> ${ddmm(v.data)} · ${h(v.ocod || 'sem origem')} ${h(v.saida)} → ${h(v.dcod || 'sem destino')} ${h(v.chegada)} · ${h(v.tipo)}${n ? ` · ${n} ${n === 1 ? 'passageiro' : 'passageiros'}` : ''}`; };
-  const linhaEd = (conteudo, j) => `<div style="display:flex;align-items:center;gap:10px;padding:2px 0"><div style="flex:1;min-width:0">${conteudo}</div><button type="button" data-ev="${j}" aria-label="Editar este trecho" style="flex:none;background:none;border:0;color:var(--verde);text-decoration:underline;font:inherit;font-size:14px;cursor:pointer;padding:6px 2px">Editar</button>${btnX(`data-xv="${j}"`)}</div>`;
+  const linhaEd = (conteudo, j) => `<div style="display:flex;align-items:center;gap:10px;padding:2px 0"><div style="flex:1;min-width:0">${conteudo}</div><button type="button" data-ev="${j}" aria-label="Editar este trecho" style="flex:none;background:none;border:0;color:var(--verde);text-decoration:underline;font:inherit;font-size:16px;cursor:pointer;padding:6px 2px">Editar</button>${btnX(`data-xv="${j}"`)}</div>`;
   const blocoEd = (v, tot) => { const j = S.voos.indexOf(v); return `<div id="rpEd" style="border:1px solid var(--dourado, #A88B4A);border-radius:12px;padding:10px 12px 12px;margin:6px 0;background:var(--papel, #fff)">
     <div class="sub" style="margin:0 0 6px">Editando: <span id="rpEdLinha">${textoVoo(v, tot)}</span></div>
     ${duas(inp(`voos.${j}.data`, 'Data', 'date'), inp(`voos.${j}.rotulo`, 'Rótulo', 'text', 'data-rot="1" placeholder="Ida, Volta 1, Volta 2"'))}
@@ -1110,7 +1111,7 @@ function editorRapida(P, X) {
     return l.length ? l.map(v => v === ed ? blocoEd(v, tot) : linhaEd(textoVoo(v, tot), S.voos.indexOf(v))).join('') : 'Sem voos ainda. Cole a tela acima ou digite à mão abaixo.'; };
   const avisoEco = () => { const a = num(S.de), b = num(S.por); if (!a || !b) return ''; if (b >= a) return '<div class="config" style="margin:4px 0">O valor da Maktub não está abaixo do site. A cotação sai só com o valor, sem comparação.</div>';
     const pc = Math.round((a - b) / a * 100); return `<label class="fc" style="margin:4px 0"><input type="checkbox" id="rpEcoCk" ${mostraEco() ? 'checked' : ''}><span>Mostrar a comparação com o site (economia de ${brl(a - b)}, ${pc}%)${ecoAuto() ? '' : '. Economia pequena: sugerimos deixar desligado'}</span></label>`; };
-  P.innerHTML = `<button class="voltar" id="voltar">‹ Cotações</button>
+  P.innerHTML = `<button class="voltar" id="voltar">‹ Voltar</button>
     <h1 class="titulo" style="margin-top:6px">Cotação <em>rápida</em></h1>${faixaCard(X)}${htmlHistorico(X)}
     <div class="sub">Cole a tela da companhia e digite o valor. Serve para somente ida, ida e volta ou até 4 trechos: o visual se ajusta sozinho, em imagem ou em link.</div>
     <form class="form" id="fRap" autocomplete="off" onsubmit="return false">
@@ -1118,7 +1119,7 @@ function editorRapida(P, X) {
       ${vs.length ? `<div class="config" style="margin:6px 0"><div class="sub" style="margin:0 0 4px">Já tem ${vs.length} ${vs.length === 1 ? 'trecho' : 'trechos'} na cotação. Colar outra tela acrescenta os trechos novos. Para mudar data, horário ou rota, toque em Editar. Para tirar um trecho, toque no X.</div>
         <label class="fl" style="margin-top:6px"><span>Passageiros nos trechos novos</span><input id="rpPaxN" inputmode="numeric" value="${h(RAP_PAXN)}" placeholder="Ex.: 2"></label><div class="sub" style="margin:2px 0 0">O valor do site também soma. O valor da Maktub continua um total único.</div></div>` : ''}
       <button type="button" class="zap" id="rpColar" style="width:100%">${vs.length ? 'Preencher e somar' : 'Preencher'}</button>
-      <div class="config" style="margin:6px 0" id="rpLista">${listaVoos()}</div>${vs.length ? '<button type="button" id="rpLimpa" style="background:none;border:0;color:var(--tinta-3);text-decoration:underline;font:inherit;font-size:12px;padding:0">tirar voos</button>' : ''}
+      <div class="config" style="margin:6px 0" id="rpLista">${listaVoos()}</div>${vs.length ? '<button type="button" id="rpLimpa" style="background:none;border:0;color:var(--tinta-3);text-decoration:underline;font:inherit;font-size:16px;padding:0">tirar voos</button>' : ''}
       <button type="button" class="sec" id="rpMais" style="width:100%;margin-top:6px">${S.voos.length ? '+ Trecho (já vem com a rota, só ajustar data e horário)' : 'Digitar voo à mão'}</button>
       <div class="duas-col">${inp('cliente', 'Cliente (não aparece na cotação)', 'text', 'placeholder="Victor Santiago"')}${inp('pessoas', 'Passageiros', 'text', 'inputmode="numeric"')}</div>
       <div class="duas-col">${inp('cia', 'Companhia', 'text', 'placeholder="LATAM"')}${sel('marca', 'Marca', ['Maktub Go', 'Maktub Corporativo'])}</div>

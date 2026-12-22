@@ -36,38 +36,38 @@ body.calc-apresenta .pagina{margin-left:auto!important;margin-right:auto!importa
 .calc .ent{background:#fff;border:1px solid var(--linha);padding:14px;margin-top:12px}
 .calc .passo{margin-top:16px}
 .calc .passo:first-child{margin-top:0}
-.calc .passo > .rot{font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--co);font-weight:600;margin-bottom:8px}
+.calc .passo > .rot{font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--co);font-weight:600;margin-bottom:8px}
 .calc .ent .lin2{display:grid;grid-template-columns:1fr;gap:10px}
 .calc .esc{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
-.calc .esc span{display:inline-flex;align-items:center;gap:6px;background:var(--cv);color:var(--cc);font-size:14px;padding:6px 6px 6px 12px;border-radius:999px}
+.calc .esc span{display:inline-flex;align-items:center;gap:6px;background:var(--cv);color:var(--cc);font-size:16px;padding:6px 6px 6px 12px;border-radius:999px}
 .calc .esc button{background:none;border:0;color:var(--cc);font-size:16px;line-height:1;width:28px;height:28px;cursor:pointer}
 .calc .opcoes button[disabled]{opacity:.45;cursor:default}
-.calc .lnk{background:none;border:0;padding:0;color:var(--co);text-decoration:underline;font-size:14px;cursor:pointer}
-.calc label.fl span,.calc .rot{font-size:14px;color:var(--tinta-2);display:block;margin-bottom:4px}
+.calc .lnk{background:none;border:0;padding:0;color:var(--co);text-decoration:underline;font-size:16px;cursor:pointer}
+.calc label.fl span,.calc .rot{font-size:16px;color:var(--tinta-2);display:block;margin-bottom:4px}
 .calc input[type=text],.calc input[type=search],.calc select{width:100%;height:44px;border:1px solid var(--linha);background:#fff;padding:0 10px;font-size:16px}
 .calc .chips{display:flex;flex-wrap:wrap;gap:6px}
-.calc .chips button{font-size:14px}
+.calc .chips button{font-size:16px}
 .calc .opcoes{max-height:240px;overflow:auto;border:1px solid var(--linha);margin-top:6px;background:#fff}
 .calc .opcoes button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--linha);padding:10px;font-size:16px;cursor:pointer}
 .calc .opcoes button:first-child{border-top:0}
-.calc .opcoes small{display:block;font-size:14px;color:var(--tinta-3)}
+.calc .opcoes small{display:block;font-size:16px;color:var(--tinta-3)}
 .calc .faixa{background:var(--cv);color:var(--cc);padding:18px 16px;margin-top:14px}
 .calc .faixa .t{font-family:'Cormorant Garamond',serif;font-size:28px;line-height:1.2}
 .calc .faixa .t em{color:var(--co2);font-style:italic}
-.calc .faixa .r{font-size:14px;color:var(--cc);opacity:.85;margin-top:8px}
+.calc .faixa .r{font-size:16px;color:var(--cc);opacity:.85;margin-top:8px}
 .calc .cols{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
 .calc .col{background:#fff;border:1px solid var(--linha);padding:14px}
 .calc .col.atual{background:var(--cc);border:1px solid var(--co3)}
-.calc .col .k{font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--co)}
+.calc .col .k{font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--co)}
 .calc .col h3{font-family:'Cormorant Garamond',serif;font-weight:500;font-size:22px;color:var(--cv);line-height:1.15;margin:4px 0 8px}
 .calc .col .big{font-family:'Cormorant Garamond',serif;font-size:28px;color:var(--cv);line-height:1.1}
 .calc .col .big em{color:var(--co);font-style:italic}
-.calc .col .cprog{font-size:14px;color:var(--tinta-3)}
+.calc .col .cprog{font-size:16px;color:var(--tinta-3)}
 .calc .col dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:16px;margin-top:10px}
-.calc .col dt{color:var(--tinta-3);font-size:14px;padding-top:3px}
+.calc .col dt{color:var(--tinta-3);font-size:16px;padding-top:3px}
 .calc .col dd{margin:0}
 .calc .col .dif{margin-top:6px;font-size:16px;color:var(--cv);font-weight:600}
-.calc .ress{font-size:14px;color:var(--tinta-2);margin-top:12px;line-height:1.5}
+.calc .ress{font-size:16px;color:var(--tinta-2);margin-top:12px;line-height:1.5}
 .calc .resumo{display:none;font-size:16px;color:var(--tinta-2);margin-top:6px}
 .calc .barra{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .calc .barra button{flex:1;min-width:150px}
@@ -75,7 +75,7 @@ body.calc-apresenta .pagina{margin-left:auto!important;margin-right:auto!importa
 .calc .salvas{margin-top:16px}
 .calc .salvas button.sv{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--linha);border-top:0;padding:10px 12px;font-size:16px;cursor:pointer}
 .calc .salvas button.sv:first-of-type{border-top:1px solid var(--linha)}
-.calc .salvas small{display:block;font-size:14px;color:var(--tinta-3)}
+.calc .salvas small{display:block;font-size:16px;color:var(--tinta-3)}
 @media (min-width:900px){.calc .cols{grid-template-columns:repeat(var(--ncols,4),minmax(0,1fr))}.calc .ent .lin2{grid-template-columns:1fr 1fr}}
 body.calc-apresenta{background:#F7F3EA}
 body.calc-apresenta .topo,body.calc-apresenta .nav,body.calc-apresenta #fab,body.calc-apresenta .fab,body.calc-apresenta .calc [data-int],body.calc-apresenta .voltar{display:none!important}
@@ -83,7 +83,7 @@ body.calc-apresenta .pagina{padding-top:24px;padding-bottom:40px}
 body.calc-apresenta .calc .resumo{display:block}
 body.calc-apresenta .calc .faixa{padding:28px 22px}
 body.calc-apresenta .calc .faixa .t{font-size:36px}
-body.calc-apresenta .calc .sair{display:block;position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;z-index:40;background:transparent;border:1px solid var(--linha);color:var(--tinta-3);font-size:14px;padding:8px 12px;cursor:pointer}
+body.calc-apresenta .calc .sair{display:block;position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;z-index:40;background:transparent;border:1px solid var(--linha);color:var(--tinta-3);font-size:16px;padding:8px 12px;cursor:pointer}
 @media (min-width:900px){body.calc-apresenta .calc .faixa .t{font-size:48px}}
 @media (prefers-reduced-motion:no-preference){.calc .faixa,.calc .col{transition:opacity .2s ease}}
 `;
@@ -125,7 +125,7 @@ export async function tela(P, X) {
   document.body.classList.toggle('calc-apresenta', !!S.apresenta);
   const { esc } = X;
   if (!S.dados) {
-    P.innerHTML = `<div class="calc"><button class="voltar" id="cVoltar">‹ ${S.modo === 'cliente' ? 'Ficha do cliente' : S.modo === 'lead' ? 'Card do lead' : 'Gestão'}</button><h1 class="titulo" style="margin-top:6px">Calculadora de <em>cartões</em></h1><div class="vazio">Carregando...</div></div>`;
+    P.innerHTML = `<div class="calc"><button class="voltar" id="cVoltar">‹ Voltar</button><h1 class="titulo" style="margin-top:6px">Calculadora de <em>cartões</em></h1><div class="vazio">Carregando...</div></div>`;
     P.querySelector('#cVoltar').onclick = () => voltar(X);
     try { S.dados = await carregar(X); } catch (e) { if (X.aba() === 'calccartoes') P.querySelector('.vazio').textContent = X.tec('A base de cartões ainda não foi ativada: rode no Supabase o SQL da base de cartões.'); return; }
     if (X.aba() !== 'calccartoes') return;
@@ -134,9 +134,9 @@ export async function tela(P, X) {
   const lig = S.modo === 'cliente' ? 'Cliente: ' + esc(S.nome || 'cliente da Gestão') : S.modo === 'lead' ? 'Lead: ' + esc(S.nome || 'lead da Gestão') : 'Simulação avulsa, sem ficha';
   P.innerHTML = `<div class="calc">
     <button class="sair" type="button" id="cSair">Sair da apresentação</button>
-    <button class="voltar" id="cVoltar">‹ ${S.modo === 'cliente' ? 'Ficha do cliente' : S.modo === 'lead' ? 'Card do lead' : 'Gestão'}</button>
+    <button class="voltar" id="cVoltar">‹ Voltar</button>
     <h1 class="titulo" style="margin-top:6px">Calculadora de <em>cartões</em></h1>
-    <div class="sub" data-int style="font-size:13px">${lig}${S.modo === 'avulsa' ? ' · <button type="button" class="mini" id="cLigar">Ligar a um lead</button>' : ''}</div>
+    <div class="sub" data-int style="font-size:16px">${lig}${S.modo === 'avulsa' ? ' · <button type="button" class="mini" id="cLigar">Ligar a um lead</button>' : ''}</div>
     <div id="cLigarBox" data-int></div>
     <div class="resumo" id="cResumo"></div>
     <section class="ent" data-int>
@@ -144,17 +144,17 @@ export async function tela(P, X) {
       <div class="passo"><div class="rot">2. Programa dos pontos</div>
         <div class="chips" id="cProgs">${PROGS.map(([k, l]) => `<button type="button" data-prog="${k}" class="${S.prog === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="passo"><div class="rot">3. Comparar com (até ${MAX_ESC})</div><div id="cCompBox"></div>
-        <details style="margin-top:8px"${S.soVip || S.semConvite || S.bancos.length ? ' open' : ''}><summary class="sub" style="cursor:pointer;font-size:13px">Filtrar sugestões</summary>
+        <details style="margin-top:8px"${S.soVip || S.semConvite || S.bancos.length ? ' open' : ''}><summary class="sub" style="cursor:pointer;font-size:16px">Filtrar sugestões</summary>
           <div class="chips" style="margin-top:6px"><button type="button" id="fVip" class="${S.soVip ? 'on' : ''}">Só sala VIP ilimitada</button><button type="button" id="fConv" class="${S.semConvite ? 'on' : ''}">Esconder somente por convite</button></div>
-          <div class="sub" style="font-size:13px;margin-top:8px">Bancos onde já tem relacionamento</div><div class="chips" id="fBancos" style="margin-top:6px"></div></details></div>
+          <div class="sub" style="font-size:16px;margin-top:8px">Bancos onde já tem relacionamento</div><div class="chips" id="fBancos" style="margin-top:6px"></div></details></div>
       <div class="passo"><div class="rot">4. Gasto</div>
         <div class="lin2">
           <label class="fl"><span>Gasto mensal no cartão (R$)</span><input type="text" inputmode="decimal" id="cGasto" value="${esc(S.gasto)}" placeholder="Ex.: 20.000" data-livre></label>
           <div><span class="rot">Quanto disso é internacional</span><div style="display:flex;gap:6px"><input type="text" inputmode="decimal" id="cInt" value="${esc(S.intVal)}" placeholder="0" data-livre style="flex:1"><select id="cIntModo" style="width:80px" data-livre><option value="pct"${S.intModo === 'pct' ? ' selected' : ''}>%</option><option value="rs"${S.intModo === 'rs' ? ' selected' : ''}>R$</option></select></div></div>
         </div>
-        <div class="sub" style="font-size:13px;margin-top:8px"><span id="cCotLinha">${esc(linhaDolar(X.D.cfg))}</span> <button type="button" class="lnk" id="cCotAlt">alterar</button></div>
+        <div class="sub" style="font-size:16px;margin-top:8px"><span id="cCotLinha">${esc(linhaDolar(X.D.cfg))}</span> <button type="button" class="lnk" id="cCotAlt">alterar</button></div>
         <div id="cCotBox"${S.cotAberta ? '' : ' hidden'} style="margin-top:8px"><div style="display:flex;gap:6px;max-width:360px"><input type="text" inputmode="decimal" id="cCot" value="${cot ?? ''}" placeholder="Ex.: 5,40" data-livre style="flex:1" aria-label="Cotação do dólar (R$)"><button class="sec" type="button" id="cCotOk" style="height:44px">Salvar</button></div>
-          <div class="sub" id="cCotInfo" style="font-size:13px">${esc(origemDolar(X.D.cfg))}</div></div>
+          <div class="sub" id="cCotInfo" style="font-size:16px">${esc(origemDolar(X.D.cfg))}</div></div>
       </div>
     </section>
     <div id="cRes"></div>
@@ -198,8 +198,8 @@ async function desenharSalvas(P, X) {
   const L = await listarSimulacoes(X, S.modo === 'cliente' ? { cliente: S.id } : { lead: S.id });
   if (!box.isConnected) return;
   if (L === null) { box.innerHTML = ''; return; }
-  box.innerHTML = L.length ? `<details><summary class="sub" style="cursor:pointer;font-size:13px">Simulações salvas (${L.length})</summary>${L.map(x => `<button type="button" class="sv" data-sv="${X.esc(x.id)}">${X.esc(resumoSimulacao(x))}<small>${X.esc(rodapeSimulacao(x, X))}</small></button>`).join('')}
-    <div class="sub" style="font-size:13px">Tocar numa simulação traz as entradas dela de volta. A conta é refeita com a base de hoje.</div></details>` : '';
+  box.innerHTML = L.length ? `<details><summary class="sub" style="cursor:pointer;font-size:16px">Simulações salvas (${L.length})</summary>${L.map(x => `<button type="button" class="sv" data-sv="${X.esc(x.id)}">${X.esc(resumoSimulacao(x))}<small>${X.esc(rodapeSimulacao(x, X))}</small></button>`).join('')}
+    <div class="sub" style="font-size:16px">Tocar numa simulação traz as entradas dela de volta. A conta é refeita com a base de hoje.</div></details>` : '';
   box.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => {
     const x = L.find(y => String(y.id) === b.dataset.sv), e = (x && x.entrada) || {};
     // simulações salvas antes desta versão guardavam as "trocas"; as de agora guardam os escolhidos
@@ -300,10 +300,10 @@ function desenharAtual(P, X) {
   const escolhido = S.atual && S.atual !== 'nenhum' ? porId[S.atual] : null;
   const q = chave(S.buscaAtual);
   const achados = q.length >= 2 ? base.filter(b => chave(nomeB(b) + ' ' + (b.programa || '')).includes(q)).slice(0, 25) : [];
-  box.innerHTML = `${doCli.length ? `<div class="sub" style="font-size:13px;margin:0 0 6px">Cartões do cliente: marque qual concentra o gasto.</div><div class="chips">${doCli.map(k => `<button type="button" data-at="${esc(k.catalogo_id)}" class="${S.atual === k.catalogo_id ? 'on' : ''}">${esc(nomeB(porId[k.catalogo_id]))}</button>`).join('')}</div>` : ''}
+  box.innerHTML = `${doCli.length ? `<div class="sub" style="font-size:16px;margin:0 0 6px">Cartões do cliente: marque qual concentra o gasto.</div><div class="chips">${doCli.map(k => `<button type="button" data-at="${esc(k.catalogo_id)}" class="${S.atual === k.catalogo_id ? 'on' : ''}">${esc(nomeB(porId[k.catalogo_id]))}</button>`).join('')}</div>` : ''}
     <div class="chips" style="margin-top:6px"><button type="button" data-at="nenhum" class="${S.atual === 'nenhum' ? 'on' : ''}">Não tenho cartão que pontua</button>${escolhido && !doCli.some(k => k.catalogo_id === escolhido.id) ? `<button type="button" class="on" data-at="${esc(escolhido.id)}">${esc(nomeB(escolhido))}</button>` : ''}</div>
     <input type="search" id="cBuscaAtual" value="${esc(S.buscaAtual)}" placeholder="Buscar outro cartão na base pelo nome" style="margin-top:8px">
-    ${achados.length ? `<div class="opcoes">${achados.map(b => `<button type="button" data-at="${esc(b.id)}">${esc(nomeB(b))}<small>${esc(b.programa || '')}${b.a_confirmar ? ' · a confirmar' : ''}</small></button>`).join('')}</div>` : q.length >= 2 ? '<div class="vazio" style="font-size:13px">Nenhum cartão com esse nome na base.</div>' : ''}`;
+    ${achados.length ? `<div class="opcoes">${achados.map(b => `<button type="button" data-at="${esc(b.id)}">${esc(nomeB(b))}<small>${esc(b.programa || '')}${b.a_confirmar ? ' · a confirmar' : ''}</small></button>`).join('')}</div>` : q.length >= 2 ? '<div class="vazio" style="font-size:16px">Nenhum cartão com esse nome na base.</div>' : ''}`;
   const inp = box.querySelector('#cBuscaAtual');
   inp.oninput = (e) => { S.buscaAtual = e.target.value; const pos = e.target.selectionStart; desenharAtual(P, X); const i = box.querySelector('#cBuscaAtual'); i.focus(); i.setSelectionRange(pos, pos); };
   box.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { S.atual = b.dataset.at; S.buscaAtual = ''; S.escolhidos = S.escolhidos.filter(id => id !== S.atual); desenharAtual(P, X); atualizar(P, X); });
@@ -393,9 +393,9 @@ function desenharComparar(P, X) {
   } else { titulo = ''; lista = []; }
   box.innerHTML = `${S.escolhidos.length ? `<div class="esc">${S.escolhidos.map(id => `<span>${esc(nomeB(porId[id]))}<button type="button" data-tira="${esc(id)}" aria-label="Tirar ${esc(nomeB(porId[id]))}">×</button></span>`).join('')}</div>` : ''}
     <input type="search" id="cBuscaComp" value="${esc(S.buscaComp)}" placeholder="Buscar cartão na base pelo nome">
-    ${cheio ? `<div class="sub" style="font-size:13px">Já são ${MAX_ESC} cartões. Toque no × para trocar um deles.</div>` : ''}
-    ${titulo ? `<div class="sub" style="font-size:13px;margin-top:8px">${titulo}</div>` : !G.total ? '<div class="sub" style="font-size:13px;margin-top:8px">Informe o gasto no passo 4 para ver as sugestões em ordem, ou busque pelo nome.</div>' : ''}
-    ${lista.length ? `<div class="opcoes">${lista.map(linha).join('')}</div>` : titulo ? '<div class="vazio" style="font-size:13px">Nenhum cartão encontrado.</div>' : ''}`;
+    ${cheio ? `<div class="sub" style="font-size:16px">Já são ${MAX_ESC} cartões. Toque no × para trocar um deles.</div>` : ''}
+    ${titulo ? `<div class="sub" style="font-size:16px;margin-top:8px">${titulo}</div>` : !G.total ? '<div class="sub" style="font-size:16px;margin-top:8px">Informe o gasto no passo 4 para ver as sugestões em ordem, ou busque pelo nome.</div>' : ''}
+    ${lista.length ? `<div class="opcoes">${lista.map(linha).join('')}</div>` : titulo ? '<div class="vazio" style="font-size:16px">Nenhum cartão encontrado.</div>' : ''}`;
   const inp = box.querySelector('#cBuscaComp');
   inp.oninput = (e) => { S.buscaComp = e.target.value; const pos = e.target.selectionStart; desenharComparar(P, X); const i = box.querySelector('#cBuscaComp'); i.focus(); i.setSelectionRange(pos, pos); };
   box.querySelectorAll('[data-esc]').forEach(b => b.onclick = () => {
@@ -415,7 +415,7 @@ function desenharResultado(P, X) {
   const escolhidos = S.escolhidos.map(id => porId[id]).filter(b => b && !(S.apresenta && b.a_confirmar)).map(b => contaCalc(b, G, E));
   const avisos = [];
   if (!(ctx.cotacao > 0)) avisos.push('Falta a cotação do dólar: sem ela, os cartões que pontuam por dólar ficam sem conta.');
-  if (!G.total) { box.innerHTML = `${avisos.map(a => `<div class="config" data-int style="margin-top:12px;font-size:13px">${esc(a)}</div>`).join('')}<div class="vazio" style="margin-top:14px">Informe o gasto mensal no passo 4 para ver a conta.</div>`; S.ultimo = null; return; }
+  if (!G.total) { box.innerHTML = `${avisos.map(a => `<div class="config" data-int style="margin-top:12px;font-size:16px">${esc(a)}</div>`).join('')}<div class="vazio" style="margin-top:14px">Informe o gasto mensal no passo 4 para ver a conta.</div>`; S.ultimo = null; return; }
 
   // destaque: o escolhido que mais dá pontos a mais que hoje, com dados conferidos e pontuação toda na base
   const ok = (x) => !x.a_confirmar && !x.extNacional && x.pontos !== null && !x.cashback;
@@ -446,7 +446,7 @@ function desenharResultado(P, X) {
     </div>`;
   };
   const cartoes = [...(atual ? [col(atual, true)] : []), ...escolhidos.map(x => col(x, false))];
-  box.innerHTML = `${avisos.map(a => `<div class="config" data-int style="margin-top:12px;font-size:13px">${esc(a)}</div>`).join('')}
+  box.innerHTML = `${avisos.map(a => `<div class="config" data-int style="margin-top:12px;font-size:16px">${esc(a)}</div>`).join('')}
     <section class="faixa"><div class="t">${dest}</div></section>
     ${cartoes.length ? `<div class="cols" style="--ncols:${Math.max(2, cartoes.length)}">${cartoes.join('')}</div>` : ''}
     <div class="ress">${AVISO_BANCO}</div>`;

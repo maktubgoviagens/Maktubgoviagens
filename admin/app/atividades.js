@@ -94,7 +94,7 @@ export async function tela(P, ctx) {
   if (GER) { const ids = await atoresDaEquipe(ctx.sb); time = time.filter(t => t.user_id === ctx.meuId || ids.includes(t.user_id)); if (QUEM && !time.some(t => t.user_id === QUEM)) QUEM = ctx.meuId; }
   if (ctx.aba() !== 'atividades') return;
   const pessoas = EQ ? `<div class="chips" id="atQuem" style="margin-top:10px">${[['todos', 'Todos'], ...time.map(t => [t.user_id, String(t.nome || '').split(' ')[0]])].map(([k, n]) => `<button data-q="${k}" class="${(QUEM || 'todos') === k ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>` : '';
-  P.innerHTML = `${ADMIN ? '<button class="voltar" id="voltar">‹ Mais</button>' : '<button class="voltar" id="voltar">‹ Voltar</button>'}
+  P.innerHTML = `${ADMIN ? '<button class="voltar" id="voltar">‹ Voltar</button>' : '<button class="voltar" id="voltar">‹ Voltar</button>'}
     <h1 class="titulo" style="margin-top:6px">${EQ ? 'Atividades da <em>equipe</em>' : 'Minhas <em>atividades</em>'}</h1>${GER ? '<div class="sub">A equipe, sem as atividades dos sócios.</div>' : ''}
     <div class="seg" id="atVista" style="margin-top:10px"><button data-v="dia" class="${VISTA === 'dia' ? 'on' : ''}">Dia a dia</button><button data-v="tempos" class="${VISTA === 'tempos' ? 'on' : ''}">Tempo por etapa</button></div>
     ${pessoas}<div id="atCorpo"><div class="vazio">Carregando...</div></div>`;
@@ -124,7 +124,7 @@ async function telaDia(C, ctx, P) {
   const porArea = {}; L.forEach(l => { const a = area(l); porArea[a] = (porArea[a] || 0) + 1; });
   const todos = (ADMIN || GER) && !QUEM;
   const linhas = L.slice().reverse().map(l => `<div class="conv" style="grid-template-columns:auto 1fr;align-items:baseline">
-      <b style="font-size:13px">${hora(l.ts)}</b><span>${esc(frase(l))}</span>
+      <b style="font-size:16px">${hora(l.ts)}</b><span>${esc(frase(l))}</span>
       <small>${esc(area(l))}${todos ? ' · ' + esc(String(nomeTime(l.ator) || 'Equipe').split(' ')[0]) : ''}</small></div>`).join('');
   // onde parou: atendimentos em andamento do responsável escolhido
   const alvo = QUEM || null;
