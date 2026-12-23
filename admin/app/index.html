@@ -2185,6 +2185,7 @@ function valVenda(e, curto) {
   if (!e) return '';
   const V = VER_TODAS(), M = VER_MARGEM(), mi = e.vendedor_id === D.meuId, sp = (n) => `<span class="cb-valor">${brl2(n)}</span>`, p = [];
   if ((V || M) && +e.valor_receber) p.push('Venda ' + sp(e.valor_receber));
+  if (!curto && M && e.custo != null && +e.custo) p.push('Custo ' + sp(e.custo));
   if (!curto) { if (V && e.lucro_liquido != null) p.push('Lucro ' + sp(e.lucro_liquido)); else if (!V && M && e.lucro_bruto != null) p.push('Lucro bruto ' + sp(e.lucro_bruto)); if (mi && !V && e.comissao != null) p.push('Sua comissão ' + sp(e.comissao)); }
   return p.join(' · ');
 }
@@ -3558,7 +3559,7 @@ function telaEmissoes(P) {
         <div class="info">${e.origem || e.destino ? `<div>${esc(e.origem || '?')} → ${esc(e.destino || '?')}${e.data_ida ? ' · ida ' + dataCurta(dia(e.data_ida)) : ''}${e.data_volta ? ' · volta ' + dataCurta(dia(e.data_volta)) : ''}</div>` : e.produto && e.comprador ? `<div>${esc(e.produto)}</div>` : ''}
         ${e.localizador && !CANC ? `<div><span>Localizador:</span> ${esc(String(e.localizador).toUpperCase())}</div>` : ''}
         ${CANC ? (c => `<div><span>${c.tipo}${c.quando ? ' em ' + c.quando : ''}:</span> ${esc(c.detalhe.replace(/^(CANCELADA|CANCELAMENTO|ESTORNO)\s*/, '').replace(/^(no-show )?em \d{2}\/\d{2}\/\d{4}[,:]?\s*/, ''))}</div>${c.motivo ? `<div><span>Motivo:</span> ${esc(c.motivo)}</div>` : ''}<div><span>Venda de:</span> ${dataCurta(dia(e.data_negociacao))}${e.localizador ? ' · ' + esc(e.localizador) : ''}</div>`)(cancInfo(e)) : ''}
-        ${CANC ? '' : (v => v ? `<div class="em-val">${v}</div>` : '')(valVenda(e))}
+        ${CANC ? '' : (v => v ? `<div class="em-val">${v}</div>` : '')(valVenda(e, true))}
         ${CANC ? '' : pendEm(e, VER)}
 </div>
       </button><details class="em-mais" data-em-mais="${e.id}" ${EM_ABERTOS.has(e.id) ? 'open' : ''}><summary>${pode('financeiro') ? 'Valores, pagamento e nota' : VER || MG || minha(e) ? 'Valores e detalhes' : 'Mais detalhes'}</summary>
@@ -7749,8 +7750,8 @@ function htmlCbPasso(r) {
 function htmlCbValor(r) {
   const IT = cbItens(r), fech = r.resultado === 'Fechou';
   const v = IT.reduce((a, x) => a + VENDA.vendaDe(x), 0) || +r.valor_fechado || (!fech ? +r.valor_estimado || 0 : 0); if (!v) return '';
-  const nC = fech && !ehGestao(r) ? comprasDoCard(r).length : 0;
-  return `<div class="cbf-r"><span class="cbf-rot">${fech ? 'Valor' : 'Valor cotado'}</span><button type="button" class="cbf-ed" id="cbOlho">${cbOlho() ? 'Mostrar valores' : 'Esconder valores'}</button></div><div class="cbf-c">${fech ? `<div class="cbf-lin">` : `<button type="button" class="cbf-passo" data-cbir="acomp">`}<span class="cb-valor">${brl2(v)}</span>${nC > 1 ? ` · ${nC} compras` : ''}${fech ? '</div>' : '</button>'}</div>`;
+  const nC = fech && !ehGestao(r) ? comprasDoCard(r).length : 0, cu = ADMIN || VER_MARGEM() || r.responsavel_id === D.meuId ? IT.reduce((a, x) => a + VENDA.custoDe(x), 0) : 0;
+  return `<div class="cbf-r"><span class="cbf-rot">${fech ? 'Valor' : 'Valor cotado'}</span><button type="button" class="cbf-ed" id="cbOlho">${cbOlho() ? 'Mostrar valores' : 'Esconder valores'}</button></div><div class="cbf-c">${fech ? `<div class="cbf-lin">` : `<button type="button" class="cbf-passo" data-cbir="acomp">`}<span class="cb-valor">${brl2(v)}</span>${cu > 0 ? ` · custo <span class="cb-valor">${brl2(cu)}</span>` : ''}${nC > 1 ? ` · ${nC} compras` : ''}${fech ? '</div>' : '</button>'}</div>`;
 }
 function htmlCbNotas(r) {
   if (D.notas === null) { const n = ultimaNota(r); return n ? `<div class="cbf-r"><span class="cbf-rot">Anotações</span></div><div class="cbf-c"><div class="cbf-lin">${esc(n)}</div></div>` : ''; }
