@@ -1049,6 +1049,9 @@ body.sem-valores .cb-valor{color:transparent!important;text-shadow:0 0 9px rgba(
 .it-vg{display:flex;flex-direction:column;align-items:flex-start;margin:0 0 10px;padding:10px 12px;border:1px solid var(--linha);border-radius:12px;background:rgba(168,139,74,.07);font-size:16px}
 .it-vg small{font-size:16px;color:var(--tinta-2)}
 .it-vg-b{background:none;border:0;color:var(--dourado);text-decoration:underline;font:inherit;font-size:16px;padding:10px 0 2px;min-height:44px;cursor:pointer;text-align:left}
+.em-msg-t{width:100%;font:inherit;font-size:18px;padding:12px;border:1px solid var(--linha);border-radius:12px;background:#fff;box-sizing:border-box}
+.em-val{font-size:18px;color:var(--tinta);margin:6px 0 2px}
+.em-val .cbf-link{font-size:16px}
 .cb-agora{margin:8px 0 0;font-size:16px;color:var(--tinta-2);text-align:center}
 .cb-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 14px}
 .cb-h b{display:block;font-weight:500;font-size:16px;color:var(--verde)}
@@ -2177,6 +2180,34 @@ function ctxMKT() { return { sb, $, esc, aviso, ir, campo, tec, ADMIN, COORD: AD
 /* perfil de gerente (chave valores_vendas): margem de todas as vendas e cards, sem comissão dos outros nem lucro da empresa */
 const GER = () => !ADMIN && pode('valores_vendas');
 const VER_MARGEM = () => VER_TODAS() || pode('valores_vendas');
+// valor da venda à vista (lista, resumo da emissão e check-in), pela mesma regra de quem vê valores na lista de vendas
+function valVenda(e, curto) {
+  if (!e) return '';
+  const V = VER_TODAS(), M = VER_MARGEM(), mi = e.vendedor_id === D.meuId, sp = (n) => `<span class="cb-valor">${brl2(n)}</span>`, p = [];
+  if ((V || M) && +e.valor_receber) p.push('Venda ' + sp(e.valor_receber));
+  if (!curto && M && e.custo != null && +e.custo) p.push('Custo ' + sp(e.custo));
+  if (!curto) { if (V && e.lucro_liquido != null) p.push('Lucro ' + sp(e.lucro_liquido)); else if (!V && M && e.lucro_bruto != null) p.push('Lucro bruto ' + sp(e.lucro_bruto)); if (mi && !V && e.comissao != null) p.push('Sua comissão ' + sp(e.comissao)); }
+  return p.join(' · ');
+}
+// transfer, hotel, ônibus e passeios têm data, mas não são voo: sem check-in. Transfer e hotel ganham a mensagem ao fornecedor
+const naoEhVoo = (em) => !!(em && em.servico && !/passag/i.test(em.servico));
+function htmlMsgForn(e) {
+  const sv = String(e.servico || ''), tr = /transfer/i.test(sv), ht = /hotel/i.test(sv); if (!tr && !ht) return '';
+  const H = (D.horas || {})[String(e.id)] || {}, quando = (d, h) => d ? dataCurta(dia(d)) + (h ? ' às ' + String(h).slice(0, 5) : '') : '';
+  const nome = e.comprador || 'nosso cliente', loc = e.localizador ? ` Reserva ${tr ? '' : 'nº '}${String(e.localizador).toUpperCase()}.` : '';
+  const txt = tr
+    ? `Olá! Aqui é da Maktub Go. Confirmando o transfer de ${nome}${e.data_ida ? `: ida em ${quando(e.data_ida, H.hora_ida)}` : ''}${e.data_volta ? ` e volta em ${quando(e.data_volta, H.hora_volta)}` : ''}.${loc} Obrigado!`
+    : `Olá! Aqui é da Maktub Go. Confirmando a reserva de ${nome}${e.data_ida ? `, com entrada em ${quando(e.data_ida)}` : ''}${e.data_volta ? ` e saída em ${quando(e.data_volta)}` : ''}.${loc} Obrigado!`;
+  const txtF = txt.replace(/\.\./g, '.');
+  return `<section class="bloco em-msg"><h2>${tr ? 'Mensagem ao transfer' : 'Mensagem ao hotel'}</h2><div class="sub" style="margin:0 0 8px">Confira o texto e mande ${tr ? 'ao transfer' : 'ao hotel'}. Dá para mudar antes de enviar.</div>
+    <textarea class="em-msg-t" rows="4" aria-label="Mensagem">${esc(txtF)}</textarea>
+    <div class="botoes4" style="margin-top:8px"><button type="button" class="ac-sec" data-msg-copiar>Copiar mensagem</button><a class="ac-sec" data-msg-zap href="https://wa.me/?text=${encodeURIComponent(txtF)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Mandar no WhatsApp</a></div></section>`;
+}
+document.addEventListener('input', (ev) => { const t = ev.target; if (!t.classList || !t.classList.contains('em-msg-t')) return; const z = t.closest('.em-msg').querySelector('[data-msg-zap]'); if (z) z.href = 'https://wa.me/?text=' + encodeURIComponent(t.value); });
+document.addEventListener('click', async (ev) => { const b = ev.target.closest && ev.target.closest('[data-msg-copiar]'); if (!b) return; const t = b.closest('.em-msg').querySelector('.em-msg-t'); try { await navigator.clipboard.writeText(t.value); b.textContent = 'Copiada'; setTimeout(() => { b.textContent = 'Copiar mensagem'; }, 2000); } catch (_) { t.select(); } });
+// aparelho com "Esconder valores" ligado: um toque para mostrar de novo
+const linkMostrar = () => cbOlho() ? ' <button type="button" class="cbf-link" data-mostrar-val>Mostrar valores</button>' : '';
+document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-mostrar-val]'); if (!b) return; try { localStorage.setItem('olhoValores', '0'); } catch (_) {} document.body.classList.remove('sem-valores'); document.querySelectorAll('[data-mostrar-val]').forEach(x => x.remove()); });
 const VER_LISTA = () => VER_TODAS() || pode('vendas_todas') || pode('valores_vendas');
 function lerHash() {
   const h = (location.hash.replace('#', '') || 'inicio').split('/');
@@ -2691,7 +2722,8 @@ function agrupar(lista) { let u = ''; return lista.map(e => { const k = nomeDia(
 function htmlEvento(e) {
   const ck = e.ck ? `<button class="ck ${e.ck.feito ? 'feito' : ''}" data-id="${e.ck.id}" data-tr="${e.ck.tr}">${e.ck.feito ? 'Check-in feito' : 'Marcar check-in feito'}</button>` : '';
   const tag = e.href ? 'a' : 'div';
-  return `<${tag} class="ev ${e.alerta ? 'alerta' : ''}" ${e.href ? `href="${esc(e.href)}"` : ''} ${e.ext ? 'target="_blank" rel="noopener"' : ''}><div class="h">${IC[e.ic]}${esc(e.hora)}</div><div><div class="t">${esc(e.t)}</div><div class="d">${esc(e.s)}</div></div>${ck}</${tag}>`;
+  const val = e.ck ? valVenda((D.emissoes || []).find(x => x.id === e.ck.id), true) : '';
+  return `<${tag} class="ev ${e.alerta ? 'alerta' : ''}" ${e.href ? `href="${esc(e.href)}"` : ''} ${e.ext ? 'target="_blank" rel="noopener"' : ''}><div class="h">${IC[e.ic]}${esc(e.hora)}</div><div><div class="t">${esc(e.t)}</div><div class="d">${esc(e.s)}${val ? ' · ' + val : ''}</div></div>${ck}</${tag}>`;
 }
 
 /* ================= telas ================= */
@@ -3527,6 +3559,7 @@ function telaEmissoes(P) {
         <div class="info">${e.origem || e.destino ? `<div>${esc(e.origem || '?')} → ${esc(e.destino || '?')}${e.data_ida ? ' · ida ' + dataCurta(dia(e.data_ida)) : ''}${e.data_volta ? ' · volta ' + dataCurta(dia(e.data_volta)) : ''}</div>` : e.produto && e.comprador ? `<div>${esc(e.produto)}</div>` : ''}
         ${e.localizador && !CANC ? `<div><span>Localizador:</span> ${esc(String(e.localizador).toUpperCase())}</div>` : ''}
         ${CANC ? (c => `<div><span>${c.tipo}${c.quando ? ' em ' + c.quando : ''}:</span> ${esc(c.detalhe.replace(/^(CANCELADA|CANCELAMENTO|ESTORNO)\s*/, '').replace(/^(no-show )?em \d{2}\/\d{2}\/\d{4}[,:]?\s*/, ''))}</div>${c.motivo ? `<div><span>Motivo:</span> ${esc(c.motivo)}</div>` : ''}<div><span>Venda de:</span> ${dataCurta(dia(e.data_negociacao))}${e.localizador ? ' · ' + esc(e.localizador) : ''}</div>`)(cancInfo(e)) : ''}
+        ${CANC ? '' : (v => v ? `<div class="em-val">${v}</div>` : '')(valVenda(e, true))}
         ${CANC ? '' : pendEm(e, VER)}
 </div>
       </button><details class="em-mais" data-em-mais="${e.id}" ${EM_ABERTOS.has(e.id) ? 'open' : ''}><summary>${pode('financeiro') ? 'Valores, pagamento e nota' : VER || MG || minha(e) ? 'Valores e detalhes' : 'Mais detalhes'}</summary>
@@ -3672,7 +3705,7 @@ function montarResumoEmissao(P, e, f, podeEditar, daPlanilha) {
   const datas = [e.data_ida && 'ida ' + dd(e.data_ida), e.data_volta && 'volta ' + dd(e.data_volta)].filter(Boolean).join(' · ');
   const l1 = [trecho || e.produto || e.servico, datas].filter(Boolean).join(', ');
   const l2 = [e.cia, e.localizador && String(e.localizador).toUpperCase()].filter(Boolean).join(' · ');
-  const ck = P.querySelector('.ck-voos'), nota = $('notaBloco');
+  const ck = P.querySelector('.ck-voos'), msg = P.querySelector('.em-msg'), nota = $('notaBloco');
   const cxPago = f.elements.pago, podePago = !e.pago && cxPago && !cxPago.disabled && (podeEditar || daPlanilha) && !B2B.ehCancelada(e, D);
   const tags = () => [e.pago ? ['ok', 'Pago'] : aReceberCli(e) ? ['alerta', 'Falta receber'] : null,
     B2B.ehAjuste(e) ? null : e.nota_gerada || e.nota_arquivo ? ['ok', 'Nota emitida'] : ['', 'Sem nota'],
@@ -3681,19 +3714,21 @@ function montarResumoEmissao(P, e, f, podeEditar, daPlanilha) {
     .filter(Boolean).map(([c, x]) => `<span class="tag ${c}">${x}</span>`).join(' ');
   const verde = podePago && !(ck && ck.querySelector('.ck:not(.feito)'));
   h1.insertAdjacentHTML('afterend', `<section class="bloco em-res" id="emRes"><div class="em-res-l">${esc(l1)}</div>${l2 ? `<div class="sub" style="margin:2px 0 0">${esc(l2)}</div>` : ''}
+    ${(v => v ? `<div class="em-val">${v}${aReceberCli(e) && !e.pago && (VER_TODAS() || VER_MARGEM()) ? ` · Falta receber <span class="cb-valor">${brl2(e.valor_receber)}</span>` : ''}${linkMostrar()}</div>` : '')(valVenda(e))}
     <div class="em-tags" id="emTags">${tags()}</div>${podePago ? `<button type="button" class="${verde ? 'ac-prim' : 'ac-sec'}" id="emPago" style="width:100%;margin-top:10px">Marcar como pago</button>` : ''}</section>`);
   const res = $('emRes');
   if (nota) res.appendChild(nota);
   if (ck) res.after(ck);
+  if (msg) (ck || res).after(msg);
   // o resto (detalhes, horários, valores e o formulário) vai para baixo: horários e detalhes em blocos fechados, o formulário em "Editar dados"
   const ed = document.createElement('div'); ed.id = 'emEd'; ed.hidden = true;
   const fechado = (tit, sub, el) => { const d = document.createElement('details'); d.className = 'gsec'; d.style.marginTop = '12px'; d.innerHTML = `<summary><span>${tit}${sub ? `<small>${sub}</small>` : ''}</span></summary>`; d.appendChild(el); el.style.marginTop = '8px'; return d; };
   const antes = []; let n = h1.nextElementSibling;
-  while (n) { const prox = n.nextElementSibling; if (n !== res && n !== ck) antes.push(n); if (n === f) break; n = prox; }
+  while (n) { const prox = n.nextElementSibling; if (n !== res && n !== ck && n !== msg) antes.push(n); if (n === f) break; n = prox; }
   const fim = document.createElement('div'); fim.id = 'emFim';
-  (ck || res).after(fim);
+  (msg || ck || res).after(fim);
   antes.forEach(el => {
-    if (el.id === 'emHorario') fim.appendChild(fechado('Horários dos voos', 'horário local de saída', el));
+    if (el.id === 'emHorario') { if (naoEhVoo(e)) { el.hidden = true; ed.appendChild(el); } else fim.appendChild(fechado('Horários dos voos', 'horário local de saída', el)); }
     else if (el.tagName === 'SECTION' && el.querySelector('[data-r]')) fim.appendChild(fechado('Detalhes da venda', 'trecho, bagagem e onde comprou', el));
     else ed.appendChild(el);
   });
@@ -3785,7 +3820,7 @@ function telaFormEmissao(P) {
       <div class="grupo">Pagamento</div>
       <div class="duas-col"><label class="fl"><span>Forma</span><select name="forma_pagamento"><option value="">-</option>${['Pix', 'Cartão de crédito', 'Boleto', 'Transferência'].map(x => `<option ${String(e.forma_pagamento || '').toLowerCase() === x.toLowerCase() ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${campo('parcelas', 'Parcelas', e.parcelas, 'number')}</div>
 
-      ${!nova ? htmlCkVoos([e.id]) : ''}
+      ${!nova ? (naoEhVoo(e) ? htmlMsgForn(e) : htmlCkVoos([e.id])) : ''}
       <div class="grupo">Acompanhamento</div>
       <div class="caixas">${caixa('pago', 'Pago pelo cliente', e.pago)}${caixa('nota_gerada', 'Nota fiscal emitida', e.nota_gerada)}${caixa('monitorado', 'Voo monitorado', e.monitorado)}${caixa('voado', 'Voado', e.voado)}${caixa('feito_pos', 'Pós-venda feito', e.feito_pos)}</div>
       ${!nova ? `<div class="emchk" id="notaBloco" style="margin:4px 0 12px;border-top:1px solid var(--linha)">${notaBotoes(e, ADMIN || e.vendedor_id === D.meuId)}</div>` : ''}
@@ -6274,7 +6309,7 @@ function montarPassosCard(P, f, r, base) {
   poe('entender', fechado ? null : sec('passagem'), fechado ? null : sec('quem'), fechado ? null : sec('outros'), cbk('viagem'), cbk('cliente'), cbk('reun'));
   const dg = cbk('diag'); if (dg) { if (montada || diagRespondido(r)) { const t = dg.querySelector('.cb-h b'); if (t && !/opcional/.test(t.textContent)) t.textContent = 'Diagnóstico (opcional)'; poe('entender', dg); } else { dg.hidden = true; poe('entender', dg); } }
   // Cotar: cotações, valor cotado e os serviços (antes do Fechou)
-  poe('cotar', cots, sec('valor'), fechado ? null : cbk('atend'));
+  poe('cotar', cots, fechado ? null : cbk('atend'));
   if (!fechado && cbk('atend')) { const t = cbk('atend').querySelector('.cb-h b'); if (t) t.textContent = 'Serviços e valores'; }
   // Fechar: a etapa, com o Fechou e o Não fechou (no card que não fechou, o motivo vem escrito antes)
   if (r.resultado === 'Não fechou') painel.fechar.insertAdjacentHTML('beforeend', `<section class="cbf-s cb-perdeu"><b>Não fechou${diaNaoFechou(r) ? ' em ' + esc(diaNaoFechou(r)) : ''}</b><div>${r.motivo_perda ? 'Motivo: ' + esc(r.motivo_perda) + '.' : 'Sem motivo anotado.'}</div><div class="sub" style="margin:6px 0 0">Para voltar a falar com o cliente, use "Retomar contato" no alto.</div></section>`);
@@ -6294,7 +6329,7 @@ function montarPassosCard(P, f, r, base) {
   PASSOS_CARD.forEach(([k]) => { if (![...painel[k].children].some(c => !c.hidden) && vazio[k]) painel[k].insertAdjacentHTML('beforeend', `<div class="vazio cb-pvazio">${vazio[k]}</div>`); });
   // embaixo de todos os passos: próximo passo e anotações
   const fixo = document.createElement('div'); fixo.className = 'cb-sempre';
-  [sec('passo'), cbk('acomp'), sec('notas'), cbk('notas')].filter(Boolean).forEach(el => fixo.appendChild(el));
+  [sec('valor'), sec('passo'), cbk('acomp'), sec('notas'), cbk('notas')].filter(Boolean).forEach(el => fixo.appendChild(el));
   ref.before(fixo);
   if (cbf && !cbf.children.length) cbf.hidden = true;
   // responsável, linha do tempo, arquivar e excluir: no fim, num bloco que abre
@@ -7715,8 +7750,8 @@ function htmlCbPasso(r) {
 function htmlCbValor(r) {
   const IT = cbItens(r), fech = r.resultado === 'Fechou';
   const v = IT.reduce((a, x) => a + VENDA.vendaDe(x), 0) || +r.valor_fechado || (!fech ? +r.valor_estimado || 0 : 0); if (!v) return '';
-  const nC = fech && !ehGestao(r) ? comprasDoCard(r).length : 0;
-  return `<div class="cbf-r"><span class="cbf-rot">${fech ? 'Valor' : 'Valor cotado'}</span><button type="button" class="cbf-ed" id="cbOlho">${cbOlho() ? 'Mostrar valores' : 'Esconder valores'}</button></div><div class="cbf-c">${fech ? `<div class="cbf-lin">` : `<button type="button" class="cbf-passo" data-cbir="acomp">`}<span class="cb-valor">${brl2(v)}</span>${nC > 1 ? ` · ${nC} compras` : ''}${fech ? '</div>' : '</button>'}</div>`;
+  const nC = fech && !ehGestao(r) ? comprasDoCard(r).length : 0, cu = ADMIN || VER_MARGEM() || r.responsavel_id === D.meuId ? IT.reduce((a, x) => a + VENDA.custoDe(x), 0) : 0;
+  return `<div class="cbf-r"><span class="cbf-rot">${fech ? 'Valor' : 'Valor cotado'}</span><button type="button" class="cbf-ed" id="cbOlho">${cbOlho() ? 'Mostrar valores' : 'Esconder valores'}</button></div><div class="cbf-c">${fech ? `<div class="cbf-lin">` : `<button type="button" class="cbf-passo" data-cbir="acomp">`}<span class="cb-valor">${brl2(v)}</span>${cu > 0 ? ` · custo <span class="cb-valor">${brl2(cu)}</span>` : ''}${nC > 1 ? ` · ${nC} compras` : ''}${fech ? '</div>' : '</button>'}</div>`;
 }
 function htmlCbNotas(r) {
   if (D.notas === null) { const n = ultimaNota(r); return n ? `<div class="cbf-r"><span class="cbf-rot">Anotações</span></div><div class="cbf-c"><div class="cbf-lin">${esc(n)}</div></div>` : ''; }
@@ -9212,7 +9247,7 @@ const pendSemHora = (k) => k === 0 || (k === 1 && horaBrasilia() >= 7);
 function trechosEm() {
   const T = [];
   D.voosEm.forEach(v => {
-    { const em = (D.emissoes || []).find(x => x.id === v.id); if (B2B.ehB2B(em) || B2B.ehCancelada(em, D)) return; }
+    { const em = (D.emissoes || []).find(x => x.id === v.id); if (B2B.ehB2B(em) || B2B.ehCancelada(em, D) || naoEhVoo(em)) return; }
     // voos registrados um a um (vendas novas): um check-in por voo, com a rota, a data e o horário reais
     const R = ((D.trechos || {})[String(v.id)] || []).slice().sort((a, b) => a.n - b.n);
     if (R.length) {
@@ -9245,6 +9280,7 @@ function voosDoCheckin(ids, atendId) {
   const L = [], S = new Set((ids || []).filter(Boolean).map(String));
   (D.voosEm || []).forEach(v => { if (v.milhas_cliente && atendId && String(v.atendimento_id) === String(atendId)) S.add(String(v.id)); });
   S.forEach(id => {
+    if (naoEhVoo((D.emissoes || []).find(x => String(x.id) === id))) return;
     const R = ((D.trechos || {})[id] || []).slice().sort((a, b) => a.n - b.n);
     if (R.length) { R.forEach(t => L.push({ id, tr: 't' + t.n, de: t.origem, para: t.destino, data: t.data, hora: t.hora ? String(t.hora).slice(0, 5) : '', feito: !!t.checkin })); return; }
     const v = (D.voosEm || []).find(x => String(x.id) === id) || (D.emissoes || []).find(x => String(x.id) === id); if (!v || B2B.ehB2B(v)) return;
@@ -9264,7 +9300,7 @@ function voosSemHorario(lista) {
   const L = [];
   (lista || D.voosEm || []).forEach(v => {
     if (v.milhas_cliente) return;
-    const em = (D.emissoes || []).find(x => x.id === v.id); if (B2B.ehB2B(em) || B2B.ehCancelada(em, D)) return;
+    const em = (D.emissoes || []).find(x => x.id === v.id); if (B2B.ehB2B(em) || B2B.ehCancelada(em, D) || naoEhVoo(em)) return;
     const R = ((D.trechos || {})[String(v.id)] || []).slice().sort((a, b) => a.n - b.n), H = (D.horas || {})[String(v.id)] || {};
     const falta = R.length
       ? R.filter(r => r.data && !r.hora && !r.checkin && difDias(dia(r.data)) >= 0).map(r => ({ d: dia(r.data), iso: String(r.data).slice(0, 10), de: r.origem, para: r.destino, n: r.n, rot: R.length > 1 ? 'voo ' + r.n : 'voo' }))
