@@ -1708,7 +1708,7 @@ const ST_LEAD = [['novo','Novo'],['em conversa','Em conversa'],['proposta enviad
 const ST_SOL = [['nova','Nova'],['em_analise','Em análise'],['diagnostico_agendado','Diagnóstico agendado'],['aprovada','Aprovada'],['recusada','Recusada']];
 
 /* ================= estado ================= */
-const D = { leads: [], sols: [], tal: [], talErro: null, clientes: [], gestores: [], progs: [], eco: [], voos: [], viagens: [], ags: [], convPend: 0,
+const D = { leads: [], sols: [], tal: [], talErro: null, clientes: [], clientesArq: [], gestores: [], progs: [], eco: [], voos: [], viagens: [], ags: [], convPend: 0,
   perfil: null, meuId: null, metas: null, areu: [], agenda: [], tt: null, cal: null, calInfo: null, avisos: [], avSit: null, reunioes: [], reErro: null, emissoes: [], voosEm: [], parc: [], parceirosAdm: [], equipe: [], time: [], fech: [], cfg: null };
 let ADMIN = false;
 let GE_FUNIL = false;
@@ -2564,6 +2564,8 @@ async function carregar(silencioso, manterTela) {
     const erro = q.slice(0, 10).find(r => r && r.error && r !== q[2]);
     if (erro) aviso('Alguns dados não carregaram: ' + erro.error.message);
     [D.leads, D.sols, D.tal, D.clientes, D.gestores, D.progs, D.eco, D.voos, D.viagens, D.ags] = q.slice(0, 10).map(r => (r && r.data) || []);
+    // cliente tirado da Gestão (arquivado_em): sai das telas, dos números e dos avisos; o nome continua nas vendas e no histórico
+    D.clientesArq = D.clientes.filter(c => c.arquivado_em); D.clientes = D.clientes.filter(c => !c.arquivado_em);
     D.talErro = q[2].error; D.convPend = q[10].count || 0;
   }
   if (gx) {
@@ -2654,7 +2656,7 @@ function ctxCRM() {
 const pessoaPorNome = (n) => { const k = String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); return k ? (D.pessoas || []).find(p => String(p.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim() === k) : null; };
 
 /* ================= cálculos ================= */
-const nomeCli = (id) => (D.clientes.find(c => c.id === id) || {}).nome_completo || 'Cliente';
+const nomeCli = (id) => (D.clientes.find(c => c.id === id) || (D.clientesArq || []).find(c => c.id === id) || {}).nome_completo || 'Cliente';
 const ecoValor = (r) => (r.valor_economia_brl !== null && r.valor_economia_brl !== undefined && r.valor_economia_brl !== '') ? Number(r.valor_economia_brl) || 0 : (Number(r.valor_mercado_brl) || 0) - (Number(r.valor_pago_brl) || 0);
 const progsDe = (id) => D.progs.filter(p => p.cliente_id === id);
 const patrimonio = (id) => progsDe(id).reduce((s, p) => s + (Number(p.patrimonio_brl) || 0), 0);
@@ -5262,6 +5264,32 @@ function temVendaCard(r) {
   return '';
 }
 const MOTIVOS_EXCLUIR = ['Card duplicado', 'Criado por engano', 'Teste', 'Outro motivo'];
+// tirar da Gestão: arquiva o cliente (nada é apagado). Serve para cadastro errado e para quem saiu da Gestão.
+const MOTIVOS_TIRAR_G = ['Foi cadastro errado', 'O cliente saiu da Gestão'];
+function folhaTirarGestao(c) {
+  return new Promise((ok) => {
+    const el = document.createElement('div'); el.className = 'folha'; let mot = '';
+    el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">Tirar ${esc(c.nome_completo || 'o cliente')} da Gestão?</div>
+      <p class="ac-fl">Sai da lista da Gestão, do Hoje, das tarefas e dos avisos. Nada é apagado: saldos, economias e contratos ficam guardados em Mais, Arquivados, e dá para restaurar.</p>
+      <p class="ac-fl">Qual o motivo?</p>
+      <div class="chips" id="tgMot" style="flex-wrap:wrap">${MOTIVOS_TIRAR_G.map(m => `<button type="button" data-m="${esc(m)}">${esc(m)}</button>`).join('')}</div>
+      <label class="fl" style="margin-top:8px"><span>Anotação (opcional)</span><input id="tgObs" maxlength="300" placeholder="Ex.: cancelou em dezembro"></label>
+      <button type="button" class="ac-prim perigo" data-a="ok" disabled style="margin-top:10px">Tirar da Gestão</button><button type="button" class="ac-sec" data-a="0">Voltar</button></div>`;
+    const fim = (v) => { el.remove(); ok(v); }, okb = el.querySelector('[data-a="ok"]');
+    el.querySelector('.folha-fundo').onclick = () => fim(null);
+    el.querySelector('[data-a="0"]').onclick = () => fim(null);
+    el.querySelector('#tgMot').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mot = b.dataset.m; [...b.parentNode.children].forEach(x => x.classList.toggle('on', x === b)); okb.disabled = false; };
+    okb.onclick = () => { if (!mot) return; const o = el.querySelector('#tgObs').value.trim(); fim(mot + (o ? ': ' + o : '')); };
+    document.body.appendChild(el);
+  });
+}
+async function tirarDaGestao(c) {
+  const motivo = await folhaTirarGestao(c); if (!motivo) return;
+  const { error } = await sb.from('clientes').update({ arquivado_em: new Date().toISOString(), arquivado_por: D.meuId, arquivado_motivo: motivo }).eq('id', c.id);
+  if (error) { aviso('Não deu para tirar da Gestão: ' + limparTec(error.message)); return; }
+  aviso('Saiu da Gestão. Está em Mais, Arquivados.');
+  CLI = null; await carregar(true); ir('clientes');
+}
 function folhaExcluirCard(r) {
   return new Promise((ok) => {
     const el = document.createElement('div'); el.className = 'folha'; let mot = '';
@@ -8660,7 +8688,7 @@ const maisPartes = (t) => { const [a, ...b] = String(t).split(': '); const r = b
 // itens de Ajustes fora das telas comuns: arquivo, administração completa e currículos
 function maisConta() {
   const L = [];
-  if (ADMIN) L.push({ k: 'arquivados', t: 'Arquivados', d: 'Cards, cotações, fichas, documentos e lançamentos arquivados. Dá para restaurar', c: 'arquivados' });
+  if (ADMIN) L.push({ k: 'arquivados', t: 'Arquivados', d: 'Cards, clientes da Gestão, cotações, fichas, documentos e lançamentos arquivados. Dá para restaurar', c: 'arquivados' });
   if (ADMIN) L.push({ href: '/admin/', t: 'Administração completa', d: 'Carteiras e documentos', c: 'administração completa' }, { href: '/painel/', t: 'Meu painel de cliente', d: '', c: 'meu painel' });
   // currículos do Trabalhe Conosco: a mesma lista da aba Talentos, nos Leads
   if (podeAba('leads') && pode('talentos')) L.push({ k: 'leads', sub: 'talentos', t: 'Currículos', d: 'Quem se cadastrou no Trabalhe Conosco do site', c: 'currículos', n: talNovos().length });
@@ -8699,6 +8727,13 @@ const ARQ = {
     vai: async (x) => { const [r, c, l] = await Promise.all([arqConta('agenda_reunioes', q => q.eq('atendimento_id', x.id)), arqConta('propostas', q => q.eq('dados->>reuniao_id', String(x.id))), arqConta('extrato_milhas', q => q.eq('atendimento_id', x.id))]);
       const L = [r && arqQtd(r, 'reunião', 'reuniões'), c && arqQtd(c, 'cotação', 'cotações'), l && arqQtd(l, 'lançamento de milhas', 'lançamentos de milhas')].filter(Boolean);
       return [L.length ? (r + c + l > 1 ? 'Continuam no app, só perdem a ligação com o card: ' : 'Continua no app, só perde a ligação com o card: ') + maisJuntar(L).replace(/^./, m => m.toLowerCase()) + '.' : 'Nada mais está ligado a ele.'] } },
+  gestao: { t: 'Gestão', tab: 'clientes', sel: 'id,nome_completo,arquivado_em,arquivado_por,arquivado_motivo', nome: (x) => x.nome_completo || 'Cliente',
+    det: (x) => x.arquivado_motivo || '', volta: () => ['Volta para a Gestão, com saldos, economias e histórico como estavam.'],
+    restaurar: async (x) => (await sb.from('clientes').update({ arquivado_em: null, arquivado_por: null, arquivado_motivo: null }).eq('id', x.id)).error,
+    // excluir de vez só cadastro sem histórico; quem tem histórico fica guardado aqui
+    trava: async (x) => { const n = await Promise.all(['contratos', 'extrato_milhas', 'economia_gerada', 'viagens'].map(t => arqConta(t, q => q.eq('cliente_id', x.id))));
+      return n.some(Boolean) ? 'Este cliente tem histórico na Gestão (contrato, lançamentos, economias ou viagens). Ele fica guardado em Arquivados.' : ''; },
+    vai: async () => ['Apaga junto os programas e cartões cadastrados para ele.', 'Vendas, cards e a ficha da pessoa continuam no app.'] },
   cotacoes: { t: 'Cotações', tab: 'propostas', sel: 'id,titulo,modelo,atualizado_em,arquivado_em,arquivado_por', nome: (x) => x.titulo || 'Cotação sem título',
     det: (x) => x.modelo ? 'Cotação ' + ({ go: 'Go', corp: 'Corporativo', rapida: 'Rápida' }[x.modelo] || x.modelo) : '', volta: () => ['Ela volta para a lista de cotações, do jeito que estava.'],
     vai: async () => ['O link que o cliente recebeu continua funcionando.'] },
@@ -8763,7 +8798,7 @@ async function telaArquivados(P) {
   // excluir de vez: só a administração, só o que já está arquivado, e a confirmação diz o que vai junto
   P.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
     const x = (L || []).find(y => String(y.id) === b.dataset.x); if (!x) return;
-    const tr = a.trava && a.trava(x); if (tr) { aviso(tr); return; }
+    const tr = a.trava && await a.trava(x); if (tr) { aviso(tr); return; }
     b.disabled = true; const vai = a.vai ? await a.vai(x, L._todos || L) : []; b.disabled = false;
     if (!await confirmarFolha('Excluir de vez ' + a.nome(x) + '?', [...vai, '<b>Não dá para desfazer.</b>'], 'Excluir de vez', true)) return;
     b.disabled = true;
@@ -10099,8 +10134,10 @@ function telaFicha(P, id) {
     <div class="sub">${g ? 'Responsável: ' + esc(g.nome) + ' · ' : ''}${c.ultima_atualizacao ? 'painel atualizado em ' + new Date(c.ultima_atualizacao).toLocaleDateString('pt-BR') : 'painel nunca atualizado'}${c.conferencia_em ? ' · conferido em ' + new Date(c.conferencia_em).toLocaleDateString('pt-BR') : ''}</div>
     <div style="margin-top:8px">${htmlCiclo(c, cicloCliente(c))}${(() => { const T = tarefasOb(c.id), f = T.filter(t => t.feito).length; return T.length && f < T.length ? ' ' + pilula(false, `Onboarding ${f} de ${T.length}`) : ''; })()}</div>
     <div class="seg fseg" id="fiAbas">${abas.map(([k, l]) => `<button data-a="${k}" class="${FI_ABA === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div id="fiCorpo"></div>`;
+    <div id="fiCorpo"></div>
+    ${ADMIN || pode('gestao') ? '<div style="margin-top:28px;text-align:center"><button type="button" class="cbf-link" id="fiTirar" style="min-height:48px;font-size:16px;color:var(--tinta)">Tirar da Gestão</button></div>' : ''}`;
   $('voltar').onclick = () => voltarSeguro('clientes');
+  if ($('fiTirar')) $('fiTirar').onclick = () => tirarDaGestao(c);
   $('fiAbas').onclick = (e) => { const b = e.target.closest('button'); if (b) { FI_ABA = b.dataset.a; FI_FORM = null; telaFicha(P, id); } };
   if ($('fichaAbas')) $('fichaAbas').onclick = (ev) => { const b = ev.target.closest('[data-fa]'); const pf = (D.pessoas || []).find(x => x.cliente_id === c.id); if (b && b.dataset.fa === 'dados' && pf) ir('crm', () => CRM.abrir(pf.id)); };
   ({ hoje: fiHoje, saldos: fiCarteira, cartoes: fiCartoes, historico: fiHistorico }[FI_ABA])($('fiCorpo'), c);
