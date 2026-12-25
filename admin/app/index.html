@@ -1049,6 +1049,9 @@ body.sem-valores .cb-valor{color:transparent!important;text-shadow:0 0 9px rgba(
 .it-vg{display:flex;flex-direction:column;align-items:flex-start;margin:0 0 10px;padding:10px 12px;border:1px solid var(--linha);border-radius:12px;background:rgba(168,139,74,.07);font-size:16px}
 .it-vg small{font-size:16px;color:var(--tinta-2)}
 .it-vg-b{background:none;border:0;color:var(--dourado);text-decoration:underline;font:inherit;font-size:16px;padding:10px 0 2px;min-height:44px;cursor:pointer;text-align:left}
+.em-msg-t{width:100%;font:inherit;font-size:18px;padding:12px;border:1px solid var(--linha);border-radius:12px;background:#fff;box-sizing:border-box}
+.em-val{font-size:18px;color:var(--tinta);margin:6px 0 2px}
+.em-val .cbf-link{font-size:16px}
 .cb-agora{margin:8px 0 0;font-size:16px;color:var(--tinta-2);text-align:center}
 .cb-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 14px}
 .cb-h b{display:block;font-weight:500;font-size:16px;color:var(--verde)}
@@ -1705,7 +1708,7 @@ const ST_LEAD = [['novo','Novo'],['em conversa','Em conversa'],['proposta enviad
 const ST_SOL = [['nova','Nova'],['em_analise','Em análise'],['diagnostico_agendado','Diagnóstico agendado'],['aprovada','Aprovada'],['recusada','Recusada']];
 
 /* ================= estado ================= */
-const D = { leads: [], sols: [], tal: [], talErro: null, clientes: [], gestores: [], progs: [], eco: [], voos: [], viagens: [], ags: [], convPend: 0,
+const D = { leads: [], sols: [], tal: [], talErro: null, clientes: [], clientesArq: [], gestores: [], progs: [], eco: [], voos: [], viagens: [], ags: [], convPend: 0,
   perfil: null, meuId: null, metas: null, areu: [], agenda: [], tt: null, cal: null, calInfo: null, avisos: [], avSit: null, reunioes: [], reErro: null, emissoes: [], voosEm: [], parc: [], parceirosAdm: [], equipe: [], time: [], fech: [], cfg: null };
 let ADMIN = false;
 let GE_FUNIL = false;
@@ -2177,6 +2180,34 @@ function ctxMKT() { return { sb, $, esc, aviso, ir, campo, tec, ADMIN, COORD: AD
 /* perfil de gerente (chave valores_vendas): margem de todas as vendas e cards, sem comissão dos outros nem lucro da empresa */
 const GER = () => !ADMIN && pode('valores_vendas');
 const VER_MARGEM = () => VER_TODAS() || pode('valores_vendas');
+// valor da venda à vista (lista, resumo da emissão e check-in), pela mesma regra de quem vê valores na lista de vendas
+function valVenda(e, curto) {
+  if (!e) return '';
+  const V = VER_TODAS(), M = VER_MARGEM(), mi = e.vendedor_id === D.meuId, sp = (n) => `<span class="cb-valor">${brl2(n)}</span>`, p = [];
+  if ((V || M) && +e.valor_receber) p.push('Venda ' + sp(e.valor_receber));
+  if (!curto && M && e.custo != null && +e.custo) p.push('Custo ' + sp(e.custo));
+  if (!curto) { if (V && e.lucro_liquido != null) p.push('Lucro ' + sp(e.lucro_liquido)); else if (!V && M && e.lucro_bruto != null) p.push('Lucro bruto ' + sp(e.lucro_bruto)); if (mi && !V && e.comissao != null) p.push('Sua comissão ' + sp(e.comissao)); }
+  return p.join(' · ');
+}
+// transfer, hotel, ônibus e passeios têm data, mas não são voo: sem check-in. Transfer e hotel ganham a mensagem ao fornecedor
+const naoEhVoo = (em) => !!(em && em.servico && !/passag/i.test(em.servico));
+function htmlMsgForn(e) {
+  const sv = String(e.servico || ''), tr = /transfer/i.test(sv), ht = /hotel/i.test(sv); if (!tr && !ht) return '';
+  const H = (D.horas || {})[String(e.id)] || {}, quando = (d, h) => d ? dataCurta(dia(d)) + (h ? ' às ' + String(h).slice(0, 5) : '') : '';
+  const nome = e.comprador || 'nosso cliente', loc = e.localizador ? ` Reserva ${tr ? '' : 'nº '}${String(e.localizador).toUpperCase()}.` : '';
+  const txt = tr
+    ? `Olá! Aqui é da Maktub Go. Confirmando o transfer de ${nome}${e.data_ida ? `: ida em ${quando(e.data_ida, H.hora_ida)}` : ''}${e.data_volta ? ` e volta em ${quando(e.data_volta, H.hora_volta)}` : ''}.${loc} Obrigado!`
+    : `Olá! Aqui é da Maktub Go. Confirmando a reserva de ${nome}${e.data_ida ? `, com entrada em ${quando(e.data_ida)}` : ''}${e.data_volta ? ` e saída em ${quando(e.data_volta)}` : ''}.${loc} Obrigado!`;
+  const txtF = txt.replace(/\.\./g, '.');
+  return `<section class="bloco em-msg"><h2>${tr ? 'Mensagem ao transfer' : 'Mensagem ao hotel'}</h2><div class="sub" style="margin:0 0 8px">Confira o texto e mande ${tr ? 'ao transfer' : 'ao hotel'}. Dá para mudar antes de enviar.</div>
+    <textarea class="em-msg-t" rows="4" aria-label="Mensagem">${esc(txtF)}</textarea>
+    <div class="botoes4" style="margin-top:8px"><button type="button" class="ac-sec" data-msg-copiar>Copiar mensagem</button><a class="ac-sec" data-msg-zap href="https://wa.me/?text=${encodeURIComponent(txtF)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Mandar no WhatsApp</a></div></section>`;
+}
+document.addEventListener('input', (ev) => { const t = ev.target; if (!t.classList || !t.classList.contains('em-msg-t')) return; const z = t.closest('.em-msg').querySelector('[data-msg-zap]'); if (z) z.href = 'https://wa.me/?text=' + encodeURIComponent(t.value); });
+document.addEventListener('click', async (ev) => { const b = ev.target.closest && ev.target.closest('[data-msg-copiar]'); if (!b) return; const t = b.closest('.em-msg').querySelector('.em-msg-t'); try { await navigator.clipboard.writeText(t.value); b.textContent = 'Copiada'; setTimeout(() => { b.textContent = 'Copiar mensagem'; }, 2000); } catch (_) { t.select(); } });
+// aparelho com "Esconder valores" ligado: um toque para mostrar de novo
+const linkMostrar = () => cbOlho() ? ' <button type="button" class="cbf-link" data-mostrar-val>Mostrar valores</button>' : '';
+document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-mostrar-val]'); if (!b) return; try { localStorage.setItem('olhoValores', '0'); } catch (_) {} document.body.classList.remove('sem-valores'); document.querySelectorAll('[data-mostrar-val]').forEach(x => x.remove()); });
 const VER_LISTA = () => VER_TODAS() || pode('vendas_todas') || pode('valores_vendas');
 function lerHash() {
   const h = (location.hash.replace('#', '') || 'inicio').split('/');
@@ -2533,6 +2564,8 @@ async function carregar(silencioso, manterTela) {
     const erro = q.slice(0, 10).find(r => r && r.error && r !== q[2]);
     if (erro) aviso('Alguns dados não carregaram: ' + erro.error.message);
     [D.leads, D.sols, D.tal, D.clientes, D.gestores, D.progs, D.eco, D.voos, D.viagens, D.ags] = q.slice(0, 10).map(r => (r && r.data) || []);
+    // cliente tirado da Gestão (arquivado_em): sai das telas, dos números e dos avisos; o nome continua nas vendas e no histórico
+    D.clientesArq = D.clientes.filter(c => c.arquivado_em); D.clientes = D.clientes.filter(c => !c.arquivado_em);
     D.talErro = q[2].error; D.convPend = q[10].count || 0;
   }
   if (gx) {
@@ -2623,7 +2656,7 @@ function ctxCRM() {
 const pessoaPorNome = (n) => { const k = String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); return k ? (D.pessoas || []).find(p => String(p.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim() === k) : null; };
 
 /* ================= cálculos ================= */
-const nomeCli = (id) => (D.clientes.find(c => c.id === id) || {}).nome_completo || 'Cliente';
+const nomeCli = (id) => (D.clientes.find(c => c.id === id) || (D.clientesArq || []).find(c => c.id === id) || {}).nome_completo || 'Cliente';
 const ecoValor = (r) => (r.valor_economia_brl !== null && r.valor_economia_brl !== undefined && r.valor_economia_brl !== '') ? Number(r.valor_economia_brl) || 0 : (Number(r.valor_mercado_brl) || 0) - (Number(r.valor_pago_brl) || 0);
 const progsDe = (id) => D.progs.filter(p => p.cliente_id === id);
 const patrimonio = (id) => progsDe(id).reduce((s, p) => s + (Number(p.patrimonio_brl) || 0), 0);
@@ -2691,7 +2724,8 @@ function agrupar(lista) { let u = ''; return lista.map(e => { const k = nomeDia(
 function htmlEvento(e) {
   const ck = e.ck ? `<button class="ck ${e.ck.feito ? 'feito' : ''}" data-id="${e.ck.id}" data-tr="${e.ck.tr}">${e.ck.feito ? 'Check-in feito' : 'Marcar check-in feito'}</button>` : '';
   const tag = e.href ? 'a' : 'div';
-  return `<${tag} class="ev ${e.alerta ? 'alerta' : ''}" ${e.href ? `href="${esc(e.href)}"` : ''} ${e.ext ? 'target="_blank" rel="noopener"' : ''}><div class="h">${IC[e.ic]}${esc(e.hora)}</div><div><div class="t">${esc(e.t)}</div><div class="d">${esc(e.s)}</div></div>${ck}</${tag}>`;
+  const val = e.ck ? valVenda((D.emissoes || []).find(x => x.id === e.ck.id), true) : '';
+  return `<${tag} class="ev ${e.alerta ? 'alerta' : ''}" ${e.href ? `href="${esc(e.href)}"` : ''} ${e.ext ? 'target="_blank" rel="noopener"' : ''}><div class="h">${IC[e.ic]}${esc(e.hora)}</div><div><div class="t">${esc(e.t)}</div><div class="d">${esc(e.s)}${val ? ' · ' + val : ''}</div></div>${ck}</${tag}>`;
 }
 
 /* ================= telas ================= */
@@ -3527,6 +3561,7 @@ function telaEmissoes(P) {
         <div class="info">${e.origem || e.destino ? `<div>${esc(e.origem || '?')} → ${esc(e.destino || '?')}${e.data_ida ? ' · ida ' + dataCurta(dia(e.data_ida)) : ''}${e.data_volta ? ' · volta ' + dataCurta(dia(e.data_volta)) : ''}</div>` : e.produto && e.comprador ? `<div>${esc(e.produto)}</div>` : ''}
         ${e.localizador && !CANC ? `<div><span>Localizador:</span> ${esc(String(e.localizador).toUpperCase())}</div>` : ''}
         ${CANC ? (c => `<div><span>${c.tipo}${c.quando ? ' em ' + c.quando : ''}:</span> ${esc(c.detalhe.replace(/^(CANCELADA|CANCELAMENTO|ESTORNO)\s*/, '').replace(/^(no-show )?em \d{2}\/\d{2}\/\d{4}[,:]?\s*/, ''))}</div>${c.motivo ? `<div><span>Motivo:</span> ${esc(c.motivo)}</div>` : ''}<div><span>Venda de:</span> ${dataCurta(dia(e.data_negociacao))}${e.localizador ? ' · ' + esc(e.localizador) : ''}</div>`)(cancInfo(e)) : ''}
+        ${CANC ? '' : (v => v ? `<div class="em-val">${v}</div>` : '')(valVenda(e, true))}
         ${CANC ? '' : pendEm(e, VER)}
 </div>
       </button><details class="em-mais" data-em-mais="${e.id}" ${EM_ABERTOS.has(e.id) ? 'open' : ''}><summary>${pode('financeiro') ? 'Valores, pagamento e nota' : VER || MG || minha(e) ? 'Valores e detalhes' : 'Mais detalhes'}</summary>
@@ -3672,7 +3707,7 @@ function montarResumoEmissao(P, e, f, podeEditar, daPlanilha) {
   const datas = [e.data_ida && 'ida ' + dd(e.data_ida), e.data_volta && 'volta ' + dd(e.data_volta)].filter(Boolean).join(' · ');
   const l1 = [trecho || e.produto || e.servico, datas].filter(Boolean).join(', ');
   const l2 = [e.cia, e.localizador && String(e.localizador).toUpperCase()].filter(Boolean).join(' · ');
-  const ck = P.querySelector('.ck-voos'), nota = $('notaBloco');
+  const ck = P.querySelector('.ck-voos'), msg = P.querySelector('.em-msg'), nota = $('notaBloco');
   const cxPago = f.elements.pago, podePago = !e.pago && cxPago && !cxPago.disabled && (podeEditar || daPlanilha) && !B2B.ehCancelada(e, D);
   const tags = () => [e.pago ? ['ok', 'Pago'] : aReceberCli(e) ? ['alerta', 'Falta receber'] : null,
     B2B.ehAjuste(e) ? null : e.nota_gerada || e.nota_arquivo ? ['ok', 'Nota emitida'] : ['', 'Sem nota'],
@@ -3681,19 +3716,21 @@ function montarResumoEmissao(P, e, f, podeEditar, daPlanilha) {
     .filter(Boolean).map(([c, x]) => `<span class="tag ${c}">${x}</span>`).join(' ');
   const verde = podePago && !(ck && ck.querySelector('.ck:not(.feito)'));
   h1.insertAdjacentHTML('afterend', `<section class="bloco em-res" id="emRes"><div class="em-res-l">${esc(l1)}</div>${l2 ? `<div class="sub" style="margin:2px 0 0">${esc(l2)}</div>` : ''}
+    ${(v => v ? `<div class="em-val">${v}${aReceberCli(e) && !e.pago && (VER_TODAS() || VER_MARGEM()) ? ` · Falta receber <span class="cb-valor">${brl2(e.valor_receber)}</span>` : ''}${linkMostrar()}</div>` : '')(valVenda(e))}
     <div class="em-tags" id="emTags">${tags()}</div>${podePago ? `<button type="button" class="${verde ? 'ac-prim' : 'ac-sec'}" id="emPago" style="width:100%;margin-top:10px">Marcar como pago</button>` : ''}</section>`);
   const res = $('emRes');
   if (nota) res.appendChild(nota);
   if (ck) res.after(ck);
+  if (msg) (ck || res).after(msg);
   // o resto (detalhes, horários, valores e o formulário) vai para baixo: horários e detalhes em blocos fechados, o formulário em "Editar dados"
   const ed = document.createElement('div'); ed.id = 'emEd'; ed.hidden = true;
   const fechado = (tit, sub, el) => { const d = document.createElement('details'); d.className = 'gsec'; d.style.marginTop = '12px'; d.innerHTML = `<summary><span>${tit}${sub ? `<small>${sub}</small>` : ''}</span></summary>`; d.appendChild(el); el.style.marginTop = '8px'; return d; };
   const antes = []; let n = h1.nextElementSibling;
-  while (n) { const prox = n.nextElementSibling; if (n !== res && n !== ck) antes.push(n); if (n === f) break; n = prox; }
+  while (n) { const prox = n.nextElementSibling; if (n !== res && n !== ck && n !== msg) antes.push(n); if (n === f) break; n = prox; }
   const fim = document.createElement('div'); fim.id = 'emFim';
-  (ck || res).after(fim);
+  (msg || ck || res).after(fim);
   antes.forEach(el => {
-    if (el.id === 'emHorario') fim.appendChild(fechado('Horários dos voos', 'horário local de saída', el));
+    if (el.id === 'emHorario') { if (naoEhVoo(e)) { el.hidden = true; ed.appendChild(el); } else fim.appendChild(fechado('Horários dos voos', 'horário local de saída', el)); }
     else if (el.tagName === 'SECTION' && el.querySelector('[data-r]')) fim.appendChild(fechado('Detalhes da venda', 'trecho, bagagem e onde comprou', el));
     else ed.appendChild(el);
   });
@@ -3785,7 +3822,7 @@ function telaFormEmissao(P) {
       <div class="grupo">Pagamento</div>
       <div class="duas-col"><label class="fl"><span>Forma</span><select name="forma_pagamento"><option value="">-</option>${['Pix', 'Cartão de crédito', 'Boleto', 'Transferência'].map(x => `<option ${String(e.forma_pagamento || '').toLowerCase() === x.toLowerCase() ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${campo('parcelas', 'Parcelas', e.parcelas, 'number')}</div>
 
-      ${!nova ? htmlCkVoos([e.id]) : ''}
+      ${!nova ? (naoEhVoo(e) ? htmlMsgForn(e) : htmlCkVoos([e.id])) : ''}
       <div class="grupo">Acompanhamento</div>
       <div class="caixas">${caixa('pago', 'Pago pelo cliente', e.pago)}${caixa('nota_gerada', 'Nota fiscal emitida', e.nota_gerada)}${caixa('monitorado', 'Voo monitorado', e.monitorado)}${caixa('voado', 'Voado', e.voado)}${caixa('feito_pos', 'Pós-venda feito', e.feito_pos)}</div>
       ${!nova ? `<div class="emchk" id="notaBloco" style="margin:4px 0 12px;border-top:1px solid var(--linha)">${notaBotoes(e, ADMIN || e.vendedor_id === D.meuId)}</div>` : ''}
@@ -5227,6 +5264,32 @@ function temVendaCard(r) {
   return '';
 }
 const MOTIVOS_EXCLUIR = ['Card duplicado', 'Criado por engano', 'Teste', 'Outro motivo'];
+// tirar da Gestão: arquiva o cliente (nada é apagado). Serve para cadastro errado e para quem saiu da Gestão.
+const MOTIVOS_TIRAR_G = ['Foi cadastro errado', 'O cliente saiu da Gestão'];
+function folhaTirarGestao(c) {
+  return new Promise((ok) => {
+    const el = document.createElement('div'); el.className = 'folha'; let mot = '';
+    el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa"><div class="ac-ftit">Tirar ${esc(c.nome_completo || 'o cliente')} da Gestão?</div>
+      <p class="ac-fl">Sai da lista da Gestão, do Hoje, das tarefas e dos avisos. Nada é apagado: saldos, economias e contratos ficam guardados em Mais, Arquivados, e dá para restaurar.</p>
+      <p class="ac-fl">Qual o motivo?</p>
+      <div class="chips" id="tgMot" style="flex-wrap:wrap">${MOTIVOS_TIRAR_G.map(m => `<button type="button" data-m="${esc(m)}">${esc(m)}</button>`).join('')}</div>
+      <label class="fl" style="margin-top:8px"><span>Anotação (opcional)</span><input id="tgObs" maxlength="300" placeholder="Ex.: cancelou em dezembro"></label>
+      <button type="button" class="ac-prim perigo" data-a="ok" disabled style="margin-top:10px">Tirar da Gestão</button><button type="button" class="ac-sec" data-a="0">Voltar</button></div>`;
+    const fim = (v) => { el.remove(); ok(v); }, okb = el.querySelector('[data-a="ok"]');
+    el.querySelector('.folha-fundo').onclick = () => fim(null);
+    el.querySelector('[data-a="0"]').onclick = () => fim(null);
+    el.querySelector('#tgMot').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mot = b.dataset.m; [...b.parentNode.children].forEach(x => x.classList.toggle('on', x === b)); okb.disabled = false; };
+    okb.onclick = () => { if (!mot) return; const o = el.querySelector('#tgObs').value.trim(); fim(mot + (o ? ': ' + o : '')); };
+    document.body.appendChild(el);
+  });
+}
+async function tirarDaGestao(c) {
+  const motivo = await folhaTirarGestao(c); if (!motivo) return;
+  const { error } = await sb.from('clientes').update({ arquivado_em: new Date().toISOString(), arquivado_por: D.meuId, arquivado_motivo: motivo }).eq('id', c.id);
+  if (error) { aviso('Não deu para tirar da Gestão: ' + limparTec(error.message)); return; }
+  aviso('Saiu da Gestão. Está em Mais, Arquivados.');
+  CLI = null; await carregar(true); ir('clientes');
+}
 function folhaExcluirCard(r) {
   return new Promise((ok) => {
     const el = document.createElement('div'); el.className = 'folha'; let mot = '';
@@ -6274,7 +6337,7 @@ function montarPassosCard(P, f, r, base) {
   poe('entender', fechado ? null : sec('passagem'), fechado ? null : sec('quem'), fechado ? null : sec('outros'), cbk('viagem'), cbk('cliente'), cbk('reun'));
   const dg = cbk('diag'); if (dg) { if (montada || diagRespondido(r)) { const t = dg.querySelector('.cb-h b'); if (t && !/opcional/.test(t.textContent)) t.textContent = 'Diagnóstico (opcional)'; poe('entender', dg); } else { dg.hidden = true; poe('entender', dg); } }
   // Cotar: cotações, valor cotado e os serviços (antes do Fechou)
-  poe('cotar', cots, sec('valor'), fechado ? null : cbk('atend'));
+  poe('cotar', cots, fechado ? null : cbk('atend'));
   if (!fechado && cbk('atend')) { const t = cbk('atend').querySelector('.cb-h b'); if (t) t.textContent = 'Serviços e valores'; }
   // Fechar: a etapa, com o Fechou e o Não fechou (no card que não fechou, o motivo vem escrito antes)
   if (r.resultado === 'Não fechou') painel.fechar.insertAdjacentHTML('beforeend', `<section class="cbf-s cb-perdeu"><b>Não fechou${diaNaoFechou(r) ? ' em ' + esc(diaNaoFechou(r)) : ''}</b><div>${r.motivo_perda ? 'Motivo: ' + esc(r.motivo_perda) + '.' : 'Sem motivo anotado.'}</div><div class="sub" style="margin:6px 0 0">Para voltar a falar com o cliente, use "Retomar contato" no alto.</div></section>`);
@@ -6294,7 +6357,7 @@ function montarPassosCard(P, f, r, base) {
   PASSOS_CARD.forEach(([k]) => { if (![...painel[k].children].some(c => !c.hidden) && vazio[k]) painel[k].insertAdjacentHTML('beforeend', `<div class="vazio cb-pvazio">${vazio[k]}</div>`); });
   // embaixo de todos os passos: próximo passo e anotações
   const fixo = document.createElement('div'); fixo.className = 'cb-sempre';
-  [sec('passo'), cbk('acomp'), sec('notas'), cbk('notas')].filter(Boolean).forEach(el => fixo.appendChild(el));
+  [sec('valor'), sec('passo'), cbk('acomp'), sec('notas'), cbk('notas')].filter(Boolean).forEach(el => fixo.appendChild(el));
   ref.before(fixo);
   if (cbf && !cbf.children.length) cbf.hidden = true;
   // responsável, linha do tempo, arquivar e excluir: no fim, num bloco que abre
@@ -7715,8 +7778,8 @@ function htmlCbPasso(r) {
 function htmlCbValor(r) {
   const IT = cbItens(r), fech = r.resultado === 'Fechou';
   const v = IT.reduce((a, x) => a + VENDA.vendaDe(x), 0) || +r.valor_fechado || (!fech ? +r.valor_estimado || 0 : 0); if (!v) return '';
-  const nC = fech && !ehGestao(r) ? comprasDoCard(r).length : 0;
-  return `<div class="cbf-r"><span class="cbf-rot">${fech ? 'Valor' : 'Valor cotado'}</span><button type="button" class="cbf-ed" id="cbOlho">${cbOlho() ? 'Mostrar valores' : 'Esconder valores'}</button></div><div class="cbf-c">${fech ? `<div class="cbf-lin">` : `<button type="button" class="cbf-passo" data-cbir="acomp">`}<span class="cb-valor">${brl2(v)}</span>${nC > 1 ? ` · ${nC} compras` : ''}${fech ? '</div>' : '</button>'}</div>`;
+  const nC = fech && !ehGestao(r) ? comprasDoCard(r).length : 0, cu = ADMIN || VER_MARGEM() || r.responsavel_id === D.meuId ? IT.reduce((a, x) => a + VENDA.custoDe(x), 0) : 0;
+  return `<div class="cbf-r"><span class="cbf-rot">${fech ? 'Valor' : 'Valor cotado'}</span><button type="button" class="cbf-ed" id="cbOlho">${cbOlho() ? 'Mostrar valores' : 'Esconder valores'}</button></div><div class="cbf-c">${fech ? `<div class="cbf-lin">` : `<button type="button" class="cbf-passo" data-cbir="acomp">`}<span class="cb-valor">${brl2(v)}</span>${cu > 0 ? ` · custo <span class="cb-valor">${brl2(cu)}</span>` : ''}${nC > 1 ? ` · ${nC} compras` : ''}${fech ? '</div>' : '</button>'}</div>`;
 }
 function htmlCbNotas(r) {
   if (D.notas === null) { const n = ultimaNota(r); return n ? `<div class="cbf-r"><span class="cbf-rot">Anotações</span></div><div class="cbf-c"><div class="cbf-lin">${esc(n)}</div></div>` : ''; }
@@ -8625,7 +8688,7 @@ const maisPartes = (t) => { const [a, ...b] = String(t).split(': '); const r = b
 // itens de Ajustes fora das telas comuns: arquivo, administração completa e currículos
 function maisConta() {
   const L = [];
-  if (ADMIN) L.push({ k: 'arquivados', t: 'Arquivados', d: 'Cards, cotações, fichas, documentos e lançamentos arquivados. Dá para restaurar', c: 'arquivados' });
+  if (ADMIN) L.push({ k: 'arquivados', t: 'Arquivados', d: 'Cards, clientes da Gestão, cotações, fichas, documentos e lançamentos arquivados. Dá para restaurar', c: 'arquivados' });
   if (ADMIN) L.push({ href: '/admin/', t: 'Administração completa', d: 'Carteiras e documentos', c: 'administração completa' }, { href: '/painel/', t: 'Meu painel de cliente', d: '', c: 'meu painel' });
   // currículos do Trabalhe Conosco: a mesma lista da aba Talentos, nos Leads
   if (podeAba('leads') && pode('talentos')) L.push({ k: 'leads', sub: 'talentos', t: 'Currículos', d: 'Quem se cadastrou no Trabalhe Conosco do site', c: 'currículos', n: talNovos().length });
@@ -8664,6 +8727,13 @@ const ARQ = {
     vai: async (x) => { const [r, c, l] = await Promise.all([arqConta('agenda_reunioes', q => q.eq('atendimento_id', x.id)), arqConta('propostas', q => q.eq('dados->>reuniao_id', String(x.id))), arqConta('extrato_milhas', q => q.eq('atendimento_id', x.id))]);
       const L = [r && arqQtd(r, 'reunião', 'reuniões'), c && arqQtd(c, 'cotação', 'cotações'), l && arqQtd(l, 'lançamento de milhas', 'lançamentos de milhas')].filter(Boolean);
       return [L.length ? (r + c + l > 1 ? 'Continuam no app, só perdem a ligação com o card: ' : 'Continua no app, só perde a ligação com o card: ') + maisJuntar(L).replace(/^./, m => m.toLowerCase()) + '.' : 'Nada mais está ligado a ele.'] } },
+  gestao: { t: 'Gestão', tab: 'clientes', sel: 'id,nome_completo,arquivado_em,arquivado_por,arquivado_motivo', nome: (x) => x.nome_completo || 'Cliente',
+    det: (x) => x.arquivado_motivo || '', volta: () => ['Volta para a Gestão, com saldos, economias e histórico como estavam.'],
+    restaurar: async (x) => (await sb.from('clientes').update({ arquivado_em: null, arquivado_por: null, arquivado_motivo: null }).eq('id', x.id)).error,
+    // excluir de vez só cadastro sem histórico; quem tem histórico fica guardado aqui
+    trava: async (x) => { const n = await Promise.all(['contratos', 'extrato_milhas', 'economia_gerada', 'viagens'].map(t => arqConta(t, q => q.eq('cliente_id', x.id))));
+      return n.some(Boolean) ? 'Este cliente tem histórico na Gestão (contrato, lançamentos, economias ou viagens). Ele fica guardado em Arquivados.' : ''; },
+    vai: async () => ['Apaga junto os programas e cartões cadastrados para ele.', 'Vendas, cards e a ficha da pessoa continuam no app.'] },
   cotacoes: { t: 'Cotações', tab: 'propostas', sel: 'id,titulo,modelo,atualizado_em,arquivado_em,arquivado_por', nome: (x) => x.titulo || 'Cotação sem título',
     det: (x) => x.modelo ? 'Cotação ' + ({ go: 'Go', corp: 'Corporativo', rapida: 'Rápida' }[x.modelo] || x.modelo) : '', volta: () => ['Ela volta para a lista de cotações, do jeito que estava.'],
     vai: async () => ['O link que o cliente recebeu continua funcionando.'] },
@@ -8728,7 +8798,7 @@ async function telaArquivados(P) {
   // excluir de vez: só a administração, só o que já está arquivado, e a confirmação diz o que vai junto
   P.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
     const x = (L || []).find(y => String(y.id) === b.dataset.x); if (!x) return;
-    const tr = a.trava && a.trava(x); if (tr) { aviso(tr); return; }
+    const tr = a.trava && await a.trava(x); if (tr) { aviso(tr); return; }
     b.disabled = true; const vai = a.vai ? await a.vai(x, L._todos || L) : []; b.disabled = false;
     if (!await confirmarFolha('Excluir de vez ' + a.nome(x) + '?', [...vai, '<b>Não dá para desfazer.</b>'], 'Excluir de vez', true)) return;
     b.disabled = true;
@@ -9212,7 +9282,7 @@ const pendSemHora = (k) => k === 0 || (k === 1 && horaBrasilia() >= 7);
 function trechosEm() {
   const T = [];
   D.voosEm.forEach(v => {
-    { const em = (D.emissoes || []).find(x => x.id === v.id); if (B2B.ehB2B(em) || B2B.ehCancelada(em, D)) return; }
+    { const em = (D.emissoes || []).find(x => x.id === v.id); if (B2B.ehB2B(em) || B2B.ehCancelada(em, D) || naoEhVoo(em)) return; }
     // voos registrados um a um (vendas novas): um check-in por voo, com a rota, a data e o horário reais
     const R = ((D.trechos || {})[String(v.id)] || []).slice().sort((a, b) => a.n - b.n);
     if (R.length) {
@@ -9245,6 +9315,7 @@ function voosDoCheckin(ids, atendId) {
   const L = [], S = new Set((ids || []).filter(Boolean).map(String));
   (D.voosEm || []).forEach(v => { if (v.milhas_cliente && atendId && String(v.atendimento_id) === String(atendId)) S.add(String(v.id)); });
   S.forEach(id => {
+    if (naoEhVoo((D.emissoes || []).find(x => String(x.id) === id))) return;
     const R = ((D.trechos || {})[id] || []).slice().sort((a, b) => a.n - b.n);
     if (R.length) { R.forEach(t => L.push({ id, tr: 't' + t.n, de: t.origem, para: t.destino, data: t.data, hora: t.hora ? String(t.hora).slice(0, 5) : '', feito: !!t.checkin })); return; }
     const v = (D.voosEm || []).find(x => String(x.id) === id) || (D.emissoes || []).find(x => String(x.id) === id); if (!v || B2B.ehB2B(v)) return;
@@ -9264,7 +9335,7 @@ function voosSemHorario(lista) {
   const L = [];
   (lista || D.voosEm || []).forEach(v => {
     if (v.milhas_cliente) return;
-    const em = (D.emissoes || []).find(x => x.id === v.id); if (B2B.ehB2B(em) || B2B.ehCancelada(em, D)) return;
+    const em = (D.emissoes || []).find(x => x.id === v.id); if (B2B.ehB2B(em) || B2B.ehCancelada(em, D) || naoEhVoo(em)) return;
     const R = ((D.trechos || {})[String(v.id)] || []).slice().sort((a, b) => a.n - b.n), H = (D.horas || {})[String(v.id)] || {};
     const falta = R.length
       ? R.filter(r => r.data && !r.hora && !r.checkin && difDias(dia(r.data)) >= 0).map(r => ({ d: dia(r.data), iso: String(r.data).slice(0, 10), de: r.origem, para: r.destino, n: r.n, rot: R.length > 1 ? 'voo ' + r.n : 'voo' }))
@@ -10063,8 +10134,10 @@ function telaFicha(P, id) {
     <div class="sub">${g ? 'Responsável: ' + esc(g.nome) + ' · ' : ''}${c.ultima_atualizacao ? 'painel atualizado em ' + new Date(c.ultima_atualizacao).toLocaleDateString('pt-BR') : 'painel nunca atualizado'}${c.conferencia_em ? ' · conferido em ' + new Date(c.conferencia_em).toLocaleDateString('pt-BR') : ''}</div>
     <div style="margin-top:8px">${htmlCiclo(c, cicloCliente(c))}${(() => { const T = tarefasOb(c.id), f = T.filter(t => t.feito).length; return T.length && f < T.length ? ' ' + pilula(false, `Onboarding ${f} de ${T.length}`) : ''; })()}</div>
     <div class="seg fseg" id="fiAbas">${abas.map(([k, l]) => `<button data-a="${k}" class="${FI_ABA === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div id="fiCorpo"></div>`;
+    <div id="fiCorpo"></div>
+    ${ADMIN || pode('gestao') ? '<div style="margin-top:28px;text-align:center"><button type="button" class="cbf-link" id="fiTirar" style="min-height:48px;font-size:16px;color:var(--tinta)">Tirar da Gestão</button></div>' : ''}`;
   $('voltar').onclick = () => voltarSeguro('clientes');
+  if ($('fiTirar')) $('fiTirar').onclick = () => tirarDaGestao(c);
   $('fiAbas').onclick = (e) => { const b = e.target.closest('button'); if (b) { FI_ABA = b.dataset.a; FI_FORM = null; telaFicha(P, id); } };
   if ($('fichaAbas')) $('fichaAbas').onclick = (ev) => { const b = ev.target.closest('[data-fa]'); const pf = (D.pessoas || []).find(x => x.cliente_id === c.id); if (b && b.dataset.fa === 'dados' && pf) ir('crm', () => CRM.abrir(pf.id)); };
   ({ hoje: fiHoje, saldos: fiCarteira, cartoes: fiCartoes, historico: fiHistorico }[FI_ABA])($('fiCorpo'), c);
