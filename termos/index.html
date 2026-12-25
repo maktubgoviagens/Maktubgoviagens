@@ -248,7 +248,7 @@ footer.mk-rodape{background:#193826;color:rgba(235,224,196,0.78);padding:56px 0 
       </div>
     </div>
     <div class="rodape-base">
-      <span>© 2026 Maktub Go Agência de Viagens Ltda · CNPJ e Cadastur 64.284.471/0001-51 · <a href="/ativos/certificado-cadastur.pdf" target="_blank" rel="noopener">Certificado Cadastur</a></span>
+      <span>© <span class="mk-ano">2026</span> Maktub Go Agência de Viagens Ltda · CNPJ e Cadastur 64.284.471/0001-51 · <a href="/ativos/certificado-cadastur.pdf" target="_blank" rel="noopener">Certificado Cadastur</a></span>
       <span class="rodape-legal"><a href="/privacidade/">Privacidade</a><a href="/termos/">Termos de Uso</a><a href="/trabalheconosco/">Trabalhe conosco</a></span>
     </div>
   </div>
@@ -262,5 +262,6 @@ footer.mk-rodape{background:#193826;color:rgba(235,224,196,0.78);padding:56px 0 
   /* a borda do cabeçalho ao rolar vem de /assets/movimento/movimento.js */
 })();
 </script>
+<script>document.querySelectorAll('.mk-ano').forEach(function(e){e.textContent=new Date().getFullYear()})</script>
 </body>
 </html>
