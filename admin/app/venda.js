@@ -532,9 +532,9 @@ function htmlPagoFornecedor(X, x) {
   return X.pagarFornecedores ? `<button type="button" class="sec" data-pagforn="${X.esc(e.id)}" style="width:100%;margin:4px 0 8px">Pago fornecedor${e.fornecedor ? ' (' + X.esc(e.fornecedor) + ')' : ''}</button>` : '';
 }
 // linha de um trecho com o fornecedor tocável (abre a ficha com WhatsApp)
-function linhaTrechoHtml(X, x) {
+function linhaTrechoHtml(X, x, i) {
   const f = fornecedorDe(x);
-  const partes = [X.esc(cabTrecho(x)), X.esc(x.cia_voo || x.cia_emissora || ''), f ? `<button type="button" data-fornficha="${X.esc(f)}" style="background:none;border:0;padding:0;font:inherit;color:var(--verde);text-decoration:underline;cursor:pointer">${X.esc(f)}</button>` : '', x.localizador ? 'LOC ' + X.esc(String(x.localizador).toUpperCase()) : ''].filter(Boolean);
+  const partes = [X.esc(cabTrecho(x)), X.esc(x.cia_voo || x.cia_emissora || ''), f ? `<button type="button" data-fornficha="${X.esc(f)}" style="background:none;border:0;padding:0;font:inherit;color:var(--verde);text-decoration:underline;cursor:pointer">${X.esc(f)}</button>` : '', x.localizador ? (i >= 0 ? `<button type="button" data-locir="${i}" aria-label="Trocar o localizador ${X.esc(String(x.localizador).toUpperCase())}" style="background:none;border:0;padding:0;font:inherit;color:var(--verde);text-decoration:underline;cursor:pointer">LOC ${X.esc(String(x.localizador).toUpperCase())}</button>` : 'LOC ' + X.esc(String(x.localizador).toUpperCase())) : ''].filter(Boolean);
   return `<div style="font-size:16px;margin:2px 0">${partes.join(' | ')}</div>`;
 }
 // topo do grupo: interruptor ligado, uma linha por trecho e o valor da passagem dividido entre os blocos
@@ -544,7 +544,7 @@ function htmlCabecalhoGrupo(X, IT, g, ctx) {
   const tot = +B[0].grupo_venda || 0, soma = r2(B.reduce((a, y) => a + (+y.venda || 0), 0));
   return `<div style="border:1px solid var(--linha);border-radius:12px;padding:10px 12px;margin:6px 0 8px">
     <label class="fc" style="margin:0 0 6px"><input type="checkbox" data-blocos-g="${X.esc(g)}" checked ${trava ? 'disabled' : ''}><span>Ida e volta com fornecedores diferentes</span></label>
-    ${B.map(y => linhaTrechoHtml(X, y)).join('')}
+    ${B.map(y => linhaTrechoHtml(X, y, IT.indexOf(y))).join('')}
     <div id="fornFicha-${X.esc(g)}"></div>
     ${ctx.detalhes ? `<label class="fl" style="margin-top:6px"><span>${ctx.vendaTotal ? 'Valor da passagem (rateado do total do card)' : 'Valor de venda da passagem (R$)'}</span><input data-gv="${X.esc(g)}" inputmode="decimal" value="${X.esc(tot || '')}" ${ctx.vendaTotal || trava ? 'readonly' : ''}></label>
     <div class="sub" style="margin:0" data-gvmsg="${X.esc(g)}">${tot && Math.abs(soma - tot) > 0.01 ? `A soma das partes (${X.brl2(soma)}) não bate com o valor da passagem.` : 'Dividido entre os blocos pelo custo de cada um. Dá para editar a parte de cada bloco.'}</div>` : ''}
@@ -784,7 +784,7 @@ export function editorItens(X, el, IT, ctx, aoMudar) {
         set(); desenha();
       };
       // milhas, milheiro e taxas: atualiza só o custo calculado, sem redesenhar a tela (não fecha o teclado nem pula a página)
-      else { e.oninput = () => { set(); if (IT[+e.dataset.it].grupo) mexeuNoGrupo(IT[+e.dataset.it], e.dataset.k); resumo(); if (['milhas', 'milheiro', 'taxas'].includes(e.dataset.k)) { const x = IT[+e.dataset.it], c = el.querySelector(`input[data-it="${e.dataset.it}"][data-k="custo"]`); if (c && usaMilhas(x) && (x.milhas || x.taxas)) c.value = custoMilhas(x); } }; e.onchange = () => { const x = IT[+e.dataset.it]; if (['cia_voo', 'cia_emissora', 'trechos'].includes(e.dataset.k) || (ehCliente(x) && ['programa', 'milhas', 'taxas', 'pagante', 'rex', 'cabine', 'data_emissao', 'taxas_pago_em', 'localizador'].includes(e.dataset.k))) desenha(); }; }
+      else { e.oninput = () => { set(); if (e.dataset.k === 'localizador') { const lb = el.querySelector(`[data-locir="${e.dataset.it}"]`); if (lb) lb.textContent = 'LOC ' + e.value.trim().toUpperCase(); } if (IT[+e.dataset.it].grupo) mexeuNoGrupo(IT[+e.dataset.it], e.dataset.k); resumo(); if (['milhas', 'milheiro', 'taxas'].includes(e.dataset.k)) { const x = IT[+e.dataset.it], c = el.querySelector(`input[data-it="${e.dataset.it}"][data-k="custo"]`); if (c && usaMilhas(x) && (x.milhas || x.taxas)) c.value = custoMilhas(x); } }; e.onchange = () => { const x = IT[+e.dataset.it]; if (['cia_voo', 'cia_emissora', 'trechos'].includes(e.dataset.k) || (ehCliente(x) && ['programa', 'milhas', 'taxas', 'pagante', 'rex', 'cabine', 'data_emissao', 'taxas_pago_em', 'localizador'].includes(e.dataset.k))) desenha(); }; }
     });
     el.querySelectorAll('[data-set]').forEach(b => b.onclick = () => {
       const x = IT[+b.dataset.it], k = b.dataset.k, v = b.dataset.set;
@@ -838,6 +838,11 @@ export function editorItens(X, el, IT, ctx, aoMudar) {
       juntarBlocos(IT, g); desenha(); avisaMudou(); });
     el.querySelectorAll('[data-gv]').forEach(e => e.oninput = () => { const g = e.dataset.gv, v = nb(e.value);
       blocosDe(IT, g).forEach(y => { y.grupo_venda = v; delete y.venda_fixa; }); ratearGrupo(IT, g); mostraGrupo(g); resumo(); });
+    // "LOC ..." do trecho: vai direto ao campo Localizador do bloco (o app abre "Detalhes do voo" se estiver fechado)
+    el.querySelectorAll('[data-locir]').forEach(b => b.onclick = () => {
+      const c = el.querySelector(`input[data-it="${b.dataset.locir}"][data-k="localizador"]`); if (!c) return;
+      c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.select();
+    });
     el.querySelectorAll('[data-fornficha]').forEach(b => b.onclick = () => {
       const nome = b.dataset.fornficha, box = b.closest('div[style*="border-radius:12px"]').querySelector('[id^="fornFicha-"]'); if (!box) return;
       const p = X.fichaFornecedor ? X.fichaFornecedor(nome) : null, zap = p && p.celular && X.zapLink ? X.zapLink(p.celular, p.nome, `Oi, ${String(p.nome).split(' ')[0]}! Aqui é da Maktub Go.`) : '';

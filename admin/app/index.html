@@ -7708,7 +7708,7 @@ function htmlCbPassagem(r, V, cot) {
       if (c === 'maktub') det.push('Milhas da Maktub');
       else if (fn) { const fp = fichaFornecedor(fn), zl = fp && fp.celular ? zapLink(fp.celular, fp.nome, `Oi, ${String(fp.nome).split(' ')[0]}! Aqui é da Maktub Go.`) : '';
         det.push('Fornecedor ' + esc(fn) + (zl ? ` <a class="cbf-zap" href="${esc(zl)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(fn)}">${ZAP}</a>` : '')); }
-      if (x.localizador) det.push('Localizador ' + esc(String(x.localizador).toUpperCase()));
+      if (x.localizador) det.push('Localizador ' + esc(String(x.localizador).toUpperCase()) + ` <button type="button" data-cbir="atend" data-cbloc="${esc(String(x.localizador).toUpperCase())}" style="background:none;border:0;padding:0 0 0 6px;font:inherit;color:var(--verde);text-decoration:underline;cursor:pointer">Trocar</button>`);
       const bg = cbBag(x.bagagem != null && x.bagagem !== '' ? String(x.bagagem) : V && V.bagagem); if (bg) det.push(bg);
     } else { if (l.cia) det.push(esc(l.cia)); const bg = cbBag(V && V.bagagem); if (bg) det.push(bg); }
     const cab = `<span class="cbf-rota">${rota}</span>${q ? `<span class="cbf-q">${q}</span>` : ''}`;
@@ -7847,6 +7847,14 @@ function ligarCardLeitura(P, f, r, base, V) {
       const e = ns && (k === 'viagem' ? c.querySelector(`input[data-vg${b.dataset.cbdoc === 'cpf' ? 'c' : 'd'}="${ns.dataset.vgn}"]`) : c.querySelector(`input[data-pax="${ns.dataset.pax.replace(/\|nome$/, '|' + b.dataset.cbdoc)}"]`));
       if (e && !e.disabled) { abrir(k, true); setTimeout(() => e.focus({ preventScroll: true }), 60); ver(e.closest('label') || c); return; }
       if (b.dataset.cbpid && podeAba('crm')) { const id = b.dataset.cbpid; ir('crm', () => CRM.abrir(id)); return; }
+    }
+    // "Trocar" ao lado do localizador: abre as Passagens e vai direto ao campo daquele trecho
+    if (b.dataset.cbloc) {
+      abrir(k, true);
+      const ls = [...c.querySelectorAll('input[data-k="localizador"]')], e = ls.find(i => String(i.value).trim().toUpperCase() === b.dataset.cbloc) || ls[0];
+      // o campo fica no meio da tela (no topo ele ficaria atrás do cabeçalho do card)
+      if (e) setTimeout(() => { e.focus({ preventScroll: true }); e.select(); e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 150); else ver(c);
+      return;
     }
     const on = b.dataset.cbnome || b.dataset.cbdoc ? true : !c.classList.contains('aberto'); abrir(k, on); if (!on) return;
     if (b.dataset.cbnome) { const e = [...c.querySelectorAll(k === 'viagem' ? 'input[data-vgn]' : 'input[data-pax$="|nome"]')].find(i => !i.value.trim() && !i.disabled); if (e) { setTimeout(() => e.focus({ preventScroll: true }), 60); ver(e.closest('label') || c); return; } }
