@@ -533,9 +533,13 @@ function htmlPagoFornecedor(X, x) {
 }
 // linha de um trecho com o fornecedor tocável (abre a ficha com WhatsApp)
 function linhaTrechoHtml(X, x, i) {
-  const f = fornecedorDe(x);
-  const partes = [X.esc(cabTrecho(x)), X.esc(x.cia_voo || x.cia_emissora || ''), f ? `<button type="button" data-fornficha="${X.esc(f)}" style="background:none;border:0;padding:0;font:inherit;color:var(--verde);text-decoration:underline;cursor:pointer">${X.esc(f)}</button>` : '', x.localizador ? (i >= 0 ? `<button type="button" data-locir="${i}" aria-label="Trocar o localizador ${X.esc(String(x.localizador).toUpperCase())}" style="background:none;border:0;padding:0;font:inherit;color:var(--verde);text-decoration:underline;cursor:pointer">LOC ${X.esc(String(x.localizador).toUpperCase())}</button>` : 'LOC ' + X.esc(String(x.localizador).toUpperCase())) : ''].filter(Boolean);
-  return `<div style="font-size:16px;margin:2px 0">${partes.join(' | ')}</div>`;
+  const f = fornecedorDe(x), L = x.localizador ? X.esc(String(x.localizador).toUpperCase()) : '';
+  const lapis = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="M14 6l4 4"/></svg>';
+  const cab = [X.esc(cabTrecho(x)), X.esc(x.cia_voo || x.cia_emissora || '')].filter(Boolean).join(' · ');
+  const forn = f ? `<button type="button" data-fornficha="${X.esc(f)}" style="background:none;border:0;padding:0;font:inherit;color:var(--verde);text-decoration:underline;cursor:pointer">${X.esc(f)}</button>` : '';
+  // localizador: etiqueta redonda com o código e o lápis "Trocar", que leva ao campo do bloco
+  const loc = L ? (i >= 0 ? `<button type="button" class="loc-chip" data-locir="${i}" aria-label="Trocar o localizador ${L}"><span class="loc-cod">${L}</span><span class="loc-tr">${lapis}Trocar</span></button>` : `<span class="loc-chip" style="cursor:default">${L}</span>`) : '';
+  return `<div style="font-size:16px;margin:4px 0 10px"><div>${cab}</div>${forn || loc ? `<div class="loc-lin">${forn || '<span></span>'}${loc}</div>` : ''}</div>`;
 }
 // topo do grupo: interruptor ligado, uma linha por trecho e o valor da passagem dividido entre os blocos
 function htmlCabecalhoGrupo(X, IT, g, ctx) {
@@ -784,7 +788,7 @@ export function editorItens(X, el, IT, ctx, aoMudar) {
         set(); desenha();
       };
       // milhas, milheiro e taxas: atualiza só o custo calculado, sem redesenhar a tela (não fecha o teclado nem pula a página)
-      else { e.oninput = () => { set(); if (e.dataset.k === 'localizador') { const lb = el.querySelector(`[data-locir="${e.dataset.it}"]`); if (lb) lb.textContent = 'LOC ' + e.value.trim().toUpperCase(); } if (IT[+e.dataset.it].grupo) mexeuNoGrupo(IT[+e.dataset.it], e.dataset.k); resumo(); if (['milhas', 'milheiro', 'taxas'].includes(e.dataset.k)) { const x = IT[+e.dataset.it], c = el.querySelector(`input[data-it="${e.dataset.it}"][data-k="custo"]`); if (c && usaMilhas(x) && (x.milhas || x.taxas)) c.value = custoMilhas(x); } }; e.onchange = () => { const x = IT[+e.dataset.it]; if (['cia_voo', 'cia_emissora', 'trechos'].includes(e.dataset.k) || (ehCliente(x) && ['programa', 'milhas', 'taxas', 'pagante', 'rex', 'cabine', 'data_emissao', 'taxas_pago_em', 'localizador'].includes(e.dataset.k))) desenha(); }; }
+      else { e.oninput = () => { set(); if (e.dataset.k === 'localizador') { const lb = el.querySelector(`[data-locir="${e.dataset.it}"]`); if (lb) { const c = lb.querySelector('.loc-cod'); if (c) c.textContent = e.value.trim().toUpperCase(); } } if (IT[+e.dataset.it].grupo) mexeuNoGrupo(IT[+e.dataset.it], e.dataset.k); resumo(); if (['milhas', 'milheiro', 'taxas'].includes(e.dataset.k)) { const x = IT[+e.dataset.it], c = el.querySelector(`input[data-it="${e.dataset.it}"][data-k="custo"]`); if (c && usaMilhas(x) && (x.milhas || x.taxas)) c.value = custoMilhas(x); } }; e.onchange = () => { const x = IT[+e.dataset.it]; if (['cia_voo', 'cia_emissora', 'trechos'].includes(e.dataset.k) || (ehCliente(x) && ['programa', 'milhas', 'taxas', 'pagante', 'rex', 'cabine', 'data_emissao', 'taxas_pago_em', 'localizador'].includes(e.dataset.k))) desenha(); }; }
     });
     el.querySelectorAll('[data-set]').forEach(b => b.onclick = () => {
       const x = IT[+b.dataset.it], k = b.dataset.k, v = b.dataset.set;
