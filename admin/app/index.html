@@ -1419,7 +1419,7 @@ input,select,textarea,.fl input,.fl select,.fl textarea{font-size:18px}
 .re-links button{background:none;border:0;padding:8px 0;min-height:44px;font:inherit;font-size:16px;color:var(--verde);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .re-links button.on{font-weight:600;text-decoration:none;color:var(--dourado)}
 /* Hoje e sino (fase 2, 22/12/2026): cada item com quem, o quê, por quê e o botão */
-.hj-resumo{font-size:18px;color:var(--tinta-2)}.hj-resumo b{color:var(--verde);font-weight:600}
+.hj-resumo{font-size:18px;color:var(--tinta-2)}.hj-link{margin-top:12px;min-height:48px}.hj-resumo b{color:var(--verde);font-weight:600}
 .hj-quem{display:flex;margin-top:14px;max-width:420px}.hj-quem button{flex:1}
 .hj-seta{flex:none;color:var(--tinta-3);font-size:22px;padding-left:4px}.hj-vermais{margin-top:10px;width:100%}
 .hj-mais{margin-top:20px}.hj-mais-c{padding:0 14px 14px}.hj-mais-c .ck-topo{margin-top:12px}
@@ -1755,6 +1755,8 @@ const fechaFolhas = () => { $('folhaMais').hidden = true; $('folhaBusca').hidden
 document.addEventListener('click', (e) => { if (e.target.closest('[data-fecha]')) fechaFolhas(); if (e.target.closest('[data-sair]')) $('sair').click(); });
 // Botão + (um só, no mesmo canto de todas as telas; no computador, "+ Novo" no topo): 4 opções por extenso.
 // Ele sabe em que tela está: na Gestão, "Novo card" cria o card da Gestão de Milhas.
+// link da InfinitePay avulso (folhaNovaCobranca): quem tem o Comercial ou o Financeiro, sem depender dos sócios
+const podeLinkPag = () => pode('comercial') || pode('financeiro');
 function acoesNovo() {
   const L = [], naGestao = (ABA === 'gestao' || ABA === 'clientes') && pode('gestao');
   if (naGestao) L.push(['Novo card', 'Cliente novo da Gestão de Milhas', () => { if (sairOk()) abrirAtendimento('nova', { produto: 'Gestão de Milhas' }); }]);
@@ -1763,6 +1765,7 @@ function acoesNovo() {
   // fase 4: um caminho só para lançar venda (a venda do cliente sai do card; a da agência, da tela B2B)
   if (pode('comercial') || podeAba('emissoes')) L.push(['Lançar venda', 'Venda de um cliente ou de agência parceira', () => folhaLancarVenda()]);
   else if (modoPlanilha() && linkPlanilha()) L.push(['Lançar venda', 'Abre a planilha de vendas', () => window.open(linkPlanilha(), '_blank', 'noopener')]);
+  if (podeLinkPag()) L.push(['Link de pagamento', 'Venda, remarcação ou outro serviço', () => folhaNovaCobranca(() => {})]);
   if (podeAba('crm')) L.push(['Novo cadastro', 'Cliente, passageiro ou parceiro', () => ir('crm', () => CRM.novo())]);
   return L;
 }
@@ -3219,6 +3222,7 @@ function telaInicio(P) {
   P.innerHTML = `
     <h1 class="titulo">${hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'}${D.eu ? ', <em>' + esc(D.eu) + '</em>' : ''}.</h1>
     <div class="sub hj-resumo">${H.total ? `${time ? 'O time tem' : 'Você tem'} <b>${plural(H.total, 'coisa', 'coisas')}</b> hoje.` : 'Tudo em dia. Nada para hoje.'}</div>
+    ${podeLinkPag() ? '<button type="button" class="ac-sec hj-link" id="hjLinkPag">Gerar link de pagamento</button>' : ''}
     ${ger ? `<div class="seg hj-quem" id="hjQuem" role="tablist"><button type="button" data-t="0" class="${time ? '' : 'on'}">Só minhas</button><button type="button" data-t="1" class="${time ? 'on' : ''}">Ver o time</button></div>` : ''}
     ${ckTem ? ckH : ''}
     ${F.length ? `<div class="hj" id="hjLista" style="margin-top:14px">${VF.map(x => htmlItemHoje(x, idx(x))).join('')}</div>
@@ -3235,6 +3239,7 @@ function telaInicio(P) {
   ligarItensHoje(P, L);
   ligarDepois(P, DP);
   if ($('hjVerMais')) $('hjVerMais').onclick = () => { HJ_TODOS = !HJ_TODOS; telaInicio(P); };
+  if ($('hjLinkPag')) $('hjLinkPag').onclick = () => folhaNovaCobranca(() => {});
   $('hjMaisDia').addEventListener('toggle', () => { HJ_MAIS = $('hjMaisDia').open; });
   P.querySelectorAll('[data-fin]').forEach(b => b.onclick = () => FN[+b.dataset.fin].abrir());
   lerFinanceiro();
@@ -8521,7 +8526,8 @@ function folhaNovaCobranca(depois) {
   const marca = () => {
     const venda = N.tipo === 'venda';
     el.querySelectorAll('#caTipo [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === N.tipo));
-    q('caAvulso').hidden = venda; q('caDreB').hidden = venda; q('caDoisC').hidden = !N.dois;
+    // o DRE é do Financeiro: quem só tem o Comercial gera o link com o padrão (Serviço avulso entra, Outro não)
+    q('caAvulso').hidden = venda; q('caDreB').hidden = venda || !pode('financeiro'); q('caDoisC').hidden = !N.dois;
     q('caCardR').textContent = venda ? 'Card da venda' : 'Card (opcional)';
     q('caDreT').textContent = dre.checked ? 'Soma no DRE como "Outras receitas", no mês em que for pago.' : 'Fica fora do resultado.';
     // vários cartões: a pessoa digita cada um e o último fica com o resto
