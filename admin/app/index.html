@@ -1101,6 +1101,12 @@ button.cbf-trb{cursor:pointer}
 .cbf-mais{margin-left:auto;color:var(--tinta-3);transition:transform .15s}
 .cbf-trb.aberto .cbf-mais{transform:rotate(90deg)}
 .cbf-det{margin:0 0 8px;padding:10px 12px;background:var(--creme);border-radius:12px;font-size:16px;line-height:1.6;color:var(--tinta-2)}
+/* localizador: etiqueta redonda com o código e o lápis "Trocar" (frente do card e topo das Passagens) */
+.loc-lin{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-top:6px}
+.loc-chip{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 16px;border:1px solid var(--linha);border-radius:999px;background:var(--branco);color:var(--verde);font:inherit;font-size:16px;font-weight:600;letter-spacing:.08em;cursor:pointer;line-height:1}
+.loc-chip .loc-tr{display:inline-flex;align-items:center;gap:4px;font-weight:400;letter-spacing:0;color:var(--dourado)}
+.loc-chip svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.loc-chip:active{background:var(--creme-2)}
 .cbf-zap{display:inline-flex;vertical-align:middle;width:28px;height:28px;margin-left:4px;align-items:center;justify-content:center;border-radius:999px;background:var(--verde)}
 .cbf-zap svg{width:16px;height:16px;fill:var(--creme)}
 .cbf-pax{padding:4px 0}
@@ -1693,6 +1699,8 @@ const quando = (s) => {
 const nomeDia = (d) => { const k = difDias(d); if (k === 0) return 'Hoje'; if (k === 1) return 'Amanhã'; if (k === -1) return 'Ontem'; return d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'short' }); };
 const zapNum = (w) => { let n = String(w || '').replace(/\D/g, ''); if (!n) return ''; if (n.length <= 11) n = '55' + n; return n; };
 const zapLink = (w, nome, texto) => { const n = zapNum(w); if (!n) return ''; const t = texto || `Olá, ${String(nome || '').split(' ')[0]}! Aqui é da Maktub Go. Recebemos o seu contato pelo site e quero te ajudar.`; return `https://wa.me/${n}?text=${encodeURIComponent(t)}`; };
+// lápis do "Trocar" (etiqueta do localizador)
+const LAPIS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="M14 6l4 4"/></svg>';
 const ZAP = '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.3Z"/></svg>';
 const IC = {
   voo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 16l20-6-3-2-7 2-5-5H5l3 6-4 1-2-2H1l1 6Z"/></svg>',
@@ -7706,18 +7714,18 @@ function htmlCbPassagem(r, V, cot) {
   const linhas = T.L.map((l, i) => {
     const so1 = !l.o || !l.d, rota = so1 ? esc(VG.cidadeDe(l.o || l.d) || l.o || l.d) : esc(cbRota(l));
     const q = [ddmm(l.data), l.hora ? esc(String(l.hora).slice(0, 5)) + (l.chegada ? ' → ' + esc(String(l.chegada).slice(0, 5)) : '') : ''].filter(Boolean).join(' · ');
-    const x = l.x, det = [];
+    const x = l.x, det = []; let locH = '';
     if (x) {
       const cia = x.cia_voo || x.cia_emissora; if (cia) det.push(esc(cia));
       const c = VENDA.compraDe(x), fn = c === 'maktub' ? '' : VENDA.fornecedorDe(x);
       if (c === 'maktub') det.push('Milhas da Maktub');
       else if (fn) { const fp = fichaFornecedor(fn), zl = fp && fp.celular ? zapLink(fp.celular, fp.nome, `Oi, ${String(fp.nome).split(' ')[0]}! Aqui é da Maktub Go.`) : '';
         det.push('Fornecedor ' + esc(fn) + (zl ? ` <a class="cbf-zap" href="${esc(zl)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(fn)}">${ZAP}</a>` : '')); }
-      if (x.localizador) det.push('Localizador ' + esc(String(x.localizador).toUpperCase()) + ` <button type="button" data-cbir="atend" data-cbloc="${esc(String(x.localizador).toUpperCase())}" style="background:none;border:0;padding:0 0 0 6px;font:inherit;color:var(--verde);text-decoration:underline;cursor:pointer">Trocar</button>`);
+      if (x.localizador) { const lc = esc(String(x.localizador).toUpperCase()); locH = `<div class="loc-lin"><span>Localizador</span><button type="button" class="loc-chip" data-cbir="atend" data-cbloc="${lc}" aria-label="Trocar o localizador ${lc}"><span>${lc}</span><span class="loc-tr">${LAPIS}Trocar</span></button></div>`; }
       const bg = cbBag(x.bagagem != null && x.bagagem !== '' ? String(x.bagagem) : V && V.bagagem); if (bg) det.push(bg);
     } else { if (l.cia) det.push(esc(l.cia)); const bg = cbBag(V && V.bagagem); if (bg) det.push(bg); }
     const cab = `<span class="cbf-rota">${rota}</span>${q ? `<span class="cbf-q">${q}</span>` : ''}`;
-    return det.length ? `<div class="cbf-tr"><button type="button" class="cbf-trb" data-cbtr="${i}" aria-expanded="false">${cab}<span class="cbf-mais" aria-hidden="true">›</span></button><div class="cbf-det" hidden>${det.join('<br>')}</div></div>`
+    return det.length || locH ? `<div class="cbf-tr"><button type="button" class="cbf-trb" data-cbtr="${i}" aria-expanded="false">${cab}<span class="cbf-mais" aria-hidden="true">›</span></button><div class="cbf-det" hidden>${det.join('<br>')}${locH}</div></div>`
       : `<div class="cbf-tr"><div class="cbf-trb">${cab}</div></div>`;
   }).join('');
   return `<div class="cbf-r"><span class="cbf-rot">Passagem</span><button type="button" class="cbf-ed" data-cbir="${T.emissao ? 'atend' : 'viagem'}">${T.L.length ? 'Editar' : 'Preencher'}</button></div><div class="cbf-c">${linhas}</div>`;
