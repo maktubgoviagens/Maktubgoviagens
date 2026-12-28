@@ -6,7 +6,8 @@
 //     Um link novo no mesmo card marca o anterior como substituído (o link antigo não é cancelado na InfinitePay).
 //     Venda em vários cartões (sql/009): valores: [v1, ..., v5] gera um link por cartão, do mesmo grupo -> { url, cobranca, links: [{ url, cobranca, valor }] }.
 //     Também pode ser chamada de Contas a receber (cobrança tipo Venda), por quem tem o Comercial ou o Financeiro.
-// Ações de Contas a receber (com o login: administração ou quem tem o Financeiro). Precisa do sql/007-cobrancas-avulsas.sql.
+// Ações de Contas a receber. Precisa do sql/007-cobrancas-avulsas.sql. Criar: administração, Comercial ou Financeiro
+// (também no botão "Gerar link de pagamento" do Hoje). Cancelar: administração ou Financeiro.
 //   avulsa_criar { tipo: 'servico' | 'outro' (reembolso e indicacao ficaram só para o que já existe), valores?: [v1..v5] (um link e uma cobrança por cartão), descricao, valor, pessoa_id?, atendimento_id?, entra_resultado } -> { url, cobranca }
 //     Com atendimento_id (sql/008): a cobrança fica ligada ao card, que recebe a anotação do link e do pagamento.
 //   avulsa_cancelar { id } -> marca como cancelada no app (o link não é cancelado na InfinitePay)
@@ -225,9 +226,11 @@ Deno.serve(async (req) => {
     if (!eu) return json(req, { erro: 'Sem acesso para gerar link de pagamento.' }, 403);
     const b: Obj = await req.json().catch(() => ({}));
     if (b.acao === 'criar') return eu.comercial || eu.financeiro ? json(req, await criar(eu, b)) : json(req, { erro: 'Sem acesso ao Comercial.' }, 403);
-    if (b.acao === 'avulsa_criar' || b.acao === 'avulsa_cancelar') {
+    // link avulso (remarcação, serviço, outro): quem tem o Comercial também gera, para cobrar o cliente sem esperar os sócios
+    if (b.acao === 'avulsa_criar') return eu.comercial || eu.financeiro ? json(req, await avulsaCriar(eu, b)) : json(req, { erro: 'Sem acesso ao Comercial.' }, 403);
+    if (b.acao === 'avulsa_cancelar') {
       if (!eu.financeiro) return json(req, { erro: 'Sem acesso ao Financeiro.' }, 403);
-      return json(req, b.acao === 'avulsa_criar' ? await avulsaCriar(eu, b) : await avulsaCancelar(eu, b));
+      return json(req, await avulsaCancelar(eu, b));
     }
     return json(req, { erro: 'Ação desconhecida.' }, 400);
   } catch (x) {

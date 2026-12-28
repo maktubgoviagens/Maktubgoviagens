@@ -112,3 +112,17 @@ O endereço do aviso vai junto em cada link (`/functions/v1/infinitepay`). Não 
 ## Como conferir
 
 Gere um link de R$ 1,00 num card de teste e pague. Em **Edge Functions > infinitepay > Logs**, o aviso volta 200. No card aparecem o comprovante e "Pago pela InfinitePay". Cada aviso fica guardado na tabela `infinitepay_avisos`, com o resultado. Depois, estorne o R$ 1,00 pela InfinitePay.
+
+# Função do link de pagamento (InfinitePay): atualização de 28/12
+
+| Função | O que mudou | Verify JWT |
+|---|---|---|
+| `infinitepay` | Quem tem o Comercial também gera link avulso (remarcação, serviço, outro) pelo botão "Gerar link de pagamento" do Hoje. Cancelar uma cobrança continua só com o Financeiro. | **desligado** (como já está) |
+
+## Como publicar
+
+1. No Supabase, abra **Edge Functions** e clique em **infinitepay**.
+2. Abra o **Code** (editor), apague o que está lá e cole todo o conteúdo de `infinitepay/index.ts`.
+3. Clique em **Deploy**. Não mexa no "Verify JWT": ele continua desligado.
+
+Nenhum segredo novo e nenhum SQL.
