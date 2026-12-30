@@ -382,6 +382,13 @@ body.ac-com-barra #pagina{padding-bottom:150px}
 /* tela curta do Fechou (fechou.js): só os campos do mínimo que faltam */
 .fch .folha-caixa{max-width:560px}
 .fch-eco{border-top:1px solid var(--linha);margin-top:8px;padding-top:8px}
+.ped{background:var(--branco);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;margin-top:8px}
+.ped .ped-chips{flex-wrap:wrap;margin:6px 0 2px}
+.ped .ped-vg>.cb{margin-top:10px}
+.ped-b{border-top:1px solid var(--linha);margin-top:12px;padding-top:10px}
+.ped-t{font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--verde);margin-bottom:6px}
+.ped-c{margin:-4px 0 8px}
+.vg-espera{display:none!important}
 .fch-bl{background:var(--branco);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;margin:12px 0}
 /* fase 4: voos com o botão de check-in (tela da emissão e passo Viajar) */
 .ck-voos h2{margin-bottom:6px}
@@ -6310,7 +6317,9 @@ function calAvisarNovo() {
 }
 // bloco Viagem do card do Comercial: o único lugar de origem, destino, tipo, trechos, datas, passageiros e bagagem (viagem.js)
 function htmlViagemCard(r, V) {
-  const t = V.tipo, dt = VG.datasDe(V);
+  const dt = VG.datasDe(V);
+  // card em aberto sem rota, sem datas e sem passageiros: nenhum tipo vem marcado (a passagem pergunta primeiro se é ida e volta)
+  const t = r.resultado === 'Em andamento' && V.tipo !== 'multi' && VG.semRota(V) && !dt.ida && !V.pax ? '' : V.tipo;
   // origem e destino sempre no código IATA: digita a cidade, escolhe e fica o código (o nome da cidade aparece embaixo)
   const aero = 'data-aero="cod" autocomplete="off" maxlength="60" placeholder="Cidade ou código" style="text-transform:uppercase"';
   return `<div class="grupo">Viagem</div><input type="hidden" name="trecho" value="${esc(r.trecho || '')}">
@@ -6319,7 +6328,7 @@ function htmlViagemCard(r, V) {
     <div id="vgMulti" ${t === 'multi' ? '' : 'hidden'}><div class="fl" style="margin-bottom:4px"><span>Trechos</span></div><div id="vgTrechos"></div><button type="button" class="vg-mais" id="vgMais">+ Adicionar trecho</button></div>
     <div class="duas-col" id="vgDatas" ${t === 'multi' ? 'hidden' : ''}>${campo('data_viagem', 'Data de ida', dt.ida, 'date')}<div id="blVolta" ${t === 'ida' ? 'hidden' : ''}>${campo('data_volta', 'Data de volta', dt.volta, 'date')}</div></div>
     <div class="sub" id="vgDur" style="margin:-2px 0 8px"></div>
-    <div class="vg-2"><label class="fl"><span>Passageiros</span><div class="vg-pax"><button type="button" data-vgpax="-1" aria-label="Um passageiro a menos">−</button><input name="vg_pax" type="number" min="1" max="99" inputmode="numeric" value="${esc(V.pax || '')}" placeholder="Quantos"><button type="button" data-vgpax="1" aria-label="Um passageiro a mais">+</button></div></label>
+    <div class="vg-2" id="vgPaxBag"><label class="fl"><span>Passageiros</span><div class="vg-pax"><button type="button" data-vgpax="-1" aria-label="Um passageiro a menos">−</button><input name="vg_pax" type="number" min="1" max="99" inputmode="numeric" value="${esc(V.pax || '')}" placeholder="Quantos"><button type="button" data-vgpax="1" aria-label="Um passageiro a mais">+</button></div></label>
       <div class="fl"><span>Bagagem despachada</span><div class="chips vg-bag" id="vgBag">${VG.BAGAGEM.map(([v, l]) => `<button type="button" data-vgbag="${v}" class="${V.bagagem === v ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
     <div id="vgNomes"></div>
     <label class="fl" hidden><span>Nomes de quem viaja</span><input type="hidden" name="vg_nomes" value="${esc(JSON.stringify(V.nomes || []))}"></label>
@@ -6731,7 +6740,7 @@ function telaFormReuniao(P) {
   // serviços, diagnóstico e cotação leem daqui; o "trecho" do card é montado sozinho, só quando a origem, o destino ou os trechos mudam
   if ($('segIV')) {
     VG.preparar();
-    const fe = f.elements, tipoAt = () => ({ so: 'ida', multi: 'multi' }[$('segIV').querySelector('.on').dataset.iv] || 'iv');
+    const fe = f.elements, tipoAt = () => { const o = $('segIV').querySelector('.on'); return o ? ({ so: 'ida', multi: 'multi' }[o.dataset.iv] || 'iv') : 'iv'; };
     let TR = (V0.trechos || []).map(t => ({ ...t })), mexeuTrecho = false, vgAnt = null;
     fe.vg_origem._cod = V0.origem_cod || ''; fe.vg_destino._cod = V0.destino_cod || '';
     f._vgAtual = () => ({ origem: fe.vg_origem.value, origem_cod: fe.vg_origem._cod || '', destino: fe.vg_destino.value, destino_cod: fe.vg_destino._cod || '', tipo: tipoAt(),
@@ -6780,8 +6789,23 @@ function telaFormReuniao(P) {
       if (f._vgMudou) f._vgMudou(v);
       // serviços: o que ainda está igual ao que o card tinha acompanha o card; o que o vendedor mudou no serviço fica
       const novo = vgServ(); if (EDIT && EDIT.seguirCard && vgAnt) EDIT.seguirCard(vgAnt); vgAnt = novo;
+      seqVg();
     };
     f._vgSincroniza = sincroniza;
+    // as datas do card mudaram por fora (serviços de um card sem passagem): a próxima mudança da viagem compara com elas
+    f._vgRebase = () => { vgAnt = vgServ(); };
+    // fase 9 (30/12/2026): antes do Fechou, a passagem pergunta em sequência: o tipo, a rota, as datas, os passageiros e a bagagem.
+    // A próxima pergunta aparece quando a anterior tem resposta; no card já preenchido, tudo fica à vista.
+    function seqVg() {
+      if (r.resultado !== 'Em andamento') return;
+      const tem = !!$('segIV').querySelector('.on'), t = tipoAt(), v = f._vgAtual();
+      const rota = t === 'multi' ? TR.some(x => x.o && x.d) : !!(String(v.origem || '').trim() && String(v.destino || '').trim());
+      const datas = t === 'multi' ? rota : !!v.ida, pax = +v.pax > 0;
+      const passo = (el, ok) => { if (el) el.classList.toggle('vg-espera', !ok); };
+      passo($('vgSimples'), tem); passo($('vgMulti'), tem); passo($('vgDatas'), tem && rota); passo($('vgDur'), tem && rota);
+      passo($('vgPaxBag'), tem && rota && datas); passo($('vgNomes'), tem && rota && datas && pax);
+    }
+    P.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('.cb[data-cb="viagem"]')) seqVg(); });
     // a sugestão de aeroporto escolhida guarda também o código (o campo mostra a cidade)
     f.addEventListener('pointerdown', (e) => { const b = e.target.closest('.aero-sug button'); if (!b) return; const i = b.closest('label') && b.closest('label').querySelector('input[data-aero]'); const c = b.querySelector('b'); if (i && c) i._codEscolhido = c.textContent.trim(); }, true);
     ['vg_origem', 'vg_destino'].forEach(k => fe[k].addEventListener('input', (e) => { const i = e.target; i._cod = i._aeroAplicando && i._codEscolhido ? i._codEscolhido : VG.codDe(i.value); i._codEscolhido = ''; mexeuTrecho = true; }));
@@ -6811,7 +6835,7 @@ function telaFormReuniao(P) {
     $('vgBag').querySelectorAll('[data-vgbag]').forEach(b => b.onclick = () => { const v = fe.vg_bag.value === b.dataset.vgbag ? '' : b.dataset.vgbag; fe.vg_bag.value = v; $('vgBag').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.vgbag === v)); sincroniza(); });
     $('segIV').querySelectorAll('button').forEach(b => b.onclick = () => {
       const antes = tipoAt(); $('segIV').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-      const t = tipoAt(); if (t === antes) return;
+      const t = tipoAt(); if (t === antes) { seqVg(); return; }
       // virou multitrecho: os trechos começam pelo que já estava em origem, destino e datas
       if (t === 'multi' && !TR.some(x => x.o || x.d)) { const o = VG.codDe(fe.vg_origem.value, fe.vg_origem._cod), d = VG.codDe(fe.vg_destino.value, fe.vg_destino._cod);
         TR = [{ o, d, data: fe.data_viagem.value }, { o: d, d: o, data: antes === 'iv' ? fe.data_volta.value : '' }]; }
@@ -6851,7 +6875,7 @@ function telaFormReuniao(P) {
       // retrato do card assim que termina de desenhar (com os padrões já preenchidos): é a base para saber se mudou
       setTimeout(() => { f._ultRasc = snap(); }, 0);
     }
-    const ctxI = { get cliente() { return f.elements.cliente ? f.elements.cliente.value : ''; }, get pessoaId() { return f.elements.pessoa_id ? f.elements.pessoa_id.value : ''; }, get vendaTotal() { return (F.venda_modo || 'total') === 'total' && IT.filter(x => !VENDA.ehCliente(x)).length > 1; }, get detalhes() { return true; }, get cotacao() { return f.elements.etapa.value !== 'Fechou'; }, get fechou() { return f.elements.etapa.value === 'Fechou'; }, get ida() { return f.elements.data_viagem ? f.elements.data_viagem.value : ''; }, get volta() { return f.elements.data_volta ? f.elements.data_volta.value : ''; }, get tipoPadrao() { const iv = $('segIV') && $('segIV').querySelector('.on').dataset.iv; return iv === 'so' ? 'ida' : iv === 'multi' ? 'multi' : 'iv'; }, get pax() { return f._vgAtual ? (+f.elements.vg_pax.value || null) : null; }, card: () => f._vgServ ? f._vgServ() : null };
+    const ctxI = { get cliente() { return f.elements.cliente ? f.elements.cliente.value : ''; }, get pessoaId() { return f.elements.pessoa_id ? f.elements.pessoa_id.value : ''; }, get vendaTotal() { return (F.venda_modo || 'total') === 'total' && IT.filter(x => !VENDA.ehCliente(x)).length > 1; }, get detalhes() { return true; }, get cotacao() { return f.elements.etapa.value !== 'Fechou'; }, get fechou() { return f.elements.etapa.value === 'Fechou'; }, get ida() { return f.elements.data_viagem ? f.elements.data_viagem.value : ''; }, get volta() { return f.elements.data_volta ? f.elements.data_volta.value : ''; }, get tipoPadrao() { const o = $('segIV') && $('segIV').querySelector('.on'), iv = o ? o.dataset.iv : ''; return iv === 'so' ? 'ida' : iv === 'multi' ? 'multi' : 'iv'; }, get pax() { return f._vgAtual ? (+f.elements.vg_pax.value || null) : null; }, card: () => f._vgServ ? f._vgServ() : null };
     // venda já lançada: guarda como cada serviço está na planilha, para mandar só o que for corrigido aqui
     if (!nova) VENDA.garantirRetrato(XV, base, IT, F);
     EDIT = VENDA.editorItens(XV, $('reItens'), IT, ctxI, (t) => { if (t.v && f.elements.valor_estimado) f.elements.valor_estimado.value = t.v; if (FECH) FECH.desenha(); rotFech(); });
@@ -6898,9 +6922,104 @@ function telaFormReuniao(P) {
         IT.splice(k, 1);
       } else IT.push({ produto: b.dataset.p, custo: null, venda: null });
       marcar(); EDIT.desenha(); if (f._reunVis) f._reunVis(); if (f._ratear) f._ratear();
+      if (f._pedRedesenha && !b.closest('#cbPedido')) f._pedRedesenha();
     });
     marcar();
     f._itens = () => IT;
+    montarPedido();
+    // fase 9 (30/12/2026): "O que o cliente quer?" no alto do Entender. Primeiro o tipo (os mesmos chips do Cotar, pela mesma rotina),
+    // depois só as perguntas de cada tipo marcado, uma depois da outra. A passagem usa o bloco Viagem; os outros gravam no próprio
+    // serviço (nome, destino, datas e quantas pessoas), os campos que o Cotar, o cotador e o Fechou já leem.
+    function montarPedido() {
+      const pnE = CB && !G && !nova && base.resultado === 'Em andamento' ? P.querySelector('.cb-painel[data-painel="entender"]') : null;
+      if (!pnE) return;
+      const PED = [['Passagens', 'Passagem'], ['Hotelaria', 'Hotel'], ['Seguro viagem', 'Seguro'], ['Aluguel de carro', 'Carro'], ['Transfer', 'Transfer'], ['Passeios e ingressos', 'Passeios'], ['Roteiro', 'Roteiro'], ['Trem', 'Trem'], ['Ônibus', 'Ônibus'], ['Outro', 'Outro']];
+      const curto = (p) => (PED.find(([v]) => v === p) || [])[1] || rotProd(p);
+      const PERG = {
+        hotel: [[['destino', 'Cidade', 't'], ['nome', 'Hotel (se já souber)', 't']], [['data_ida', 'Entrada', 'd']], [['data_volta', 'Saída', 'd']], [['passageiros', 'Hóspedes', 'n']]],
+        seguro: [[['destino', 'Destino', 't']], [['data_ida', 'De', 'd']], [['data_volta', 'Até', 'd']], [['passageiros', 'Quantas pessoas', 'n']]],
+        carro: [[['destino', 'Cidade da retirada', 't']], [['data_ida', 'Retirada', 'd']], [['data_volta', 'Devolução', 'd']]],
+        roteiro: [[['destino', 'Destino', 't']], [['data_ida', 'De', 'd']], [['data_volta', 'Até', 'd']]],
+        outro: [[['nome', 'O que é', 't']], [['data_ida', 'Data', 'd']]]
+      };
+      const tipoDe = (x) => VENDA.ehHotel(x) ? 'hotel' : x.produto === 'Seguro viagem' ? 'seguro' : x.produto === 'Aluguel de carro' ? 'carro' : x.produto === 'Roteiro' ? 'roteiro' : 'outro';
+      // quanto tempo: noites no hotel, diárias no carro, dias (contando o primeiro e o último) no seguro e no roteiro
+      const conta = (x) => { const n = VG.dias(x.data_ida, x.data_volta); if (n == null || n < 0) return ''; const t = tipoDe(x);
+        if (t === 'hotel') return n === 1 ? '1 noite' : n + ' noites'; if (t === 'carro') return n === 1 ? '1 diária' : n + ' diárias';
+        if (t === 'seguro' || t === 'roteiro') return (n + 1) + ' dias'; return ''; };
+      const tem = (v) => v !== null && v !== undefined && String(v).trim() !== '';
+      const box = document.createElement('section'); box.className = 'ped'; box.id = 'cbPedido'; pnE.prepend(box);
+      const cbV = P.querySelector('.cb[data-cb="viagem"]'), sP = P.querySelector('.cbf-s[data-cbs="passagem"]'), sQ = P.querySelector('.cbf-s[data-cbs="quem"]'), sO = P.querySelector('.cbf-s[data-cbs="outros"]');
+      if (sO) sO.hidden = true;
+      const semPassagem = () => !IT.some(x => !x.cancelado_em && VENDA.ehVoo(x));
+      f._semPassagem = semPassagem;
+      // card sem passagem: as datas e o destino da viagem do card vêm dos serviços (Hoje, Viajar e o calendário continuam mostrando a viagem)
+      let trAuto = null;
+      const datasDoCard = () => {
+        const fe = f.elements; if (!semPassagem() || !fe.data_viagem) return;
+        const L = IT.filter(x => !x.cancelado_em && !VENDA.ehVoo(x));
+        const idas = L.map(x => x.data_ida).filter(Boolean).sort(), voltas = L.map(x => x.data_volta).filter(Boolean).sort();
+        const ida = idas[0] || '', volta = voltas.length && voltas[voltas.length - 1] > ida ? voltas[voltas.length - 1] : '';
+        if (fe.data_viagem.value !== ida) fe.data_viagem.value = ida;
+        if (fe.data_volta.value !== volta) fe.data_volta.value = volta;
+        const dest = String((L.find(x => tem(x.destino)) || {}).destino || '').trim();
+        if (fe.trecho && dest && (!fe.trecho.value || fe.trecho.value === trAuto)) { fe.trecho.value = dest; trAuto = dest; }
+        if (f._vgRebase) f._vgRebase();
+      };
+      const htmlBloco = (x, k, n) => {
+        const P0 = PERG[tipoDe(x)], trava = VENDA.enviado(x);
+        const campo = ([c, rot, tp]) => {
+          const v = x[c] ?? '', min = c === 'data_volta' && x.data_ida ? ` min="${esc(x.data_ida)}"` : '';
+          const at = tp === 'd' ? `type="date"${min}` : tp === 'n' ? 'type="number" min="1" max="99" inputmode="numeric" placeholder="Quantas"' : 'type="text" autocomplete="off"';
+          return `<label class="fl"><span>${esc(rot)}</span><input data-pq="${k}|${c}" ${at} value="${esc(v)}" ${trava ? 'disabled' : ''}></label>`;
+        };
+        return `<div class="ped-b" data-pk="${k}"><div class="ped-t">${esc(curto(x.produto))}${n > 1 ? ' ' + n : ''}</div>${P0.map((st, j) => `<div class="ped-p" data-pp="${j}">${st.length > 1 ? `<div class="duas-col">${st.map(campo).join('')}</div>` : campo(st[0])}${st.some(([c]) => c === 'data_volta') ? '<div class="sub ped-c" data-pc="1"></div>' : ''}</div>`).join('')}</div>`;
+      };
+      // a próxima pergunta aparece quando a anterior tem resposta
+      const vis = () => box.querySelectorAll('.ped-b').forEach(b => {
+        const x = IT[+b.dataset.pk]; if (!x) return; const P0 = PERG[tipoDe(x)]; let ok = true;
+        b.querySelectorAll('.ped-p').forEach((el, j) => { el.hidden = !ok; ok = ok && P0[j].some(([c]) => tem(x[c])); });
+        const c = b.querySelector('[data-pc]'); if (c) c.textContent = conta(x);
+      });
+      const desenha = () => {
+        const on = (p) => IT.some(x => !x.cancelado_em && x.produto === p), cont = {};
+        const outros = IT.map((x, k) => ({ x, k })).filter(({ x }) => !x.cancelado_em && !VENDA.ehVoo(x) && x.produto !== 'Taxa de Planejamento')
+          .sort((a, b) => (PED.findIndex(([v]) => v === a.x.produto) + 99) % 99 - (PED.findIndex(([v]) => v === b.x.produto) + 99) % 99 || a.k - b.k);
+        const tot = {}; outros.forEach(({ x }) => { tot[x.produto] = (tot[x.produto] || 0) + 1; });
+        box.innerHTML = `<div class="cbf-rot">O que o cliente quer?</div><div class="chips ped-chips">${PED.map(([v, t]) => `<button type="button" data-ped="${esc(v)}" class="${on(v) ? 'on' : ''}" aria-pressed="${on(v)}">${esc(t)}</button>`).join('')}</div>
+          ${IT.some(x => !x.cancelado_em) ? '' : '<div class="sub" style="margin:4px 0 0">Toque no que o cliente pediu. As perguntas de cada um aparecem embaixo.</div>'}
+          <div class="ped-vg"></div>${outros.map(({ x, k }) => { cont[x.produto] = (cont[x.produto] || 0) + 1; return htmlBloco(x, k, tot[x.produto] > 1 ? cont[x.produto] : 1); }).join('')}`;
+        // passagem: o bloco Viagem entra aqui, logo depois dos chips, e só aparece com Passagem marcada
+        const sem = semPassagem();
+        if (cbV) { box.querySelector('.ped-vg').appendChild(cbV); cbV.hidden = sem;
+          if (!sem && VG.semRota(f._vgAtual ? f._vgAtual() : {}) && !cbV.classList.contains('aberto')) { const e = cbV.querySelector('.cb-ed'); if (e) e.click(); } }
+        if (sP) sP.hidden = sem || !sP.querySelector('.cbf-tr'); if (sQ) sQ.hidden = sem;
+        box.querySelectorAll('[data-ped]').forEach(b => b.onclick = async () => {
+          const alvo = $('reProd') && $('reProd').querySelector(`button[data-p="${CSS.escape(b.dataset.ped)}"]`); if (!alvo || !alvo.onclick) return;
+          await alvo.onclick(); datasDoCard(); desenha();
+          const nv = box.querySelector(`.ped-b:last-of-type input:not([disabled])`); if (on(b.dataset.ped) && b.dataset.ped !== 'Passagens' && nv) nv.focus({ preventScroll: true });
+          if (XV.rascunho) XV.rascunho();
+        });
+        vis();
+      };
+      box.addEventListener('input', (e) => {
+        const i = e.target.closest('[data-pq]'); if (!i) return; const [k, c] = i.dataset.pq.split('|'), x = IT[+k]; if (!x || VENDA.enviado(x)) return;
+        x[c] = c === 'passageiros' ? (+i.value > 0 ? Math.min(99, Math.round(+i.value)) : null) : i.type === 'date' ? (i.value || null) : i.value;
+        if (c === 'data_ida') { const v = box.querySelector(`[data-pq="${k}|data_volta"]`); if (v) v.min = i.value || ''; }
+        vis();
+      });
+      // ao sair do campo: o Cotar mostra o mesmo serviço já preenchido, e o card sem passagem acerta as datas da viagem
+      box.addEventListener('change', (e) => {
+        const i = e.target.closest('[data-pq]'); if (!i) return; const x = IT[+i.dataset.pq.split('|')[0]];
+        if (x && x.data_ida && x.data_volta && x.data_volta < x.data_ida) { x.data_volta = null; i.value = ''; aviso('A saída não pode ser antes da entrada.'); }
+        datasDoCard(); if (EDIT) EDIT.desenha(); vis();
+        // a próxima pergunta que apareceu recebe o foco
+        const b = i.closest('.ped-b'), nx = b && [...b.querySelectorAll('.ped-p:not([hidden]) input:not([disabled])')].find(el => !String(el.value).trim() && el !== i);
+        if (nx && i.value) setTimeout(() => nx.focus({ preventScroll: true }), 30);
+      });
+      f._pedRedesenha = () => { if (!box.contains(document.activeElement)) desenha(); };
+      desenha();
+    }
     // valor da venda pela cotação rápida ligada ao card: a escolhida no Fechou ou a mais recente
     // cotação de onde vem o valor: a escolhida no Fechou ou a última enviada (qualquer modelo)
     const cotFech = () => { const L = (CDADOS || []).filter(c => c.dados); const c = (SEL && L.find(c => SEL.startsWith(c.id + '|'))) || L[0] || null; return c ? { c, k: SEL && SEL.startsWith(c.id + '|') ? +SEL.split('|')[1] || 0 : 0 } : null; };
@@ -7081,8 +7200,9 @@ function telaFormReuniao(P) {
     const n2 = (x) => x === '' ? null : Number(x.replace(',', '.'));
     if (!g('cliente')) { $('msgRe').textContent = 'Informe o cliente.'; return; }
     if (f._vgSincroniza) f._vgSincroniza();
-    const soIda = $('segIV') && $('segIV').querySelector('.on').dataset.iv === 'so', multiTr = $('segIV') && $('segIV').querySelector('.on').dataset.iv === 'multi';
-    if ($('segIV') && !soIda && !multiTr && g('data_viagem') && !g('data_volta')) { $('msgRe').textContent = 'Informe a data de volta ou marque Somente ida.'; f.elements.data_volta.focus(); return; }
+    const ivOn = $('segIV') && $('segIV').querySelector('.on'), soIda = !!ivOn && ivOn.dataset.iv === 'so', multiTr = !!ivOn && ivOn.dataset.iv === 'multi';
+    // sem passagem no card (só hotel, seguro...), a data de volta é a do último serviço e pode faltar
+    if ($('segIV') && !soIda && !multiTr && !(f._semPassagem && f._semPassagem()) && g('data_viagem') && !g('data_volta')) { $('msgRe').textContent = 'Informe a data de volta ou marque Somente ida.'; f.elements.data_volta.focus(); return; }
     if (g('data_volta') && g('data_viagem') && g('data_volta') < g('data_viagem')) { $('msgRe').textContent = 'A volta não pode ser antes da ida.'; f.elements.data_volta.focus(); return; }
     const IT = f._itens ? f._itens() : null;
     if (IT && !IT.length) { $('msgRe').textContent = 'Marque pelo menos um produto.'; return; }
