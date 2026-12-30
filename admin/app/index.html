@@ -389,6 +389,13 @@ body.ac-com-barra #pagina{padding-bottom:150px}
 .ped-t{font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--verde);margin-bottom:6px}
 .ped-c{margin:-4px 0 8px}
 .vg-espera{display:none!important}
+.ped-hot{margin:-2px 0 10px}
+.ped-hot:empty{display:none}
+.ped-lk{background:none;border:0;padding:6px 0;min-height:44px;color:var(--verde);text-decoration:underline;font:inherit;font-size:16px;cursor:pointer;text-align:left;display:block}
+.ped-ht{font-weight:600;color:var(--tinta);margin:4px 0 6px}
+.ped-op{display:block;width:100%;text-align:left;background:var(--branco);border:1px solid var(--linha);border-radius:12px;padding:10px 12px;margin:0 0 6px;font:inherit;font-size:16px;color:var(--tinta);cursor:pointer;min-height:48px}
+.ped-op b{display:block;font-weight:500}
+.ped-op small{display:block;font-size:16px;color:var(--tinta-2);margin-top:2px}
 .fch-bl{background:var(--branco);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;margin:12px 0}
 /* fase 4: voos com o botão de check-in (tela da emissão e passo Viajar) */
 .ck-voos h2{margin-bottom:6px}
@@ -6973,7 +6980,41 @@ function telaFormReuniao(P) {
           const at = tp === 'd' ? `type="date"${min}` : tp === 'n' ? 'type="number" min="1" max="99" inputmode="numeric" placeholder="Quantas"' : 'type="text" autocomplete="off"';
           return `<label class="fl"><span>${esc(rot)}</span><input data-pq="${k}|${c}" ${at} value="${esc(v)}" ${trava ? 'disabled' : ''}></label>`;
         };
-        return `<div class="ped-b" data-pk="${k}"><div class="ped-t">${esc(curto(x.produto))}${n > 1 ? ' ' + n : ''}</div>${P0.map((st, j) => `<div class="ped-p" data-pp="${j}">${st.length > 1 ? `<div class="duas-col">${st.map(campo).join('')}</div>` : campo(st[0])}${st.some(([c]) => c === 'data_volta') ? '<div class="sub ped-c" data-pc="1"></div>' : ''}</div>`).join('')}</div>`;
+        return `<div class="ped-b" data-pk="${k}"><div class="ped-t">${esc(curto(x.produto))}${n > 1 ? ' ' + n : ''}</div>${P0.map((st, j) => `<div class="ped-p" data-pp="${j}">${st.map(campo).join('')}${st.some(([c]) => c === 'data_volta') ? '<div class="sub ped-c" data-pc="1"></div>' : ''}${j === 0 && tipoDe(x) === 'hotel' && !trava ? `<div class="ped-hot" data-ph="${k}">${htmlHotIdle(x, k)}</div>` : ''}</div>`).join('')}</div>`;
+      };
+      // hotel: a cidade (e o nome, se já souber) buscam opções na nossa base de fornecedores e no Google (função google-lugar, a mesma
+      // de Fornecedores). Tocar numa opção põe o nome no serviço. A busca vai uma vez, ao sair do campo ou num toque (cada busca conta na cota do Google).
+      const nrmH = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      const cidadeH = (x) => String(x.destino || '').trim(), nomeH = (x) => String(x.nome || '').trim();
+      function htmlHotIdle(x, k) {
+        const c = cidadeH(x), n = nomeH(x), b = [];
+        if (c && !n) b.push(`<button type="button" class="ped-lk" data-phc="${k}">Ver hotéis em ${esc(c)}</button>`);
+        if (n) b.push(`<button type="button" class="ped-lk" data-phn="${k}">Buscar “${esc(n)}”${c ? ' em ' + esc(c) : ''} no Google</button>`);
+        return b.join('');
+      }
+      const CACHE_H = new Map();
+      const buscaHot = async (k, porNome) => {
+        const x = IT[k], el = box.querySelector(`[data-ph="${k}"]`); if (!x || !el) return;
+        const c = cidadeH(x), n = porNome ? nomeH(x) : ''; if (!c && !n) { el.innerHTML = ''; return; }
+        const base = (FORN.lista ? FORN.lista() : []).filter(f => f.tipo === 'hotel' && f.nome && (n ? nrmH(f.nome).includes(nrmH(n)) : c && f.cidade && (nrmH(f.cidade).includes(nrmH(c)) || nrmH(c).includes(nrmH(f.cidade)))))
+          .map(f => ({ nome: f.nome, endereco: f.google_endereco || f.cidade || '', nota: f.google_nota, nossa: true }));
+        const tit = n ? `Resultados para “${esc(n)}”` : `Hotéis em ${esc(c)}`;
+        const mostra = (G0, erro) => {
+          if (!document.body.contains(el)) return;
+          const vistos = new Set(base.map(o => nrmH(o.nome))), L = base.concat((G0 || []).filter(o => o.status !== 'CLOSED_PERMANENTLY' && !vistos.has(nrmH(o.nome))));
+          el.innerHTML = `<div class="ped-ht">${tit}</div>${L.map((o, i) => `<button type="button" class="ped-op" data-pho="${k}|${i}"><b>${esc(o.nome)}</b><small>${[o.nossa ? 'Da nossa base' : '', o.nota ? String(o.nota).replace('.', ',') + ' ★' + (o.avaliacoes ? ' (' + o.avaliacoes + ')' : '') : '', o.endereco || ''].filter(Boolean).map(esc).join(' · ')}</small></button>`).join('')}
+            ${erro ? `<div class="sub" style="margin:6px 0 0">Não deu para buscar no Google: ${esc(erro)}</div>` : G0 === null ? '<div class="sub" style="margin:6px 0 0">Buscando no Google...</div>' : !L.length ? '<div class="sub" style="margin:6px 0 0">Nenhum hotel encontrado. Confira a cidade ou digite o nome do hotel.</div>' : ''}
+            ${G0 !== null ? '<div class="sub" style="margin:6px 0 0">Não achou? Digite o nome do hotel no campo acima.</div>' : ''}`;
+          el._ops = L;
+        };
+        const texto = n ? [n, c].filter(Boolean).join(' ') : 'hotéis em ' + c, ch = nrmH(texto);
+        // a mesma busca já feita (ou ainda a caminho) não vai de novo ao Google
+        if (!CACHE_H.has(ch)) { mostra(null); CACHE_H.set(ch, (async () => {
+          try { const { data, error } = await sb.functions.invoke('google-lugar', { body: { acao: 'buscar', texto, nome: n || undefined, tipo: 'hotel' } });
+            if (data && data.ok) return { G0: data.lugares || [] }; return { G0: [], erro: (data && data.erro) || (error && error.message) || 'sem resposta' }; }
+          catch (e) { return { G0: [], erro: e.message }; } })()); }
+        const z = await CACHE_H.get(ch); if (z.erro) CACHE_H.delete(ch);
+        mostra(z.G0, limparTec(z.erro || ''));
       };
       // a próxima pergunta aparece quando a anterior tem resposta
       const vis = () => box.querySelectorAll('.ped-b').forEach(b => {
@@ -7002,15 +7043,26 @@ function telaFormReuniao(P) {
         });
         vis();
       };
+      box.addEventListener('click', (e) => {
+        const bc = e.target.closest('[data-phc],[data-phn]'); if (bc) { buscaHot(+(bc.dataset.phc ?? bc.dataset.phn), bc.dataset.phn != null); return; }
+        const bo = e.target.closest('[data-pho]'); if (!bo) return;
+        const [k, i] = bo.dataset.pho.split('|').map(Number), x = IT[k], el = box.querySelector(`[data-ph="${k}"]`), o = el && el._ops && el._ops[i]; if (!x || !o) return;
+        x.nome = o.nome; const inp = box.querySelector(`[data-pq="${k}|nome"]`); if (inp) inp.value = o.nome;
+        el.innerHTML = `<div class="sub" style="margin:0">Hotel escolhido: <b>${esc(o.nome)}</b>${o.endereco ? ' · ' + esc(o.endereco) : ''}</div>`;
+        datasDoCard(); if (EDIT) EDIT.desenha(); vis(); if (XV.rascunho) XV.rascunho();
+        const nx = box.querySelector(`[data-pq="${k}|data_ida"]`); if (nx && !nx.value) setTimeout(() => nx.focus({ preventScroll: true }), 30);
+      });
       box.addEventListener('input', (e) => {
         const i = e.target.closest('[data-pq]'); if (!i) return; const [k, c] = i.dataset.pq.split('|'), x = IT[+k]; if (!x || VENDA.enviado(x)) return;
         x[c] = c === 'passageiros' ? (+i.value > 0 ? Math.min(99, Math.round(+i.value)) : null) : i.type === 'date' ? (i.value || null) : i.value;
         if (c === 'data_ida') { const v = box.querySelector(`[data-pq="${k}|data_volta"]`); if (v) v.min = i.value || ''; }
+        if ((c === 'destino' || c === 'nome') && tipoDe(x) === 'hotel') { const h = box.querySelector(`[data-ph="${k}"]`); if (h) h.innerHTML = htmlHotIdle(x, +k); }
         vis();
       });
       // ao sair do campo: o Cotar mostra o mesmo serviço já preenchido, e o card sem passagem acerta as datas da viagem
       box.addEventListener('change', (e) => {
         const i = e.target.closest('[data-pq]'); if (!i) return; const x = IT[+i.dataset.pq.split('|')[0]];
+        if (x && tipoDe(x) === 'hotel' && i.dataset.pq.endsWith('|destino') && cidadeH(x) && !nomeH(x)) buscaHot(+i.dataset.pq.split('|')[0], false);
         if (x && x.data_ida && x.data_volta && x.data_volta < x.data_ida) { x.data_volta = null; i.value = ''; aviso('A saída não pode ser antes da entrada.'); }
         datasDoCard(); if (EDIT) EDIT.desenha(); vis();
         // a próxima pergunta que apareceu recebe o foco
