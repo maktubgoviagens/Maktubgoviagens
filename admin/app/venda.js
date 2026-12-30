@@ -1030,6 +1030,8 @@ async function conferirPelaLeitura(X, F, id, desenha) {
   desenha(); if (X.rascunho) X.rascunho(true);
   X.aviso('Comprovante conferido pela leitura: valor, recebedor e data batem.');
 }
+// valor digitado como 16.200 (ponto de milhar, sem vírgula) vale 16 mil, não 16,20
+const numMil = (v) => { v = String(v ?? '').trim(); if (!v) return null; if (!v.includes(',') && /^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ''); else if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.'); return isNaN(+v) ? null : +v; };
 export function editorFechamento(X, el, F, ctx) {
   const pixGuardado = () => { try { return localStorage.getItem('mk_pix') || ''; } catch (_) { return ''; } };
   // no cartão o cliente paga o total da maquininha, mas a venda (o que vai para a planilha) é sempre o que entra na conta
@@ -1083,6 +1085,12 @@ export function editorFechamento(X, el, F, ctx) {
     F.ip_links = Array.isArray(data.links) ? data.links : [{ url: data.url, cobranca: data.cobranca, valor: v }];
     X.aviso(F.ip_links.length > 1 ? `Os ${F.ip_links.length} links foram gerados. Agora é só enviar ao cliente.` : 'Link gerado. Agora é só enviar ao cliente.'); desenha(); if (X.rascunho) X.rascunho(true);
   };
+  // venda da Maktub para cliente da Gestão: quanto o mesmo serviço custaria sem a Maktub. A diferença para o valor da venda
+  // entra sozinha como economia na ficha da Gestão e no painel do cliente (index.html, syncEcoVenda). Custo, comissão e planilha não mudam.
+  const txtEco = (nome, v) => { const sem = +F.eco_sem || 0, e = Math.round((sem - v) * 100) / 100;
+    return !sem ? 'Opcional. Com ele, a economia entra sozinha na ficha da Gestão e no painel do cliente.' : e > 0 ? `Economia para ${X.esc(nome)}: <b>${X.brl2(e)}</b>. Entra sozinha na ficha da Gestão e no painel do cliente.` : 'Precisa ser maior que o valor da venda para contar como economia.'; };
+  const htmlEco = (t) => { const nome = ctx.gestao && ctx.gestao(); if (!nome) return '';
+    return `<div class="fch-eco"><div class="sub" style="margin:0 0 4px"><b>Cliente da Gestão</b></div><label class="fl"><span>Quanto custaria sem a Maktub (R$)</span><input id="fEco" inputmode="decimal" value="${X.esc(F.eco_sem || '')}" placeholder="0,00"></label><div class="sub" id="fEcoTxt" style="margin:-4px 0 6px">${txtEco(nome, t.v)}</div></div>`; };
   const desenha = () => {
     const t = ctx.total();
     const cartao = F.forma === 'cartao', misto = F.forma === 'pix_cartao', lq = liq(), C = combo();
@@ -1097,6 +1105,7 @@ export function editorFechamento(X, el, F, ctx) {
       <div class="sub" id="fCartaoInfo" style="margin:0 0 6px">${F.parcelas && +F.bruto ? `${F.parcelas}x de ${X.brl2(F.bruto / F.parcelas)}. Taxa da maquininha ${pct(F.taxa_pct)}%: ${X.brl2(F.bruto - lq)}.` : 'Com as parcelas e o total, o app calcula o que entra na conta.'}</div>
       <label class="fl"><span>Link de pagamento do cartão</span><input id="fLink" inputmode="url" value="${X.esc(F.link || '')}" placeholder="Cole o link gerado"></label>${htmlIP()}` : F.forma === 'pix' ? `<label class="fl"><span>Dados do Pix para o cliente</span><input id="fPix" value="${X.esc(F.pix || pixGuardado())}" placeholder="Chave Pix e nome do recebedor"></label>` : ''}
       <div class="lin" style="margin-top:6px"><span>Entra na conta (vai para a planilha)</span><b>${X.brl2(t.v)}</b></div>
+      ${htmlEco(t)}
       ${F.forma ? `<button type="button" class="zap" id="fEnviar" style="width:100%;margin-top:8px">${F.enviado_em ? 'Enviar de novo ao cliente' : 'Enviar o pagamento ao cliente'}</button>${F.enviado_em ? `<div class="sub">Enviado em ${new Date(F.enviado_em).toLocaleDateString('pt-BR')}.</div>` : ''}` : ''}
       <div class="emchk" style="margin:10px 0 4px;border-top:1px solid var(--linha)"><button type="button" id="fComp" class="${F.comprovante ? 'ok' : ''}"><span class="cx">${F.comprovante ? '✓' : '+'}</span><span>${F.comprovante ? 'Comprovante anexado (tocar para ver)' : 'Anexar comprovante de pagamento'}</span></button>${F.comprovante ? '<button type="button" id="fCompT" style="font-size:16px;text-decoration:underline;color:var(--tinta-2)">trocar</button>' : '<button type="button" id="fCompC"><span class="cx">⎘</span><span>Colar print</span></button>'}</div>
       ${htmlMaisComp(X, F, 'fm')}
@@ -1125,6 +1134,7 @@ export function editorFechamento(X, el, F, ctx) {
     const fb = el.querySelector('#fBruto'); if (fb) { fb.oninput = () => { const v = String(fb.value).trim(); F.bruto = v ? Number(v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v) || null : null; F.bruto_manual = !!F.bruto; }; fb.onchange = () => ajusta(); }
     const liga = (id, k) => { const e = el.querySelector('#' + id); if (e) e.oninput = () => { F[k] = e.value.trim(); }; };
     liga('fLink', 'link'); liga('fPix', 'pix');
+    const fe = el.querySelector('#fEco'); if (fe) fe.oninput = () => { F.eco_sem = numMil(fe.value); const e = el.querySelector('#fEcoTxt'); if (e) e.innerHTML = txtEco(ctx.gestao(), ctx.total().v); };
     const gi = el.querySelector('#fIP'); if (gi) gi.onclick = () => gerarIP(gi);
     const i2 = el.querySelector('#fIP2'); if (i2) i2.onchange = () => { F.ip_dois = i2.checked; desenha(); };
     if (F.ip_dois && !misto) ligarCartoes(el, cartoesF(), () => +ctx.total().v || 0, 'fipc', X.brl2, desenha);

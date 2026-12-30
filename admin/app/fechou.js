@@ -14,6 +14,8 @@ const up = (t) => String(t || '').trim().toUpperCase();
 // X: { esc, brl2, aviso, fornecedores(), V (venda.js), COT (cotador.js) }
 // o: { card, IT, F, cot: { dados, k } | null, cots: { L, ops, esc } (cotador.js, cotacoesDoCard) | null,
 //      sel: 'id|k' da opção aplicada | null, aplicada: a cotação já preencheu os serviços, aoTrocar(sel): outra opção foi aplicada aqui }
+// valor digitado como 16.200 (ponto de milhar, sem vírgula) vale 16 mil, não 16,20
+const numMil = (v) => { v = String(v ?? '').trim(); if (!v) return null; if (!v.includes(',') && /^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ''); else if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.'); return isNaN(+v) ? null : +v; };
 export function folhaFechar(X, o) {
   const { V, esc } = X, { IT, F } = o, card = o.card || {};
   const R = o.cots || { L: [], ops: [], esc: null };
@@ -95,7 +97,7 @@ export function folhaFechar(X, o) {
       return p.length ? `<div class="sub" style="margin:-2px 0 8px">Na cotação: ${p.join(' · ')}.${F.forma && F._formaCot ? ' A forma já veio marcada pela cotação.' : ''}</div>` : '';
     };
     function htmlPag() {
-      if (!pag.size && !pedeForma) return '';
+      if (!pag.size && !pedeForma && !o.gestao) return '';
       const cartao = F.forma === 'cartao', misto = F.forma === 'pix_cartao';
       const verParc = pag.has('parcelas') || (pedeForma && (cartao || misto));
       const verMisto = pag.has('pix_valor') || pag.has('cartao_liq') || (pedeForma && misto);
@@ -104,8 +106,12 @@ export function folhaFechar(X, o) {
         ${verMisto ? `<div class="duas-col">${inp('data-f="pix_valor" inputmode="decimal" placeholder="0,00"', 'Recebido no Pix (R$)', F.pix_valor)}${inp('data-f="cartao_liq" inputmode="decimal" placeholder="0,00"', 'Recebido do cartão (R$)', F.cartao_liq)}</div>` : ''}
         ${verParc ? `<div class="duas-col">${inp('data-f="parcelas" inputmode="numeric" placeholder="4"', 'Cartão em quantas vezes', F.parcelas)}<div></div></div>` : ''}
         ${pag.has('comprovante') ? `<div class="emchk fch-comp"><button type="button" data-comp="ver" class="${F.comprovante ? 'ok' : ''}"><span class="cx">${F.comprovante ? '✓' : '+'}</span><span>${F.comprovante ? 'Comprovante anexado' : 'Anexar comprovante'}</span></button>${F.comprovante ? '' : '<button type="button" data-comp="colar"><span class="cx">⎘</span><span>Colar print</span></button>'}</div>${V.htmlMaisComp(X, F, 'fm')}` : ''}
-        ${livres().length ? `<div class="lin fch-tot"><span>Entra na conta (vai para a planilha)</span><b>${X.brl2(totalVenda())}</b></div>` : ''}</div>`;
+        ${livres().length ? `<div class="lin fch-tot"><span>Entra na conta (vai para a planilha)</span><b>${X.brl2(totalVenda())}</b></div>` : ''}${htmlEco()}</div>`;
     }
+    // cliente da Gestão: quanto custaria sem a Maktub (a economia entra sozinha na ficha e no painel dele; index.html, syncEcoVenda)
+    const txtEco = () => { const sem = +F.eco_sem || 0, e = r2(sem - totalVenda());
+      return !sem ? 'Opcional. Com ele, a economia entra sozinha na ficha da Gestão e no painel do cliente.' : e > 0 ? `Economia para ${esc(o.gestao)}: <b>${X.brl2(e)}</b>. Entra sozinha na ficha da Gestão e no painel do cliente.` : 'Precisa ser maior que o valor da venda para contar como economia.'; };
+    const htmlEco = () => o.gestao && livres().length ? `<div class="fch-eco"><div class="fch-sec">Cliente da Gestão</div>${inp('data-feco inputmode="decimal" placeholder="0,00"', 'Quanto custaria sem a Maktub (R$)', F.eco_sem)}<div class="sub" id="fchEcoTxt" style="margin:-4px 0 0">${txtEco()}</div></div>` : '';
 
     // fase 4: a folha em passos. "serv" = valor, custo e onde comprou; "voo" = localizador, datas e horários
     const KSV = new Set(['localizador', 'voos']);
@@ -245,6 +251,7 @@ export function folhaFechar(X, o) {
     const conta = () => {
       sincGrupos(); caixa.querySelectorAll('[data-parte]').forEach(e => { e.textContent = parteTxt(IT[+e.dataset.parte]); });
       const t = caixa.querySelector('.fch-tot b'); if (t) t.textContent = X.brl2(totalVenda());
+      const et = caixa.querySelector('#fchEcoTxt'); if (et) et.innerHTML = txtEco();
       caixa.querySelectorAll('[data-custo]').forEach(e => { const x = IT[+e.dataset.custo], sug = x.custo_dia != null && x.custo_dia !== '' ? +x.custo_dia : null; e.textContent = [V.custoDe(x) ? 'Custo: ' + X.brl2(V.custoDe(x)) : '', sug ? 'Custo do dia na cotação: ' + X.brl2(sug) : ''].filter(Boolean).join(' · '); });
     };
     function liga() {
@@ -279,6 +286,7 @@ export function folhaFechar(X, o) {
           else x[k] = e.value.trim();
         };
       });
+      caixa.querySelectorAll('input[data-feco]').forEach(e => { e.oninput = () => { F.eco_sem = numMil(e.value); conta(); }; });
       caixa.querySelectorAll('input[data-ctot]').forEach(e => { e.onchange = () => { const v = nb(e.value); if (v) { aplicarTotal(v); conta(); } }; });
       caixa.querySelectorAll('input[data-f]').forEach(e => {
         e.oninput = () => { const k = e.dataset.f; if (k === 'parcelas') { const v = parseInt(e.value, 10); F.parcelas = v ? Math.min(Math.max(v, 1), 12) : null; } else F[k] = nb(e.value); };
