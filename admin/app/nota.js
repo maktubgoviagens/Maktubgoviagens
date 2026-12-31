@@ -162,10 +162,13 @@ function folha(e, pagoEm, ctx) {
         if (conferido) return fim(r.nota);
         if (r.modo === 'emitir') { conferido = true; ir.textContent = 'Emitir a nota'; }
         res.innerHTML = `<b>Dados aceitos.</b> Valor ${brl(r.total)}, dedução ${brl(r.deducao)}, base ${brl(r.base)}, competência ${br(d.competencia)}.${r.modo === 'emitir' ? ' Confira e toque em Emitir a nota.' : ' Foi só uma simulação: nenhuma nota saiu.'}`;
+        ir.scrollIntoView({ block: 'nearest' }); // o botão de emitir fica à vista
       } catch (x) { ocupado = false; if (conferido) { PEDIDO = null; await carregar(sb); } conferido = false; ir.textContent = 'Conferir'; res.innerHTML = `<span class="menos">${esc(x.message)}</span>`; }
       ir.disabled = false; [...f.elements].forEach(x => x.readOnly = false);
     };
     document.body.appendChild(el);
+    // com documento e nome completo já sugeridos, confere sozinha: a folha abre pronta para emitir
+    if (!(n && n.status === 'error') && [11, 14].includes(dig(s0.doc).length) && !nomeRuim(s0.nome, s0.doc) && f.elements.nome.value) f.requestSubmit();
   });
 }
 
@@ -185,21 +188,31 @@ function motivo(n, esc) {
 
 // ctx: { sb, esc, aviso, D, recebidos(e) -> datas, redesenhar() }
 export function ligar(P, ctx) {
-  const { sb, esc, aviso, D, redesenhar } = ctx;
-  P.querySelectorAll('[data-nf]').forEach(b => b.onclick = async () => {
-    const e = D.emissoes.find(x => x.id === b.dataset.nfId); if (!e) return;
+  P.querySelectorAll('[data-nf]').forEach(b => b.onclick = () => { const e = ctx.D.emissoes.find(x => x.id === b.dataset.nfId); if (e) acao(e, b.dataset.nf, ctx, b); });
+}
+
+// emitir de fora da lista de Emissões (lista "Notas fiscais a emitir")
+export async function emitir(e, ctx) {
+  if (!NOTAS && !(await carregar(ctx.sb))) { ctx.aviso('Não deu para abrir a nota agora. Tente de novo.'); return; }
+  return acao(e, 'emitir', ctx, null);
+}
+
+async function acao(e, tipo, ctx, b) {
+  const { sb, esc, aviso, redesenhar } = ctx;
+  b = b || { disabled: false };
+  {
     const guardar = async (n) => {
       NOTAS[e.id] = n;
       const { data } = await sb.from('emissoes').select('nota_gerada,nota_arquivo').eq('id', e.id).maybeSingle(); if (data) Object.assign(e, data);
     };
     try {
       let n = null;
-      if (b.dataset.nf === 'emitir') {
+      if (tipo === 'emitir') {
         const datas = await ctx.recebidos(e);
         n = await folha(e, datas.sort().pop() || '', ctx);
         if (!n) { redesenhar(); return; }
         await guardar(n); redesenhar(); aviso('Nota enviada. Aguardando a autorização...');
-      } else if (b.dataset.nf === 'cancelar') {
+      } else if (tipo === 'cancelar') {
         const m = await motivo(NOTAS[e.id], esc); if (!m) return;
         b.disabled = true; n = (await chamar(sb, { acao: 'cancelar', emissao_id: e.id, motivo: m })).nota;
         await guardar(n); redesenhar(); aviso('Cancelamento enviado.');
@@ -212,5 +225,5 @@ export function ligar(P, ctx) {
       await guardar(n); redesenhar();
       aviso(n.status === 'issued' ? (n.erro || (n.ambiente === 'homologacao' ? 'Nota de teste autorizada. Ela não tem valor fiscal.' : `Nota ${n.numero || ''} emitida${n.arquivo_pdf ? ' e guardada na venda' : ''}.`)) : n.status === 'error' ? 'Nota recusada: ' + (n.erro || '') : n.status === 'cancelled' ? 'Nota cancelada. Desmarque também na planilha.' : 'Ainda em processamento. Toque em atualizar daqui a pouco.');
     } catch (x) { b.disabled = false; aviso(x.message); }
-  });
+  }
 }
