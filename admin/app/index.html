@@ -1632,7 +1632,7 @@ import * as CART from '/admin/app/carteira.js?v=4';
 import * as CARTOES from '/admin/app/cartoes.js?v=33';
 import * as CALC from '/admin/app/cartoes-calculadora.js?v=6';
 import * as ACV from '/admin/app/acervo.js?v=10';
-import * as CRM from '/admin/app/crm.js?v=38';
+import * as CRM from '/admin/app/crm.js?v=39';
 import * as CAL from '/admin/app/calendario.js?v=3';
 import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=15';
@@ -6219,7 +6219,7 @@ function folhaEvento(x) {
    O lembrete vai só para os sócios (todos os clientes) e para o vendedor do cliente (responsável do card mais recente).
    "Enviado" (aniversarios_envios) encerra o lembrete daquele ano. */
 const anivEnviado = (pid, ano) => (D.anivEnv || []).some(x => String(x.pessoa_id) === String(pid) && +x.ano === +ano);
-const vendedorDoCliente = (pid) => { const r = (D.reunioes || []).filter(x => x.pessoa_id === pid).sort((a, b) => String(b.data).localeCompare(String(a.data)))[0]; return r ? (r.responsavel_id || r.assumido_por || null) : null; };
+const vendedorDoCliente = (pid) => { const r = (D.reunioes || []).filter(x => CRM.doCard(x, pid)).sort((a, b) => String(b.data).localeCompare(String(a.data)))[0]; return r ? (r.responsavel_id || r.assumido_por || null) : null; };
 const dataAniv = (nasc, y) => { const md = String(nasc).slice(5, 10); return `${y}-${md === '02-29' && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? '02-28' : md}`; };
 // compras do cliente: cada dia de negociação conta uma vez (vários localizadores na mesma compra não inflam); cancelada não conta
 const ANIV_COMPRAS = 5, ANIV_ANTES = 7;
@@ -6741,7 +6741,7 @@ function telaFormReuniao(P) {
     $('cliNovo').hidden = !!p || !f.elements.cliente.value.trim();
     if (!p) { $('cliResumo').innerHTML = ''; return; }
     const em = (D.emissoes || []).filter(e => e.pessoa_id === p.id);
-    const fechou = D.reunioes.filter(x => x.pessoa_id === p.id && x.resultado === 'Fechou');
+    const fechou = D.reunioes.filter(x => CRM.doCard(x, p.id) && x.resultado === 'Fechou');
     const datas = [...em.map(e => e.data_negociacao), ...fechou.map(x => String(x.data).slice(0, 10))].filter(Boolean).sort();
     const viagens = Math.max(new Set(em.map(e => String(e.data_ida || e.data_negociacao || '').slice(0, 7) + '|' + (e.destino || ''))).size, fechou.length);
     let aniv = '';
