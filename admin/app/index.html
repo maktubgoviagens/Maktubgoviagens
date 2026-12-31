@@ -3028,6 +3028,15 @@ PEND.conferir = { t: 'Vendas a conferir', dica: 'Toque na venda para completar o
     return { id: r.id, t: r.cliente || 'Cliente', s: [VENDA.numCard(r), r.trecho || r.produto].filter(Boolean).join(' · '), q: f.length ? 'falta conferir ' + plural(f.length, 'item', 'itens') : 'revisar', alerta: !!velha, abrir: async () => { if (await CONF.folha(ctxConf(), r)) tela(); } }; }) };
 PEND.notas = { t: 'Notas fiscais paradas', dica: 'Toque na venda para ver o motivo e emitir.',
   itens: () => NOTA.paradas(D.emissoes).map(({ e, motivo }) => ({ id: e.id, t: e.comprador || e.produto || 'Venda', s: [e.servico, e.localizador].filter(Boolean).join(' · '), q: motivo, alerta: true, abrir: () => abrirNota(e) })) };
+// vendas do ano sem nota fiscal (inclui as retroativas), por mês, da mais nova para a mais antiga.
+// Tocar abre a venda em Emissões já no botão da nota. Ajustes e vendas canceladas ficam de fora.
+const vendasSemNota = () => (D.emissoes || []).filter(e => !e.nota_gerada && String(e.data_negociacao || '') >= new Date().getFullYear() + '-01-01' && !B2B.ehAjuste(e) && !B2B.ehCancelada(e, D))
+  .sort((a, b) => String(b.data_negociacao).localeCompare(String(a.data_negociacao)));
+PEND.semnota = { t: 'Notas fiscais a emitir', dica: 'Toque na venda para abrir o botão da nota. A nota só pode ser emitida depois de marcar o recebido do cliente e, quando há fornecedor, o pago ao fornecedor.',
+  itens: () => vendasSemNota().map(e => ({ g: mesNome(String(e.data_negociacao).slice(0, 7)), id: e.id, t: e.comprador || e.produto || 'Venda',
+    s: [dataBR(String(e.data_negociacao).slice(0, 10)), e.servico, e.localizador, pode('financeiro') && e.valor_receber ? brl2(e.valor_receber) : ''].filter(Boolean).join(' · '),
+    q: !e.pago ? 'falta marcar o recebido do cliente' : devePagar(e) && !e.pago_fornecedor ? 'falta marcar o pago ao fornecedor' : 'pronta para emitir',
+    alerta: !e.pago || (devePagar(e) && !e.pago_fornecedor), abrir: () => abrirNota(e) })) };
 // blocos prontos que abrem como lista própria
 const PEND_BLOCO = {
   google: { t: 'Avaliações no Google para responder', html: () => blocoAvgInicio(), ligar: (P) => ligarAvg(P, () => tela()) },
@@ -7739,7 +7748,7 @@ function telaFinanceiro(P) {
     <section class="bloco"><h2>Por serviço</h2>${Object.keys(porServ).length ? Object.entries(porServ).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<button class="lin" data-serv="${esc(k)}"><span>${esc(k)} · ${L.filter(e => e.servico === k).length}</span><span>${brl2(v)}<b class="seta">›</b></span></button>`).join('') : '<div class="vazio">Sem emissões.</div>'}<div class="sub">Valor à direita: lucro das vendas. Toque para ver as vendas.</div></section>
     <section class="bloco"><h2>Pendências financeiras</h2>
       <button class="lin" data-receber><span>Pagamentos a receber (${aReceber.length})</span><span>${brl2(soma(aReceber, 'valor_receber'))}<b class="seta">›</b></span></button>
-      <div class="lin"><span>Notas fiscais a emitir no ano</span><span>${semNota.length}</span></div>
+      <button class="lin" data-semnota><span>Notas fiscais a emitir no ano</span><span>${vendasSemNota().length}<b class="seta">›</b></span></button>
       ${ADMIN && repassesAbertos().length ? `<button class="lin" data-reppagar><span>Repasses de parceiros a pagar · ${repassesAbertos().length}</span><span>${brl2(soma(repassesAbertos(), 'repasse'))}<b class="seta">›</b></span></button>` : ''}
       ${ADMIN ? '<button class="lin" data-afipagar hidden><span>Comissões de afiliados a pagar (Gestão)</span><span><b class="seta">›</b></span></button>' : ''}
     </section>
@@ -7748,6 +7757,7 @@ function telaFinanceiro(P) {
   P.querySelectorAll('[data-vend]').forEach(b => b.onclick = () => { EM_VEND = b.dataset.vend; EM_SERV = 'todos'; ir('emissoes'); });
   P.querySelectorAll('[data-serv]').forEach(b => b.onclick = () => { EM_SERV = b.dataset.serv; EM_VEND = 'todos'; ir('emissoes'); });
   P.querySelectorAll('[data-receber]').forEach(b => b.onclick = () => ir('receber'));
+  P.querySelectorAll('[data-semnota]').forEach(b => b.onclick = () => abrirPend('semnota'));
   P.querySelectorAll('[data-irdre]').forEach(b => b.onclick = () => ir('dre'));
   // comissões de afiliados da Gestão: item à parte, fora do lucro, do DRE e das comissões da equipe
   const repB = P.querySelector('[data-reppagar]'); if (repB) repB.onclick = () => ir('pagar');
