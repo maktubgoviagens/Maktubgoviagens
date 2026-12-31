@@ -1646,7 +1646,7 @@ import * as CMP from '/admin/app/compromissos.js?v=24';
 import * as CX from '/admin/app/caixa.js?v=10';
 import * as DRE from '/admin/app/dre.js?v=14';
 import * as B2B from '/admin/app/b2b.js?v=12';
-import * as NOTA from '/admin/app/nota.js?v=6';
+import * as NOTA from '/admin/app/nota.js?v=7';
 import * as IND from '/admin/app/indicacoes.js?v=12';
 import * as AFI from '/admin/app/afiliados.js?v=3';
 import * as DG from '/admin/app/diagnostico.js?v=4';
@@ -3036,7 +3036,16 @@ PEND.semnota = { t: 'Notas fiscais a emitir', dica: 'Toque na venda para abrir o
   itens: () => vendasSemNota().map(e => ({ g: mesNome(String(e.data_negociacao).slice(0, 7)), id: e.id, t: e.comprador || e.produto || 'Venda',
     s: [dataBR(String(e.data_negociacao).slice(0, 10)), e.servico, e.localizador, pode('financeiro') && e.valor_receber ? brl2(e.valor_receber) : ''].filter(Boolean).join(' · '),
     q: !e.pago ? 'falta marcar o recebido do cliente' : devePagar(e) && !e.pago_fornecedor ? 'falta marcar o pago ao fornecedor' : 'pronta para emitir',
-    alerta: !e.pago || (devePagar(e) && !e.pago_fornecedor), abrir: () => abrirNota(e) })) };
+    alerta: !e.pago || (devePagar(e) && !e.pago_fornecedor), abrir: () => emitirDaLista(e) })) };
+// venda pronta: a folha da nota abre aqui mesmo, já conferida; com pendência, abre a venda em Emissões
+async function emitirDaLista(e) {
+  if (pode('financeiro') && e.pago && (!devePagar(e) || e.pago_fornecedor)) {
+    await NOTA.carregar(sb);
+    if (NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e) }).includes('data-nf="emitir"'))
+      return NOTA.emitir(e, { sb, esc, aviso, D, redesenhar: () => tela(), recebidos: async (x) => { if (!RECEB[x.id]) await carregarReceb([x.id]); return (RECEB[x.id] || []).map(r => r.recebido_em); } });
+  }
+  abrirNota(e);
+}
 // blocos prontos que abrem como lista própria
 const PEND_BLOCO = {
   google: { t: 'Avaliações no Google para responder', html: () => blocoAvgInicio(), ligar: (P) => ligarAvg(P, () => tela()) },
