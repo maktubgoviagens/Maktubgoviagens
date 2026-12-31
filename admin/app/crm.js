@@ -269,6 +269,8 @@ function telaFicha(P, X) {
   const primeiro = String(p.nome).split(' ')[0];
   const zap = p.celular ? zapLink(p.celular, p.nome, diasAniv === 0 ? `Oi, ${primeiro}! Feliz aniversário! Que o seu novo ano venha cheio de viagens incríveis. Um abraço do time Maktub Go.` : `Oi, ${primeiro}! Aqui é da Maktub Go.`) : '';
   const lin = (l, v) => v ? `<div class="lin"><span>${l}</span><span style="white-space:normal;text-align:right">${v}</span></div>` : '';
+  const falta = '<button type="button" class="link" data-editar style="padding:9px 0;margin:-9px 0;color:var(--alerta)">falta, completar</button>';
+  const elo = (url, t) => t ? `<a href="${esc(url)}"${/^https/.test(url) ? ' target="_blank" rel="noopener"' : ''} style="display:inline-block;padding:9px 0;margin:-9px 0;color:var(--verde);text-decoration:underline;text-underline-offset:3px">${esc(t)}</a>` : '';
   const soNegocio = !ehCliente(D, p) && !ehLead(D, p) && !(p.papeis || []).includes('passageiro');
   const faltam = soNegocio ? [] : [!p.nascimento && 'nascimento', verDocs && !(doc && doc.cpf) && 'CPF'].filter(Boolean);
   const tg = r.n ? 'button type="button" data-abre-compras' : 'div', tf = r.n ? 'button' : 'div'; // sem compra, o quadro não tem o que abrir
@@ -294,14 +296,14 @@ function telaFicha(P, X) {
     ${(() => { const em = (D.emissoes || []).filter(e => e.pessoa_id === p.id); const g = {}; em.forEach(e => { const k = serv(e); g[k] = g[k] || { n: 0, v: 0 }; g[k].n++; g[k].v += Number(e.valor_receber) || 0; }); const L = Object.entries(g).sort((a, b) => b[1].v - a[1].v); return L.length ? `<section class="bloco" id="jaComprou"><h2>O que já comprou</h2>${L.map(([k, x]) => `<div class="lin" style="font-weight:600"><span>${esc(k)}</span><span>${verValor(X) ? brlC(x.v) + ' · ' : ''}${x.n}</span></div>${em.filter(e => serv(e) === k).sort((a, b) => String(b.data_negociacao || '').localeCompare(String(a.data_negociacao || ''))).map(e => linhaEmissao([e], verDocs, verValor(X) ? brlC(e.valor_receber) : '')).join('')}`).join('')}</section>` : ''; })()}
 
     <section class="bloco"><h2>Contato</h2>
-      ${lin('Apelido', esc(p.apelido))}${lin('Celular', esc(p.celular))}${lin('E-mail', esc(p.email))}${lin('Instagram', esc(p.instagram))}
+      ${lin('Apelido', esc(p.apelido))}${lin('Celular', zap ? elo(zap, p.celular) : esc(p.celular))}${lin('E-mail', elo('mailto:' + p.email, p.email))}${lin('Instagram', esc(p.instagram))}
       ${lin('Aceita comunicação', p.aceita_comunicacao ? 'Sim' : 'Não informado')}
       ${!p.celular && !p.email ? '<div class="vazio">Sem contato cadastrado.</div>' : ''}
     </section>
     <section class="bloco"><h2>Para emitir</h2>
-      ${lin('Nascimento', p.nascimento ? new Date(p.nascimento + 'T12:00:00').toLocaleDateString('pt-BR') + ` (${idade(p.nascimento)} anos)` : '<span style="color:var(--alerta)">falta</span>')}
+      ${lin('Nascimento', p.nascimento ? new Date(p.nascimento + 'T12:00:00').toLocaleDateString('pt-BR') + ` (${idade(p.nascimento)} anos)` : falta)}
       ${lin('Sexo', { F: 'Feminino', M: 'Masculino', N: 'Prefere não informar' }[p.sexo] || '')}
-      ${verDocs ? `${lin('CPF', doc && doc.cpf ? esc(fmtCpf(doc.cpf)) : '<span style="color:var(--alerta)">falta</span>')}
+      ${verDocs ? `${lin('CPF', doc && doc.cpf ? esc(fmtCpf(doc.cpf)) : falta)}
         ${doc && doc.passaporte ? lin('Passaporte', esc(doc.passaporte) + (doc.passaporte_validade ? ' · vence ' + new Date(doc.passaporte_validade + 'T12:00:00').toLocaleDateString('pt-BR') : '')) : ''}
         ${doc ? lin('Nacionalidade', esc(doc.nacionalidade)) : ''}
         ${doc && doc.visto ? lin('Visto', esc(doc.visto) + (doc.visto_validade ? ' · vence ' + new Date(doc.visto_validade + 'T12:00:00').toLocaleDateString('pt-BR') : '')) : ''}`
@@ -347,6 +349,7 @@ function telaFicha(P, X) {
   if ($('irPagarF')) $('irPagarF').onclick = () => X.irPagar();
   $('voltar').onclick = () => ir(X, 'lista');
   $('editarP').onclick = () => ir(X, 'editar', p.id);
+  P.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => ir(X, 'editar', p.id));
   if ($('verAfiliado')) $('verAfiliado').onclick = () => X.abrirAfiliado(p.id);
   if ($('marcarOrigem')) $('marcarOrigem').onclick = () => {
     const box = $('origemForm'); $('marcarOrigem').hidden = true;

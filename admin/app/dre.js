@@ -61,7 +61,8 @@ export async function tela(P, ctx) {
   const TIPO_OR = { indicacao: 'Comissão de indicação', servico: 'Serviço avulso', reembolso: 'Reembolso', outro: 'Outra receita' };
   // Time: a partir de outubro/2026, o que foi pago no mês (fechamento do mês anterior). Antes disso, salário + comissão do próprio mês.
   const meses = C.map(r => mk(r.mes)), TM = {};
-  const item = (t, sub, v) => `<div class="lin" style="font-size:16px"><span>${t}${sub ? `<small style="display:block;color:var(--tinta-3);font-size:16px">${sub}</small>` : ''}</span><span>${brl2(v)}</span></div>`;
+  // com o id da venda, a linha vira botão e abre a emissão
+  const item = (t, sub, v, id) => `<${id ? `button type="button" data-dreem="${esc(id)}"` : 'div'} class="lin" style="font-size:16px"><span>${t}${sub ? `<small style="display:block;color:var(--tinta-3);font-size:16px">${sub}</small>` : ''}</span><span>${brl2(v)}${id ? '<b class="seta">›</b>' : ''}</span></${id ? 'button' : 'div'}>`;
   const grupo = (arr, fn, col) => { const g = {}; arr.forEach(e => { const k = fn(e); g[k] = g[k] || { n: 0, v: 0 }; g[k].n++; g[k].v += Number(e[col]) || 0; }); return Object.entries(g).sort((a, b) => b[1].v - a[1].v); };
   for (const k of meses) {
     const r = C.find(x => mk(x.mes) === k) || {};
@@ -88,7 +89,7 @@ export async function tela(P, ctx) {
   const porEmissao = (col, extra) => {
     const L = E.filter(e => Number(e[col])).sort((a, b) => String(a.data_negociacao).localeCompare(String(b.data_negociacao)));
     if (!mesModo) return grupo(L, e => mesNome(mk(e.data_negociacao)), col).map(([k, x]) => item(k, x.n + (x.n === 1 ? ' venda' : ' vendas'), x.v)).join('') || '<div class="vazio">Nada no período.</div>';
-    return L.map(e => item(esc(nomeEm(e)), diaMes(e.data_negociacao) + ' · ' + esc(servEm(e)) + (extra ? ' · ' + extra(e) : ''), e[col])).join('') || '<div class="vazio">Nada no período.</div>';
+    return L.map(e => item(esc(nomeEm(e)), diaMes(e.data_negociacao) + ' · ' + esc(servEm(e)) + (extra ? ' · ' + extra(e) : ''), e[col], e.id)).join('') || '<div class="vazio">Nada no período.</div>';
   };
   const lista = (campo, vazio) => { const g = {}; meses.forEach(k => TM[k][campo].forEach(x => { const key = mesModo ? x.nome + '|' + x.sub : x.nome; g[key] = g[key] || { nome: x.nome, sub: mesModo ? x.sub : 'somado no período', v: 0 }; g[key].v += x.v; })); const L2 = Object.values(g); return L2.length ? L2.map(x => item(esc(x.nome), esc(x.sub), x.v)).join('') : `<div class="vazio">${vazio}</div>`; };
   const comDet = `${grupo(E.filter(e => Number(e.comissao)), e => nomeTime(e.vendedor_id) || 'Sem vendedor', 'comissao').map(([k, x]) => item(esc(k), x.n + (x.n === 1 ? ' venda' : ' vendas'), x.v)).join('') || '<div class="vazio">Nenhuma comissão no período.</div>'}${mesModo ? `<div class="sub" style="margin:8px 0 4px">Venda a venda</div>${porEmissao('comissao', e => esc(nomeTime(e.vendedor_id)))}` : ''}`;
@@ -174,6 +175,7 @@ export async function tela(P, ctx) {
   // tocar num desconto abre o DRE completo na linha dele
   const abrirLinha = (k) => { const d = P.querySelector(`details.dreDet[data-k="${k}"]`); $('dreCompleto').open = true; if (d) { d.open = true; ABERTOS.add(k); rolarAte(d); } };
   P.querySelectorAll('[data-rsk]').forEach(b => b.onclick = () => abrirLinha(b.dataset.rsk));
+  P.querySelectorAll('[data-dreem]').forEach(b => b.onclick = () => { location.hash = '#emissoes/' + b.dataset.dreem; setTimeout(() => scrollTo(0, 0), 60); });
   if ($('rsReceber')) $('rsReceber').onclick = () => ir('receber');
   if ($('rsPagar')) $('rsPagar').onclick = () => ir('pagar');
   // vendas do mês: a lista de emissões; no ano, a receita aberta mês a mês
