@@ -1166,6 +1166,10 @@ button.cbf-trb{cursor:pointer}
 
 /* ===== Funil do Comercial (13/11/2026) ===== */
 .flista .chips{margin:6px 0 10px}
+.fl-vem-d{animation:flVemD .22s ease-out}.fl-vem-e{animation:flVemE .22s ease-out}
+@keyframes flVemD{from{opacity:.4;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes flVemE{from{opacity:.4;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fl-vem-d,.fl-vem-e{animation:none}}
 .fl-row b small.fl-n{display:inline;margin:0;font-family:'Cormorant Garamond',serif;color:var(--dourado);font-size:16px;font-weight:600}
 .kpill{display:inline-block;font-size:16px;padding:2px 10px;border-radius:999px;background:var(--alerta-f,#f6e7dc);color:var(--alerta);white-space:nowrap;flex:none}
 .kpill.ok{background:#e6efe8;color:var(--verde)}
@@ -1177,7 +1181,7 @@ button.cbf-trb{cursor:pointer}
 .kc3-t{flex:1 1 auto;min-width:0}
 .kc3-t .ki{display:block;font-size:16px;color:var(--tinta-3);line-height:1.35;margin:-2px 0 6px}
 .kc3-t .ki.kconf{color:var(--dourado);font-weight:500}
-.kc3-t .ki.kges{display:inline-block;font-family:Jost,sans-serif;font-size:16px;line-height:1.4;white-space:nowrap;color:var(--dourado);font-weight:500;border:1px solid rgba(138,101,32,.4);border-radius:999px;padding:0 6px;max-width:100%;box-sizing:border-box;letter-spacing:0;margin:0 0 6px}
+.kc3-t .ki.kges{display:table;font-family:Jost,sans-serif;font-size:16px;line-height:1.4;white-space:nowrap;color:var(--dourado);font-weight:500;border:1px solid rgba(138,101,32,.4);border-radius:999px;padding:0 6px;max-width:100%;box-sizing:border-box;letter-spacing:0;margin:2px 0 6px}
 .cb-ges{display:inline-block;color:var(--dourado);font-weight:600;border:1px solid rgba(138,101,32,.4);border-radius:999px;padding:2px 12px;font-size:16px}
 .kc3-t .ki.kab{color:var(--verde)}.cbf-ab{color:var(--verde)}.cbf-msg{width:100%;margin-top:8px;font-size:16px}
 .ki-tr .ki-d{white-space:nowrap}
@@ -1628,7 +1632,7 @@ import * as CART from '/admin/app/carteira.js?v=4';
 import * as CARTOES from '/admin/app/cartoes.js?v=33';
 import * as CALC from '/admin/app/cartoes-calculadora.js?v=6';
 import * as ACV from '/admin/app/acervo.js?v=10';
-import * as CRM from '/admin/app/crm.js?v=37';
+import * as CRM from '/admin/app/crm.js?v=38';
 import * as CAL from '/admin/app/calendario.js?v=3';
 import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=15';
@@ -3103,7 +3107,7 @@ const diaSem = (d) => { const x = dia(d); return x.toLocaleDateString('pt-BR', {
 const nomesDonos = (ids) => [...new Set((ids || []).filter(Boolean))].map(primeiroN).filter(Boolean).join(' e ');
 function listaHoje(o = {}) {
   const time = o.time === undefined ? HOJE_TIME() : o.time, eu = D.meuId, hj = hojeISO(), L = [], C = pode('comercial') || ADMIN, G = ADMIN || pode('gestao');
-  const add = (x) => L.push({ n: 1, bt: [], ...x, ges: !!(x.ges || (x.r && cliDaGestao(x.r))) });
+  const add = (x) => L.push({ n: 1, bt: [], ...x, ges: !!(x.ges || (x.r && cliDaGestao(x.r))), etq: (x.r || x.etqR) ? etiquetaCard(x.r || x.etqR) : (x.ges ? 'Cliente da Gestão' : '') });
   const tenta = (f) => { try { f(); } catch (e) { console.warn('listaHoje', e); } };
   const meu = (it) => (it.donos || []).includes(eu) || it.criador === eu;
   const semDono = new Set();
@@ -3119,7 +3123,7 @@ function listaHoje(o = {}) {
   tenta(() => { D.reunioes.filter(r => r.resultado === 'Em andamento' && !r.assumido_por && etapaDe(r) === 'Novo lead' && (ehGestao(r) ? G : C)).forEach(r => {
     semDono.add(String(r.id));
     const desde = String(r.entrou_em || r.created_at || r.data || '').slice(0, 10);
-    add({ k: 's' + r.id, bloco: 'agora', ges: !!cliDaGestao(r), quem: r.cliente || 'Card sem nome', oque: ehGestao(r) ? 'Cliente novo da Gestão' : 'Pedido novo' + (r.trecho ? ': ' + r.trecho : ''), porque: 'Sem responsável' + (desde ? ' desde ' + ddmm(desde) : ''), al: true, abrir: () => abrirAtendimento(r.id),
+    add({ k: 's' + r.id, bloco: 'agora', etqR: r, ges: !!cliDaGestao(r), quem: r.cliente || 'Card sem nome', oque: ehGestao(r) ? 'Cliente novo da Gestão' : 'Pedido novo' + (r.trecho ? ': ' + r.trecho : ''), porque: 'Sem responsável' + (desde ? ' desde ' + ddmm(desde) : ''), al: true, abrir: () => abrirAtendimento(r.id),
       bt: [{ t: 'Ficar com este cliente', f: async () => { await assumirAtendimento(r.id); tela(); } }] });
   }); });
   // retornos, reuniões e o que tem data: do calendário de hoje
@@ -3130,7 +3134,7 @@ function listaHoje(o = {}) {
         if (!time && !meu(it)) return;
         const r = it.r, d0 = it.d0 || it.d, atras = Math.round((dia(hj) - dia(d0)) / 864e5);
         const resp = time ? nomesDonos([r.responsavel_id, r.assumido_por, r.sdr_id, r.closer_id]) || 'sem responsável' : '';
-        if (it.retomar) return add({ k: 'r' + r.id, bloco: atras > 0 ? 'agora' : 'hoje', quem: r.cliente || 'Card sem nome', oque: RETOMAR_TXT, porque: 'Não fechou em ' + diaNaoFechou(r) + (atras > 0 ? '. Era para ' + ddmm(d0) : '. Combinado para hoje'), resp, al: atras > 0, abrir: () => abrirAtendimento(r.id), bt: [{ t: 'Retomar', f: () => acoesCard(r.id) }] });
+        if (it.retomar) return add({ k: 'r' + r.id, bloco: atras > 0 ? 'agora' : 'hoje', etqR: r, quem: r.cliente || 'Card sem nome', oque: RETOMAR_TXT, porque: 'Não fechou em ' + diaNaoFechou(r) + (atras > 0 ? '. Era para ' + ddmm(d0) : '. Combinado para hoje'), resp, al: atras > 0, abrir: () => abrirAtendimento(r.id), bt: [{ t: 'Retomar', f: () => acoesCard(r.id) }] });
         const oque = String(it.passo || 'Retorno').replace(/^./, c => c.toUpperCase());
         if (atras > 3) return add({ k: 'r' + r.id, bloco: 'remarcar', r, quem: r.cliente || 'Card sem nome', oque, porque: 'Era para ' + ddmm(d0) + ', há ' + atras + ' dias', resp, al: true, abrir: () => abrirAtendimento(r.id) });
         add({ k: 'r' + r.id, bloco: atras > 0 ? 'agora' : 'hoje', r, quem: r.cliente || 'Card sem nome', oque, porque: atras > 0 ? (atras === 1 ? 'Era para ontem' : 'Atrasado desde ' + ddmm(d0)) : 'Combinado para hoje', resp, al: atras > 0, abrir: () => abrirAtendimento(r.id), bt: [{ t: 'Feito', f: () => acoesCard(r.id, { feito: true }) }] });
@@ -3184,7 +3188,7 @@ function listaHoje(o = {}) {
 // uma linha da lista: quem (toque abre), o quê e por quê, e o botão da ação
 // fase 8: cada linha é um toque só (nome e uma frase). As ações ficam dentro: o card abre direto, e o que não é card abre uma folha
 const fraseHoje = (x) => [x.oque, String(x.porque || '').replace(/^[A-ZÀ-Ú](?=[a-zà-ú])/, c => c.toLowerCase())].filter(Boolean).join(', ').replace(/\.$/, '');
-const htmlItemHoje = (x, i) => `<div class="hj-l${x.al ? ' hj-al' : ''}"><button type="button" class="hj-t" data-hi="${i}"><span>${x.hora && x.bloco !== 'semana' ? `<b class="hj-h">${esc(x.hora)}</b> ` : ''}<b class="hj-q">${esc(x.quem)}</b>${x.ges ? ' <span class="cb-ges hj-ges">Cliente da Gestão</span>' : ''}</span><small>${esc(fraseHoje(x))}${x.resp ? `<em class="hj-r"> · com ${esc(x.resp)}</em>` : ''}</small></button><span class="hj-seta" aria-hidden="true">›</span></div>`;
+const htmlItemHoje = (x, i) => `<div class="hj-l${x.al ? ' hj-al' : ''}"><button type="button" class="hj-t" data-hi="${i}"><span>${x.hora && x.bloco !== 'semana' ? `<b class="hj-h">${esc(x.hora)}</b> ` : ''}<b class="hj-q">${esc(x.quem)}</b>${x.etq ? ` <span class="cb-ges hj-ges">${esc(x.etq)}</span>` : ''}</span><small>${esc(fraseHoje(x))}${x.resp ? `<em class="hj-r"> · com ${esc(x.resp)}</em>` : ''}</small></button><span class="hj-seta" aria-hidden="true">›</span></div>`;
 // a ação de cada item: Abrir e Lançar abrem; cliente sem responsável abre o card (o botão verde do alto é "Ficar com este cliente");
 // o resto (Feito, Retomar, Remarcar, Parabéns...) vem numa folha com os botões grandes
 const soAbre = (b) => b && !b.href && /^(Abrir|Lançar)$/.test(b.t);
@@ -4361,7 +4365,27 @@ const agDiag = (r) => reunioesDe(r.id).filter(a => /diagn/i.test(a.titulo || '')
 // card de viagem de quem já é cliente ativo da Gestão: etiqueta "Cliente da Gestão" e prioridade no funil (o card de venda da Gestão fica de fora)
 const cliDaGestao = (r) => { if (!r || ehGestao(r)) return null; const c = clienteGestaoDe(r); return c && !c.arquivado_em && c.status !== 'inativo' ? c : null; };
 const nomeGestaoDe = (r) => { const c = cliDaGestao(r); return c ? String(c.nome_completo || '').split(' ')[0] : ''; };
-const tagGestaoKC = (r) => cliDaGestao(r) ? '<span class="ki kges">Cliente da Gestão</span>' : '';
+// Etiqueta de quem é o cliente do card, uma só, nesta ordem: Sócio(s) (todas as fichas do card com o papel socio),
+// Colaborador (a ficha principal com o papel colaborador), Cliente da Gestão, Cliente (já comprou: CRM.ehCliente) e Lead.
+// Sócio e colaborador são marcados pelos sócios na ficha da pessoa. Cards de venda da própria Gestão ficam sem etiqueta.
+let _cliMemo = null;
+const ehClienteMemo = (p) => {
+  if (!_cliMemo) { _cliMemo = new Map(); setTimeout(() => { _cliMemo = null; }, 0); }
+  if (!_cliMemo.has(p.id)) _cliMemo.set(p.id, CRM.ehCliente(D, p));
+  return _cliMemo.get(p.id);
+};
+function etiquetaCard(r) {
+  if (!r || ehGestao(r)) return '';
+  const ids = [r.pessoa_id, ...(Array.isArray(r.pessoas_extra) ? r.pessoas_extra : [])].filter(Boolean);
+  const ps = ids.map(id => (D.pessoas || []).find(x => x.id === id)).filter(Boolean), p = ps[0];
+  const tem = (x, k) => (x.papeis || []).includes(k);
+  if (ps.length && ps.every(x => tem(x, 'socio'))) return ps.length > 1 ? 'Sócios' : 'Sócio';
+  if (p && tem(p, 'colaborador')) return 'Colaborador';
+  if (cliDaGestao(r)) return 'Cliente da Gestão';
+  if (!p) return '';
+  return ehClienteMemo(p) ? 'Cliente' : 'Lead';
+}
+const tagGestaoKC = (r) => (t => t ? `<span class="ki kges">${t}</span>` : '')(etiquetaCard(r));
 const clienteGestaoDe = (r) => { const pf = r && r.pessoa_id ? (D.pessoas || []).find(x => x.id === r.pessoa_id) : null; return pf && pf.cliente_id ? (D.clientes || []).find(c => c.id === pf.cliente_id) || null : null; };
 // proposta da Gestão: valor, forma e parcelas digitados uma vez (Reunião de proposta, ajustados no Follow-up), em marcos['Reunião de proposta'].
 // Card antigo: a condição em texto livre (cond) continua valendo onde não há forma escolhida.
@@ -6012,7 +6036,30 @@ function telaReunioes(P) {
     }
     aviso('Responsável definido.'); telaReunioes(P);
   };
-  if ($('flChips')) $('flChips').onclick = (e) => { const b = e.target.closest('[data-fl]'); if (!b) return; RE_ETC = b.dataset.fl; [...$('flChips').children].forEach(x => x.classList.toggle('on', x === b)); P.querySelectorAll('[data-flc]').forEach(c => { c.hidden = c.dataset.flc !== RE_ETC; }); };
+  if ($('flChips')) {
+    // funil do celular: tocar no chip ou deslizar o dedo para o lado troca de etapa (esquerda: a próxima; direita: a anterior)
+    const fc = $('flChips'), calmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const trocaFl = (b, dir) => {
+      RE_ETC = b.dataset.fl; [...fc.children].forEach(x => x.classList.toggle('on', x === b));
+      P.querySelectorAll('[data-flc]').forEach(c => { c.hidden = c.dataset.flc !== RE_ETC; c.classList.remove('fl-vem-d', 'fl-vem-e');
+        if (!c.hidden && dir && !calmo()) { void c.offsetWidth; c.classList.add(dir > 0 ? 'fl-vem-d' : 'fl-vem-e'); } });
+      const cr = fc.getBoundingClientRect(), br = b.getBoundingClientRect();
+      fc.scrollTo({ left: fc.scrollLeft + (br.left - cr.left) - (fc.clientWidth - br.width) / 2, behavior: calmo() ? 'auto' : 'smooth' });
+    };
+    fc.onclick = (e) => { const b = e.target.closest('[data-fl]'); if (b) trocaFl(b, 0); };
+    const fl = fc.closest('.flista');
+    if (fl && !fl._desliza) {
+      fl._desliza = true; let x0 = null, y0 = 0;
+      fl.addEventListener('touchstart', (e) => { x0 = e.touches.length === 1 && !e.target.closest('#flChips') ? e.touches[0].clientX : null; if (x0 != null) y0 = e.touches[0].clientY; }, { passive: true });
+      fl.addEventListener('touchcancel', () => { x0 = null; }, { passive: true });
+      fl.addEventListener('touchend', (e) => {
+        if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+        if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        const bs = [...fc.querySelectorAll('[data-fl]')], i = bs.findIndex(x => x.classList.contains('on')), j = i + (dx < 0 ? 1 : -1);
+        if (i >= 0 && j >= 0 && j < bs.length) trocaFl(bs[j], dx < 0 ? 1 : -1);
+      }, { passive: true });
+    }
+  }
   P.querySelectorAll('[data-agav]').forEach(b => b.onclick = () => abrirReuniao(b.dataset.agav));
   P.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moverEtapa(b.dataset.mv, b.dataset.et));
   P.querySelectorAll('[data-assumir-at]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); assumirAtendimento(b.dataset.assumirAt); });
@@ -6561,7 +6608,7 @@ function telaFormReuniao(P) {
     ${!nova && G && ADMIN ? (lt => lt ? `<details class="gsec"><summary><span>Linha do tempo<small>Cada passo com data, hora e quem fez</small></span></summary>${lt}</details>` : '')(htmlLinhaTempo(base)) : ''}
     <form id="fRe" class="form" autocomplete="off" ${G ? 'novalidate' : ''} style="${G ? 'display:flex;flex-direction:column' : ''}">
       ${CB ? htmlCardLeitura(r, base, V0) : ''}
-      ${G ? `${G ? `<details class="gsec" style="order:-3" ${nova ? 'open' : ''}><summary><span>Contato e ficha<small>Cliente, contato, origem e responsável</small></span></summary>` : ''}<div class="grupo">Atendimento</div><input type="hidden" name="data" value="${esc(dl(r.data))}">${sel('tipo', 'Tipo', RE_TIPOS, r.tipo)}${G ? '<input type="hidden" name="produto" value="Gestão de Milhas">' : `<div id="reServicos"><label class="fl" style="margin-bottom:4px"><span>Produtos (marque todos que entram)</span></label><div class="chips" id="reProd" style="flex-wrap:wrap">${RE_PRODUTOS.map(o => `<button type="button" data-p="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="reItens"></div></div>`}${ADMIN || GER() ? `<label class="fl"><span>Responsável</span><select name="responsavel_id"><option value="" ${!r.responsavel_id || !D.time.some(t => t.user_id === r.responsavel_id) ? 'selected' : ''}>Sem responsável</option>${D.time.map(t => `<option value="${t.user_id}" ${t.user_id === r.responsavel_id ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label>` : ''}<div class="grupo">Cliente</div>${campo('cliente', 'Nome do cliente ou empresa', r.cliente, 'text', 'required list="dlCli"')}<datalist id="dlCli">${(D.pessoas || []).slice(0, 3000).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist><input type="hidden" name="pessoa_id" value="${esc(r.pessoa_id || '')}"><div class="sub" id="fichaRe">${r.pessoa_id && podeAba('crm') ? `<button type="button" id="abrirFichaRe" style="color:var(--verde);font-weight:600;text-decoration:underline">Abrir a ficha do cliente ›</button>` : ''}</div>${campo('contato', 'WhatsApp ou e-mail', r.contato)}<div id="cliResumo"></div><div id="cliNovo" hidden><div class="config" style="margin:6px 0">Cliente novo: a ficha é criada ao salvar. Já preencha o que tiver.</div><div class="duas-col">${campo('cn_nasc', 'Nascimento', '', 'date')}${campo('cn_email', 'E-mail', '', 'email')}</div></div>${temOrigemCol() ? `<div class="fl" style="margin-bottom:4px"><span>Como chegou</span></div><div id="reOrigem"></div><input type="hidden" name="origem" value="${esc(r.origem || '')}">` : `<label class="fl"><span>Como chegou</span><select name="origem"><option value="">-</option>${RE_ORIGENS.map(o => `<option ${o === r.origem ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`}${G ? '</details><div style="order:-4">' + (GB ? cbAbre('quem', 'Quem conduz', gbRes.quem) : '') + htmlGestaoSdr(r) + (GB ? cbFecha : '') + '</div><div style="order:-5">' + (GB ? cbAbre('etapa', 'Etapa e próximo passo', gbRes.etapa) : '') : ''}<div class="grupo">Etapa</div><div class="etapas" id="reRes">${[...etapasDe(G), ...FINAIS].map(x => `<button type="button" data-v="${x}" class="${x === etapaDe(r) ? 'on' : ''}">${x}</button>`).join('')}</div>` : `${CB ? cbAbre('cliente', 'Contato e ficha', cbRes.cliente) : '<div class="grupo">Cliente</div>'}<div class="cli-lado">${campo('cliente', 'Nome do cliente ou empresa', r.cliente, 'text', 'required list="dlCli"')}${campo('contato', 'WhatsApp ou e-mail', r.contato)}</div><datalist id="dlCli">${(D.pessoas || []).slice(0, 3000).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist><input type="hidden" name="pessoa_id" value="${esc(r.pessoa_id || '')}"><div class="sub" id="fichaRe">${r.pessoa_id && podeAba('crm') ? `<button type="button" id="abrirFichaRe" style="color:var(--verde);font-weight:600;text-decoration:underline">Abrir a ficha do cliente ›</button>` : ''}</div><div id="cliResumo"></div><div id="cliNovo" hidden><div class="config" style="margin:6px 0">Cliente novo: a ficha é criada ao salvar. Já preencha o que tiver.</div><div class="duas-col">${campo('cn_nasc', 'Nascimento', '', 'date')}${campo('cn_email', 'E-mail', '', 'email')}</div></div>${temOrigemCol() ? `<div class="fl" style="margin-bottom:4px"><span>Como chegou</span></div><div id="reOrigem"></div><input type="hidden" name="origem" value="${esc(r.origem || '')}">` : `<label class="fl"><span>Como chegou</span><select name="origem"><option value="">-</option>${RE_ORIGENS.map(o => `<option ${o === r.origem ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`}${CB ? cbFecha + cbAbre('etapa', 'Etapa', cbRes.etapa) : ''}<label class="fl"><span>Etapa</span><select id="reEtapaSel">${[...etapasDe(false), ...FINAIS].map(x => `<option value="${esc(x)}" ${x === etapaDe(r) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label><div class="etapas" id="reRes" hidden>${[...etapasDe(G), ...FINAIS].map(x => `<button type="button" data-v="${x}" class="${x === etapaDe(r) ? 'on' : ''}">${x}</button>`).join('')}</div>${sel('tipo', 'Tipo', RE_TIPOS, r.tipo)}<input type="hidden" name="data" value="${esc(dl(r.data))}">`}
+      ${G ? `${G ? `<details class="gsec" style="order:-3" ${nova ? 'open' : ''}><summary><span>Contato e ficha<small>Cliente, contato, origem e responsável</small></span></summary>` : ''}<div class="grupo">Atendimento</div><input type="hidden" name="data" value="${esc(dl(r.data))}">${sel('tipo', 'Tipo', RE_TIPOS, r.tipo)}${G ? '<input type="hidden" name="produto" value="Gestão de Milhas">' : `<div id="reServicos"><label class="fl" style="margin-bottom:4px"><span>Produtos (marque todos que entram)</span></label><div class="chips" id="reProd" style="flex-wrap:wrap">${RE_PRODUTOS.map(o => `<button type="button" data-p="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="reItens"></div></div>`}${ADMIN || GER() ? `<label class="fl"><span>Responsável</span><select name="responsavel_id"><option value="" ${!r.responsavel_id || !D.time.some(t => t.user_id === r.responsavel_id) ? 'selected' : ''}>Sem responsável</option>${D.time.map(t => `<option value="${t.user_id}" ${t.user_id === r.responsavel_id ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label>` : ''}<div class="grupo">Cliente</div>${campo('cliente', 'Nome do cliente ou empresa', r.cliente, 'text', 'required list="dlCli"')}<datalist id="dlCli">${(D.pessoas || []).slice(0, 3000).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist><input type="hidden" name="pessoa_id" value="${esc(r.pessoa_id || '')}"><input type="hidden" name="pessoas_extra_ids" value="${esc((Array.isArray(r.pessoas_extra) ? r.pessoas_extra : []).filter(Boolean).join(','))}"><div class="sub" id="fichaRe">${r.pessoa_id && podeAba('crm') ? `<button type="button" id="abrirFichaRe" style="color:var(--verde);font-weight:600;text-decoration:underline">Abrir a ficha do cliente ›</button>` : ''}</div><div id="reExtras" class="re-extras"></div>${campo('contato', 'WhatsApp ou e-mail', r.contato)}<div id="cliResumo"></div><div id="cliNovo" hidden><div class="config" style="margin:6px 0">Cliente novo: a ficha é criada ao salvar. Já preencha o que tiver.</div><div class="duas-col">${campo('cn_nasc', 'Nascimento', '', 'date')}${campo('cn_email', 'E-mail', '', 'email')}</div></div>${temOrigemCol() ? `<div class="fl" style="margin-bottom:4px"><span>Como chegou</span></div><div id="reOrigem"></div><input type="hidden" name="origem" value="${esc(r.origem || '')}">` : `<label class="fl"><span>Como chegou</span><select name="origem"><option value="">-</option>${RE_ORIGENS.map(o => `<option ${o === r.origem ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`}${G ? '</details><div style="order:-4">' + (GB ? cbAbre('quem', 'Quem conduz', gbRes.quem) : '') + htmlGestaoSdr(r) + (GB ? cbFecha : '') + '</div><div style="order:-5">' + (GB ? cbAbre('etapa', 'Etapa e próximo passo', gbRes.etapa) : '') : ''}<div class="grupo">Etapa</div><div class="etapas" id="reRes">${[...etapasDe(G), ...FINAIS].map(x => `<button type="button" data-v="${x}" class="${x === etapaDe(r) ? 'on' : ''}">${x}</button>`).join('')}</div>` : `${CB ? cbAbre('cliente', 'Contato e ficha', cbRes.cliente) : '<div class="grupo">Cliente</div>'}<div class="cli-lado">${campo('cliente', 'Nome do cliente ou empresa', r.cliente, 'text', 'required list="dlCli"')}${campo('contato', 'WhatsApp ou e-mail', r.contato)}</div><datalist id="dlCli">${(D.pessoas || []).slice(0, 3000).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist><input type="hidden" name="pessoa_id" value="${esc(r.pessoa_id || '')}"><input type="hidden" name="pessoas_extra_ids" value="${esc((Array.isArray(r.pessoas_extra) ? r.pessoas_extra : []).filter(Boolean).join(','))}"><div class="sub" id="fichaRe">${r.pessoa_id && podeAba('crm') ? `<button type="button" id="abrirFichaRe" style="color:var(--verde);font-weight:600;text-decoration:underline">Abrir a ficha do cliente ›</button>` : ''}</div><div id="reExtras" class="re-extras"></div><div id="cliResumo"></div><div id="cliNovo" hidden><div class="config" style="margin:6px 0">Cliente novo: a ficha é criada ao salvar. Já preencha o que tiver.</div><div class="duas-col">${campo('cn_nasc', 'Nascimento', '', 'date')}${campo('cn_email', 'E-mail', '', 'email')}</div></div>${temOrigemCol() ? `<div class="fl" style="margin-bottom:4px"><span>Como chegou</span></div><div id="reOrigem"></div><input type="hidden" name="origem" value="${esc(r.origem || '')}">` : `<label class="fl"><span>Como chegou</span><select name="origem"><option value="">-</option>${RE_ORIGENS.map(o => `<option ${o === r.origem ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`}${CB ? cbFecha + cbAbre('etapa', 'Etapa', cbRes.etapa) : ''}<label class="fl"><span>Etapa</span><select id="reEtapaSel">${[...etapasDe(false), ...FINAIS].map(x => `<option value="${esc(x)}" ${x === etapaDe(r) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label><div class="etapas" id="reRes" hidden>${[...etapasDe(G), ...FINAIS].map(x => `<button type="button" data-v="${x}" class="${x === etapaDe(r) ? 'on' : ''}">${x}</button>`).join('')}</div>${sel('tipo', 'Tipo', RE_TIPOS, r.tipo)}<input type="hidden" name="data" value="${esc(dl(r.data))}">`}
       <input type="hidden" name="etapa" value="${esc(etapaDe(r))}">
       ${G ? `<div id="blEtapaG">${ETG(etapaDe(r))}</div>` : ''}
       <div id="blFechou">${G ? (vf => campo('valor_fechado', 'Valor fechado (R$)', r.valor_fechado ?? (vf ? vf.v : ''), 'number') + (r.valor_fechado == null && vf ? `<div class="sub" style="margin:-4px 0 8px">Preenchido com o valor ${vf.de}. Dá para mudar.</div>` : ''))(valorFechouGestao(r)) : `<div class="grupo">Como o cliente fechou</div><div id="reDaCot"></div><div id="reResumoFech"></div><div id="reFech"></div>${campo('valor_fechado', 'Valor fechado (R$)', r.valor_fechado, 'number')}<div class="sub" id="reFechPend">${r.resultado === 'Fechou' && VENDA.concluida(r) ? 'Venda lançada na planilha.' + (r.conferencia_status === 'a_conferir' ? ' Está em Vendas a conferir.' : r.conferencia_status === 'conferida' ? ` Conferida${r.conferida_por && nomeTime(r.conferida_por) ? ' por ' + esc(nomeTime(r.conferida_por)) : ''}${r.conferida_em ? ' em ' + dataBR(String(r.conferida_em).slice(0, 10)) : ''}.` : '') : 'Ao marcar Fechou, o card fica fechado com a opção, o valor e a forma de pagamento. Depois, "Lançar venda" manda para a planilha e pede só o que faltar (custo, onde comprou, localizador, horário dos voos ou comprovante).'}</div>${!nova && r.resultado === 'Fechou' && !VENDA.concluida(r) ? '<button class="sec grande" type="button" id="reLancar" style="width:100%;margin-top:8px">Lançar venda</button>' : ''}`}</div>
@@ -6711,6 +6758,43 @@ function telaFormReuniao(P) {
   });
   f.elements.cliente.addEventListener('input', () => { if (!pessoaPorNome(f.elements.cliente.value)) { f.elements.pessoa_id.value = nova ? '' : f.elements.pessoa_id.value; } resumoCli(); });
   resumoCli();
+  // Mais de uma pessoa no mesmo pedido (casal, os dois sócios, uma família): a primeira ficha continua a principal
+  // (contato e WhatsApp do card); as outras ficam em pessoas_extra. O nome do card monta sozinho ("Isadora e Matheus")
+  // enquanto ninguém o escreveu à mão, e as pessoas entram nas sugestões de "Quem viaja".
+  if ($('reExtras') && f.elements.pessoas_extra_ids) {
+    const fx = f.elements.pessoas_extra_ids, pN = (id) => (D.pessoas || []).find(x => x.id === id);
+    const ext = () => fx.value.split(',').filter(Boolean);
+    const nrmX = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const nomeAuto = () => { const ns = [f.elements.pessoa_id.value, ...ext()].filter(Boolean).map(pN).filter(Boolean).map(p => String(p.nome).trim().split(/\s+/)[0]);
+      return ns.length < 2 ? '' : ns.slice(0, -1).join(', ') + ' e ' + ns[ns.length - 1]; };
+    let nomeAnt = nomeAuto();
+    const desenhaX = (abrir, aviso) => {
+      const L = ext();
+      $('reExtras').innerHTML = `${L.length ? `<div class="fl" style="margin:4px 0"><span>Também neste pedido</span></div><div class="chips" style="flex-wrap:wrap">${L.map(id => { const p = pN(id); return `<button type="button" class="on" data-pxr="${esc(id)}" aria-label="Tirar ${esc(p ? p.nome : 'esta pessoa')} do pedido">${esc(p ? p.nome : 'Ficha')} ✕</button>`; }).join('')}</div>` : ''}
+        ${abrir ? `<label class="fl"><span>Outra pessoa (nome da ficha)</span><input id="pxNovo" list="dlCli" autocomplete="off" placeholder="Digite o nome e escolha"></label>` : `<button type="button" class="ped-lk" id="pxMais">+ Outra pessoa neste pedido</button>`}
+        ${aviso ? `<div class="sub" style="margin:0 0 8px;color:var(--alerta)">${esc(aviso)}</div>` : ''}`;
+    };
+    const muda = (L) => {
+      fx.value = [...new Set(L)].filter(id => id && id !== f.elements.pessoa_id.value).join(',');
+      const novo = nomeAuto(), cur = f.elements.cliente.value.trim(), pr = pN(f.elements.pessoa_id.value);
+      if (!cur || (nomeAnt && cur === nomeAnt) || (pr && nrmX(cur) === nrmX(pr.nome))) f.elements.cliente.value = novo || (pr ? pr.nome : cur);
+      nomeAnt = novo; desenhaX(false);
+      if (f._vgNomes) f._vgNomes();
+      f.dispatchEvent(new FocusEvent('focusout'));
+    };
+    $('reExtras').addEventListener('click', (e) => {
+      if (e.target.closest('#pxMais')) { desenhaX(true); const i = $('pxNovo'); if (i) i.focus(); return; }
+      const b = e.target.closest('[data-pxr]'); if (b) muda(ext().filter(id => id !== b.dataset.pxr));
+    });
+    $('reExtras').addEventListener('change', (e) => {
+      if (e.target.id !== 'pxNovo' || !e.target.value.trim()) return;
+      const p = pessoaPorNome(e.target.value);
+      if (!p) return desenhaX(true, 'Essa pessoa ainda não tem ficha. Escolha um nome da lista ou cadastre a pessoa em Clientes.');
+      if (p.id === f.elements.pessoa_id.value || ext().includes(p.id)) return desenhaX(false, p.nome + ' já está neste pedido.');
+      muda([...ext(), p.id]);
+    });
+    desenhaX(false);
+  }
   // Como chegou: a origem é da pessoa e fica congelada. Cliente com origem marcada: só mostra. Sem origem: pergunta (obrigatório no atendimento novo)
   let SRE = null, pRe = undefined;
   const origemRe = () => {
@@ -6770,7 +6854,7 @@ function telaFormReuniao(P) {
     const desenhaNomes = () => {
       const n = Math.max(+fe.vg_pax.value || 0, nomesVg().length);
       NM = NM.filter((p, i) => i < n || String(p.nome || '').trim()); while (NM.length < n) NM.push({ nome: '' });
-      const S = VENDA.familiaDe({ D }, { pessoaId: fe.pessoa_id.value || r.pessoa_id, cliente: fe.cliente.value || r.cliente }), usados = new Set(NM.map(p => p.pessoa_id).filter(Boolean));
+      const S = ((F0) => F0.concat((fe.pessoas_extra_ids ? fe.pessoas_extra_ids.value.split(',') : []).filter(id => id && !F0.some(o => o.id === id)).map(id => (D.pessoas || []).find(o => o.id === id)).filter(Boolean)))(VENDA.familiaDe({ D }, { pessoaId: fe.pessoa_id.value || r.pessoa_id, cliente: fe.cliente.value || r.cliente })), usados = new Set(NM.map(p => p.pessoa_id).filter(Boolean));
       $('vgNomes').innerHTML = n ? `<div class="fl" style="margin-bottom:4px"><span>Quem viaja (opcional)</span></div>${S.length ? `<div class="chips vg-sug">${S.map(o => `<button type="button" data-vgnm="${esc(o.id)}" class="${usados.has(o.id) ? 'on' : ''}">${esc(o.nome)}</button>`).join('')}</div>` : ''}<div class="vg-nomes">${NM.map((p, i) => `<div class="vg-quem"><label class="fl"><span>Passageiro ${i + 1}</span><input data-vgn="${i}" value="${esc(p.nome || '')}" list="dlCli" autocomplete="off" placeholder="Nome completo"></label>
         <div class="duas-col"><label class="fl"><span>CPF</span><input data-vgc="${i}" value="${esc(p.cpf || '')}" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" aria-label="CPF do passageiro ${i + 1}"></label><label class="fl"><span>Nascimento</span><input type="date" data-vgd="${i}" value="${esc(p.nasc || '')}" max="${hojeISO()}" aria-label="Nascimento do passageiro ${i + 1}"></label></div>
         <div class="vg-aviso" data-vga="${i}" aria-live="polite">${esc(cpfAviso(p.cpf))}</div></div>`).join('')}</div>` : '';
@@ -7339,6 +7423,8 @@ function telaFormReuniao(P) {
     if (nova && r.solicitacao_id) row.solicitacao_id = r.solicitacao_id;
     if (nova && r.card_anterior_id) row.card_anterior_id = r.card_anterior_id;
     if (g('pessoa_id')) row.pessoa_id = g('pessoa_id');
+    // as outras pessoas do pedido: só grava quando o card tem ou já teve alguma
+    if (f.elements.pessoas_extra_ids) { const px = g('pessoas_extra_ids').split(',').filter(id => id && id !== row.pessoa_id); if (px.length || (Array.isArray(base.pessoas_extra) && base.pessoas_extra.length)) row.pessoas_extra = px.length ? px : null; }
     if (G) {
       const q = { ...(base.qualificacao || {}), ...(f._diag ? DG.paraQualificacao(f._diag.L, f._diag.resp()) : {}), granola: g('q_granola'), prioridade: g('q_prioridade') };
       row.qualificacao = q; row.sdr_id = g('sdr_id') || null; row.closer_id = g('closer_id') || null;
@@ -8029,7 +8115,7 @@ function htmlCardLeitura(r, base, V) {
   const acao = cbAcao(r, base), IT = cbItens(r);
   const prods = [...new Set((IT.length ? IT.map(x => x.produto) : String(r.produto || '').split(' + ')).filter(Boolean).map(rotProd))].join(' + ');
   const sec = (k, h) => h ? `<section class="cbf-s" data-cbs="${k}">${h}</section>` : '';
-  return `<div class="cbf-topo">${prods ? `<span class="cbf-prods">${esc(prods)}</span>` : ''}<span class="cb-etapa">${esc(rotEtapa(et))}</span>${cliDaGestao(r) ? '<span class="cb-ges">Cliente da Gestão</span>' : ''}</div>
+  return `<div class="cbf-topo">${prods ? `<span class="cbf-prods">${esc(prods)}</span>` : ''}<span class="cb-etapa">${esc(rotEtapa(et))}</span>${(t => t ? `<span class="cb-ges">${t}</span>` : '')(etiquetaCard(r))}</div>
     <div class="cbf">
       ${sec('passagem', htmlCbPassagem(r, V))}
       ${sec('quem', htmlCbViajantes(r, V))}

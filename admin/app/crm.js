@@ -6,7 +6,7 @@ import { textoTrecho } from '/admin/app/venda.js?v=52';
 
 const verValor = (X) => X.ADMIN || (X.pode && X.pode('financeiro'));
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
-const PAPEIS = { lead: 'Lead', cliente: 'Cliente', gestao: 'Gestão', passageiro: 'Passageiro', parceiro: 'Afiliado', fornecedor: 'Fornecedor' };
+const PAPEIS = { lead: 'Lead', cliente: 'Cliente', gestao: 'Gestão', passageiro: 'Passageiro', parceiro: 'Afiliado', fornecedor: 'Fornecedor', socio: 'Sócio', colaborador: 'Colaborador' };
 const INTERESSES = { viagens: 'Viagens e passagens', gestao: 'Gestão de Milhas' };
 // Lead vira cliente na primeira compra: emissão ligada à ficha, atendimento fechado ou marcação manual (quem comprou antes do app)
 export function ehCliente(D, p) {
@@ -17,7 +17,7 @@ export function ehCliente(D, p) {
 const ehLead = (D, p) => !ehCliente(D, p) && !(((p.papeis || []).includes('fornecedor') || (p.papeis || []).includes('parceiro')) && !(p.interesse || []).length);
 // leads e clientes (sem fornecedor ou parceiro que não quer viajar): os aniversários do calendário do Comercial
 export const leadOuCliente = (D, p) => ehCliente(D, p) || ehLead(D, p);
-const rotulos = (D, p) => [ehCliente(D, p) ? 'Cliente' : !ehLead(D, p) ? '' : 'Lead' + ((p.interesse || []).length ? ' · ' + p.interesse.map(k => INTERESSES[k] || k).join(' e ') : ''), ...(p.papeis || []).filter(k => k === 'gestao' || k === 'passageiro' || k === 'parceiro' || k === 'fornecedor').map(k => PAPEIS[k])].filter(Boolean);
+const rotulos = (D, p) => [ehCliente(D, p) ? 'Cliente' : !ehLead(D, p) ? '' : 'Lead' + ((p.interesse || []).length ? ' · ' + p.interesse.map(k => INTERESSES[k] || k).join(' e ') : ''), ...(p.papeis || []).filter(k => k === 'socio' || k === 'colaborador' || k === 'gestao' || k === 'passageiro' || k === 'parceiro' || k === 'fornecedor').map(k => PAPEIS[k])].filter(Boolean);
 const ORIGENS = ['Site', 'Indicação', 'Instagram', 'WhatsApp', 'Cliente antigo', 'Outro'];
 let VISTA = 'lista', PID = null, BUSCA = '', FILTRO = 'todos', MSG = '', TODAS = false;
 let ABRIR_ORIGEM = false; // ficha abre com o "Corrigir origem" já aberto (link do formulário de edição)
@@ -488,7 +488,7 @@ function telaForm(P, X) {
       <div class="grupo">Interesse</div>
       <div class="chips" id="interP" style="flex-wrap:wrap">${Object.entries(INTERESSES).map(([k, l]) => `<button type="button" data-k="${k}" class="${(p.interesse || []).includes(k) ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="grupo">Situação</div>
-      <div class="chips" id="papeis" style="flex-wrap:wrap">${[['cliente', 'Já comprou antes do app'], ['passageiro', 'Passageiro'], ...(X.ADMIN ? [['fornecedor', 'Fornecedor (compramos dele)']] : [])].map(([k, l]) => `<button type="button" data-k="${k}" class="${(p.papeis || []).includes(k) ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="chips" id="papeis" style="flex-wrap:wrap">${[['cliente', 'Já comprou antes do app'], ['passageiro', 'Passageiro'], ...(X.ADMIN ? [['fornecedor', 'Fornecedor (compramos dele)'], ['socio', 'Sócio da Maktub'], ['colaborador', 'Colaborador da Maktub']] : [])].map(([k, l]) => `<button type="button" data-k="${k}" class="${(p.papeis || []).includes(k) ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div id="parcCampos" ${(p.papeis || []).includes('parceiro') ? '' : 'hidden'}><div class="duas-col">${X.ADMIN ? campo('parc_pct', 'Remuneração do afiliado (%)', '', 'number', 'placeholder="10"') : ''}${verDocs ? campo('parceiro_pix', 'Chave Pix do afiliado', doc.parceiro_pix) : ''}</div>${X.ADMIN ? '<label class="fc"><input type="checkbox" name="parc_evento"><span>Este afiliado é um evento (quem vier por ele conta como Indicação de afiliado, mesmo com 0%)</span></label><div class="sub" style="margin-top:0">O percentual vale para as próximas vendas que ele indicar. O WhatsApp é o celular da ficha. Para evento, use o nome do evento no cadastro (ex.: Congresso X 2026).</div>' : '<div class="sub" style="margin-top:0">O percentual de repasse do afiliado é definido por um administrador.</div>'}</div>
       <div class="sub">Lead vira cliente sozinho na primeira compra (emissão ou atendimento fechado). Gestão é marcada quando a pessoa entra na Gestão de Milhas.</div>
       <label class="fl"><span>Anotações</span><textarea name="observacoes" rows="3">${esc(p.observacoes || '')}</textarea></label>
@@ -548,7 +548,7 @@ function telaForm(P, X) {
       aceita_comunicacao: f.elements.aceita_comunicacao.checked, nascimento: g('nascimento') || null, sexo: g('sexo') || null,
       ...(!temCol ? { origem: g('origem') || null, indicado_por: indP ? indP.id : null } : nova ? { origem: ori ? X.IND.ROTULO[ori.origem_canal] : null, indicado_por: ori ? ori.origem_indicado_por : null } : {}),
       ...(temCol ? { apelido: g('apelido') || null, ...(ori || {}) } : {}), observacoes: g('observacoes') || null,
-      papeis: [...new Set([...papeis, ...(p.papeis || []).filter(k => k === 'gestao' || (k === 'parceiro' && !X.ADMIN))])].filter(k => k !== 'lead'), interesse: [...inter] };
+      papeis: [...new Set([...papeis, ...(p.papeis || []).filter(k => k === 'gestao' || (!X.ADMIN && (k === 'parceiro' || k === 'socio' || k === 'colaborador')))])].filter(k => k !== 'lead'), interesse: [...inter] };
     $('salvarP').disabled = true; $('msgP').textContent = 'Salvando...';
     const q = nova ? X.sb.from('pessoas').insert(row).select().single() : X.sb.from('pessoas').update(row).eq('id', p.id).select().single();
     const { data, error } = await q;
