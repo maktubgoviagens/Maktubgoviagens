@@ -9,10 +9,15 @@ const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do a
 const PAPEIS = { lead: 'Lead', cliente: 'Cliente', gestao: 'Gestão', passageiro: 'Passageiro', parceiro: 'Afiliado', fornecedor: 'Fornecedor', socio: 'Sócio', colaborador: 'Colaborador' };
 const INTERESSES = { viagens: 'Viagens e passagens', gestao: 'Gestão de Milhas' };
 // Lead vira cliente na primeira compra: emissão ligada à ficha, atendimento fechado ou marcação manual (quem comprou antes do app)
+// card de várias pessoas (pessoas_extra): a venda é uma só, com um comprador principal (pessoa_id), mas o card
+// aparece na ficha de todas e todas viram cliente quando fecha. Valores e planilha continuam só no principal.
+export const doCard = (r, id) => !!r && !!id && (r.pessoa_id === id || (Array.isArray(r.pessoas_extra) && r.pessoas_extra.includes(id)));
+const junto = (D, r, id) => { const ns = [r.pessoa_id, ...(Array.isArray(r.pessoas_extra) ? r.pessoas_extra : [])].filter(x => x && x !== id).map(x => ((D.pessoas || []).find(o => o.id === x) || {}).nome).filter(Boolean).map(n => String(n).trim().split(/\s+/)[0]);
+  return ns.length ? 'junto com ' + (ns.length > 1 ? ns.slice(0, -1).join(', ') + ' e ' + ns[ns.length - 1] : ns[0]) : ''; };
 export function ehCliente(D, p) {
   if (!p) return false;
   if ((p.papeis || []).includes('cliente') || (p.papeis || []).includes('gestao')) return true;
-  return (D.emissoes || []).some(e => e.pessoa_id === p.id) || (D.reunioes || []).some(r => r.pessoa_id === p.id && r.resultado === 'Fechou');
+  return (D.emissoes || []).some(e => e.pessoa_id === p.id) || (D.reunioes || []).some(r => doCard(r, p.id) && r.resultado === 'Fechou');
 }
 const ehLead = (D, p) => !ehCliente(D, p) && !(((p.papeis || []).includes('fornecedor') || (p.papeis || []).includes('parceiro')) && !(p.interesse || []).length);
 // leads e clientes (sem fornecedor ou parceiro que não quer viajar): os aniversários do calendário do Comercial
@@ -204,7 +209,7 @@ function telaLista(P, X) {
 function linhaTempo(D, X, p) {
   const { esc, brl2, nomeTime } = X, L = [];
   (D.leads || []).filter(l => l.pessoa_id === p.id).forEach(l => L.push({ d: l.created_at, t: 'Pedido pelo site', s: [l.produto, l.tipo, l.destino].filter(Boolean).join(' · ') }));
-  (D.reunioes || []).filter(r => r.pessoa_id === p.id).forEach(r => L.push({ d: r.data, t: `${r.tipo || 'Atendimento'} · ${r.resultado === 'Em andamento' ? (r.etapa || 'em andamento') : r.resultado}`, s: [r.trecho || r.produto, r.valor_fechado ? brl2(r.valor_fechado) : r.valor_estimado ? 'cotado ' + brl2(r.valor_estimado) : '', r.responsavel_id ? 'por ' + nomeTime(r.responsavel_id) : ''].filter(Boolean).join(' · '), at: r.id }));
+  (D.reunioes || []).filter(r => doCard(r, p.id)).forEach(r => L.push({ d: r.data, t: `${r.tipo || 'Atendimento'} · ${r.resultado === 'Em andamento' ? (r.etapa || 'em andamento') : r.resultado}`, s: [r.trecho || r.produto, junto(D, r, p.id), r.valor_fechado ? brl2(r.valor_fechado) : r.valor_estimado ? 'cotado ' + brl2(r.valor_estimado) : '', r.responsavel_id ? 'por ' + nomeTime(r.responsavel_id) : ''].filter(Boolean).join(' · '), at: r.id }));
   (D.agenda || []).filter(a => a.pessoa_id === p.id).forEach(a => L.push({ d: a.data, t: `Reunião · ${a.status || ''}`, s: a.titulo || '', ag: a.id }));
   (D.avaliacoes || []).filter(a => a.pessoa_id === p.id && a.nota).forEach(a => L.push({ d: a.respondida_em, t: `Avaliou o atendimento · nota ${a.nota}`, s: [a.vendedor_id ? nomeTime(a.vendedor_id) : '', a.comentario ? `"${a.comentario}"` : ''].filter(Boolean).join(' · '), ag: a.reuniao_id }));
   emissoesDe(D, p.id).forEach(e => L.push({ d: e.data_negociacao, t: `${serv(e)}${[e.origem, e.destino].filter(Boolean).length ? ' · ' + [e.origem, e.destino].filter(Boolean).join(' → ') : ''}`, s: [e.pessoa_id === p.id ? (verValor(X) ? brl2(e.valor_receber) : '') : 'como passageiro', e.data_ida ? 'ida ' + new Date(e.data_ida + 'T12:00:00').toLocaleDateString('pt-BR') : '', e.vendedor_id ? 'por ' + nomeTime(e.vendedor_id) : '', e.pessoa_id === p.id && e.pago === false && verValor(X) ? 'a receber' : ''].filter(Boolean).join(' · '), em: e.id }));
@@ -230,11 +235,11 @@ function trechosCard(X, r) {
 }
 function atendimentosHtml(D, X, p) {
   const { esc } = X;
-  const L = (D.reunioes || []).filter(r => r.pessoa_id === p.id && !r.arquivado_em)
+  const L = (D.reunioes || []).filter(r => doCard(r, p.id) && !r.arquivado_em)
     .sort((a, b) => ((a.resultado === 'Em andamento') === (b.resultado === 'Em andamento') ? String(b.data || '').localeCompare(String(a.data || '')) : a.resultado === 'Em andamento' ? -1 : 1));
   if (!L.length) return '';
   const tag = (r) => r.resultado === 'Em andamento' ? ['', r.etapa || 'Em andamento'] : r.resultado === 'Fechou' ? ['ok', 'Fechou'] : r.resultado === 'Não fechou' ? ['alerta', 'Não fechou'] : ['', r.resultado || ''];
-  return `<section class="bloco"><h2>Atendimentos</h2>${L.slice(0, 30).map(r => { const [c, t] = tag(r); return `<button class="lin" data-at="${r.id}" style="width:100%;text-align:left;padding:10px 0;align-items:center"><span style="color:var(--verde);font-weight:500">${esc(r.trecho || String(r.produto || '').replace('Viagem completa / pacote', 'Outro') || r.tipo || 'Atendimento')}</span><span class="tag ${c}" style="flex:none">${esc(t)}</span></button>${trechosCard(X, r)}${diagCard(X, r)}`; }).join('')}</section>`;
+  return `<section class="bloco"><h2>Atendimentos</h2>${L.slice(0, 30).map(r => { const [c, t] = tag(r); return `<button class="lin" data-at="${r.id}" style="width:100%;text-align:left;padding:10px 0;align-items:center"><span style="color:var(--verde);font-weight:500">${esc(r.trecho || String(r.produto || '').replace('Viagem completa / pacote', 'Outro') || r.tipo || 'Atendimento')}</span><span class="tag ${c}" style="flex:none">${esc(t)}</span></button>${(j => j ? `<div class="sub" style="margin:-6px 0 6px">${esc(j)}</div>` : '')(junto(D, r, p.id))}${trechosCard(X, r)}${diagCard(X, r)}`; }).join('')}</section>`;
 }
 
 // ficha no celular: o que se usa sempre fica aberto; o resto abre ao tocar
@@ -407,7 +412,7 @@ function telaFicha(P, X) {
   // arquivar no lugar de excluir: a ficha sai das listas, nada é apagado e as vendas continuam ligadas a ela
   if ($('arquivarP')) $('arquivarP').onclick = async () => {
     if (p.cliente_id || p.parceiro_ref) return X.aviso('Esta ficha tem conta da Gestão ou cadastro de parceiro. Use "juntar fichas" em vez de arquivar.');
-    const usos = (D.emissoes || []).filter(e => e.pessoa_id === p.id).length + (D.reunioes || []).filter(r => r.pessoa_id === p.id).length;
+    const usos = (D.emissoes || []).filter(e => e.pessoa_id === p.id).length + (D.reunioes || []).filter(r => doCard(r, p.id)).length;
     const ok = await X.confirmarFolha('Arquivar a ficha de ' + p.nome + '?', ['Ela sai das fichas de clientes e das buscas.',
       usos ? `As ${usos} vendas e atendimentos dela continuam no app, ligados a ela.` : 'Nada é apagado.', 'Dá para restaurar em Mais, Arquivados. Se a pessoa voltar com o mesmo telefone, e-mail ou CPF, a ficha volta sozinha.'], 'Arquivar');
     if (!ok) return;
@@ -593,7 +598,7 @@ function telaForm(P, X) {
 function telaDups(P, X) {
   const { D, $, esc, brlC } = X;
   const L = (D.dups || []).map(d => ({ d, a: pessoa(D, d.pessoa_a), b: pessoa(D, d.pessoa_b) })).filter(x => x.a && x.b);
-  const usos = (p) => { const r = resumo(D, p.id); const at = (D.reunioes || []).filter(x => x.pessoa_id === p.id).length; return `${r.n} ${r.n === 1 ? 'emissão' : 'emissões'}${r.n ? ' · ' + brlC(r.total) : ''} · ${at} ${at === 1 ? 'atendimento' : 'atendimentos'}`; };
+  const usos = (p) => { const r = resumo(D, p.id); const at = (D.reunioes || []).filter(x => doCard(x, p.id)).length; return `${r.n} ${r.n === 1 ? 'emissão' : 'emissões'}${r.n ? ' · ' + brlC(r.total) : ''} · ${at} ${at === 1 ? 'atendimento' : 'atendimentos'}`; };
   const card = (p) => `<div style="flex:1;min-width:0"><b style="color:var(--verde)">${esc(p.nome)}</b><div class="meta" style="color:var(--tinta-2);font-size:16px;margin-top:4px">${esc(p.celular || 'sem celular')}<br>${esc(p.email || 'sem e-mail')}<br>${(p.papeis || []).map(k => PAPEIS[k]).join(', ')}<br>${usos(p)}</div></div>`;
   P.innerHTML = `
     <button class="voltar" id="voltar">‹ Voltar</button>
