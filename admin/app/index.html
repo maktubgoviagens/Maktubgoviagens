@@ -1668,7 +1668,7 @@ import * as CMP from '/admin/app/compromissos.js?v=24';
 import * as CX from '/admin/app/caixa.js?v=10';
 import * as DRE from '/admin/app/dre.js?v=15';
 import * as B2B from '/admin/app/b2b.js?v=12';
-import * as NOTA from '/admin/app/nota.js?v=6';
+import * as NOTA from '/admin/app/nota.js?v=7';
 import * as IND from '/admin/app/indicacoes.js?v=12';
 import * as AFI from '/admin/app/afiliados.js?v=3';
 import * as DG from '/admin/app/diagnostico.js?v=4';
@@ -3058,7 +3058,16 @@ PEND.semnota = { t: 'Notas fiscais a emitir', dica: 'Toque na venda para abrir o
   itens: () => vendasSemNota().map(e => ({ g: mesNome(String(e.data_negociacao).slice(0, 7)), id: e.id, t: e.comprador || e.produto || 'Venda',
     s: [dataBR(String(e.data_negociacao).slice(0, 10)), e.servico, e.localizador, pode('financeiro') && e.valor_receber ? brl2(e.valor_receber) : ''].filter(Boolean).join(' · '),
     q: !e.pago ? 'falta marcar o recebido do cliente' : devePagar(e) && !e.pago_fornecedor ? 'falta marcar o pago ao fornecedor' : 'pronta para emitir',
-    alerta: !e.pago || (devePagar(e) && !e.pago_fornecedor), abrir: () => abrirNota(e) })) };
+    alerta: !e.pago || (devePagar(e) && !e.pago_fornecedor), abrir: () => emitirDaLista(e) })) };
+// venda pronta: a folha da nota abre aqui mesmo, já conferida; com pendência, abre a venda em Emissões
+async function emitirDaLista(e) {
+  if (pode('financeiro') && e.pago && (!devePagar(e) || e.pago_fornecedor)) {
+    await NOTA.carregar(sb);
+    if (NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e) }).includes('data-nf="emitir"'))
+      return NOTA.emitir(e, { sb, esc, aviso, D, redesenhar: () => tela(), recebidos: async (x) => { if (!RECEB[x.id]) await carregarReceb([x.id]); return (RECEB[x.id] || []).map(r => r.recebido_em); } });
+  }
+  abrirNota(e);
+}
 // blocos prontos que abrem como lista própria
 const PEND_BLOCO = {
   google: { t: 'Avaliações no Google para responder', html: () => blocoAvgInicio(), ligar: (P) => ligarAvg(P, () => tela()) },
@@ -3271,7 +3280,7 @@ function resumoFinanceiro(FN) {
 }
 function telaInicio(P) {
   lerAvulsas();
-  const H = listaHoje(), hora = new Date().getHours(), FN = financeiroInicio(), DP = quandoDerTempo();
+  const H = listaHoje(), hora = new Date().getHours(), FN = financeiroInicio(), DP = quandoDerTempo(), e = (D.metas && D.metas.empresa) || {};
   const ger = ADMIN || GER(), time = HOJE_TIME();
   const L = [...H.agora, ...H.hoje, ...H.remarcar, ...H.semana], idx = (x) => L.indexOf(x);
   const bloco = (tit, X, extra) => X.length || extra ? `<div class="secao hj-tit">${tit}${X.length ? ` · ${X.reduce((t, x) => t + (x.n || 1), 0)}` : ''}</div>${extra || ''}${X.length ? `<div class="hj">${X.map(x => htmlItemHoje(x, idx(x))).join('')}</div>` : ''}` : '';
@@ -3284,12 +3293,12 @@ function telaInicio(P) {
   P.innerHTML = `
     <h1 class="titulo">${hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'}${D.eu ? ', <em>' + esc(D.eu) + '</em>' : ''}.</h1>
     <div class="sub hj-resumo">${H.total ? `${time ? 'O time tem' : 'Você tem'} <b>${plural(H.total, 'coisa', 'coisas')}</b> hoje.` : 'Tudo em dia. Nada para hoje.'}</div>
-    ${htmlAtalhosHoje(H)}
     ${podeLinkPag() ? '<button type="button" class="ac-sec hj-link" id="hjLinkPag">Gerar link de pagamento</button>' : ''}
     ${ger ? `<div class="seg hj-quem" id="hjQuem" role="tablist"><button type="button" data-t="0" class="${time ? '' : 'on'}">Só minhas</button><button type="button" data-t="1" class="${time ? 'on' : ''}">Ver o time</button></div>` : ''}
     ${ckTem ? ckH : ''}
     ${F.length ? `<div class="hj" id="hjLista" style="margin-top:14px">${VF.map(x => htmlItemHoje(x, idx(x))).join('')}</div>
       ${F.length > 5 ? `<button type="button" class="ini-res hj-vermais" id="hjVerMais">${HJ_TODOS ? 'Ver menos' : 'Ver mais ' + (F.length - 5)}</button>` : ''}` : ''}
+    ${htmlAtalhosHoje(H)}
     <details class="gsec hj-mais" id="hjMaisDia"${HJ_MAIS ? ' open' : ''}><summary><span>Mais coisas do dia<small>${esc(resumoMais)}</small></span></summary><div class="hj-mais-c">
     ${ckTem ? '' : ckH}
     ${H.remarcar.length ? `<div class="secao hj-tit">Remarcar · ${H.remarcar.length}</div><div class="sub" style="margin:-4px 0 10px">Retornos vencidos há mais de 3 dias. Escolha uma nova data ou encerre.</div><div class="hj">${H.remarcar.map(x => htmlItemHoje(x, idx(x))).join('')}</div>` : ''}
@@ -3297,6 +3306,7 @@ function telaInicio(P) {
     <div class="hj-cal"><button type="button" class="ini-res" data-ir-cal="1">Ver o calendário</button><button type="button" class="ini-res" id="hjTarefa">+ Tarefa</button></div>
     <div id="tdBloco" class="td-bloco" hidden></div>
     ${FN.length || ADMIN ? `<details class="gsec" id="iniFin" style="margin-top:20px"><summary><span>Financeiro<small${FN.some(x => x.al) ? ' style="color:var(--alerta)"' : ''}>${esc(resumoFinanceiro(FN))}</small></span></summary>${FN.length ? `<div class="hj" style="border:0;border-radius:0">${FN.map((x, i) => `<div class="hj-l"><button type="button" class="hj-t" data-fin="${i}"><span>${esc(x.t)}</span>${x.s ? `<small>${esc(x.s)}</small>` : ''}</button><span class="hj-n ${x.al ? 'al' : ''}">${x.n}</span></div>`).join('')}</div>` : '<div class="vazio" style="padding:0 14px 12px">Nada pendente no financeiro.</div>'}</details>` : ''}
+    ${ADMIN && podeAba('dre') ? `<button type="button" class="ini-mes" id="iniRes"><span>${new Date().toLocaleDateString('pt-BR', { month: 'long' }).replace(/^./, c => c.toUpperCase())}${e.lucro !== undefined ? `: <b>${brl(+e.lucro || 0)}</b> de lucro bruto` : ''}<small>Ver o resultado da empresa</small></span><span class="seta">›</span></button>` : ''}
     ${blocoDepois(DP)}</div></details>`;
   ligarItensHoje(P, L);
   ligarDepois(P, DP);
@@ -3310,10 +3320,11 @@ function telaInicio(P) {
   // + Tarefa: o mesmo formulário de "Minhas tarefas de hoje", aberto aqui
   $('hjTarefa').onclick = () => { $('hjTarefa').parentNode.hidden = true; $('tdBloco').hidden = false; TD_NOVA = true; desenharTarefasDia(); const i = $('tdForm') && $('tdForm').elements.titulo; if (i) i.focus(); };
   if ($('ckHr')) $('ckHr').onclick = () => abrirPend('voos');
+  if ($('iniRes')) $('iniRes').onclick = () => ir('dre');
   ligarAtalhosHoje(P);
   if ($('iniFin') && matchMedia('(min-width:1024px)').matches && FN.some(x => x.al)) $('iniFin').open = true;
 }
-// Atalhos do alto do Hoje: até 4 quadros, conforme o que a pessoa pode abrir. Cada número é o mesmo da tela que o toque abre.
+// Atalhos do Hoje, logo depois da lista: até 4 quadros, conforme o que a pessoa pode abrir. Cada número é o mesmo da tela que o toque abre.
 // A receber e A pagar vêm de resumoContas (a soma de Contas); quem escondeu os valores na Empresa também não vê aqui.
 let HJ_CONTAS = null, HJ_CONTAS_EM = null;
 function atalhosHoje(H) {
@@ -3969,6 +3980,19 @@ function telaFormEmissao(P) {
       ev.preventDefault(); notaEnviar(e, it.getAsFile(), pronto);
     };
     document.addEventListener('paste', colarTecla);
+  }
+  // nota automática (nota.js): o mesmo botão de emitir do cartão da lista entra no lugar de colar ou anexar
+  if ($('notaBloco') && pode('financeiro')) {
+    const bloco = $('notaBloco');
+    const por = () => {
+      if (!bloco.isConnected) return;
+      if (e.nota_gerada && f.elements.nota_gerada) f.elements.nota_gerada.checked = true;
+      const h = NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e) });
+      if (/data-nf="(emitir|status)"/.test(h)) { bloco.innerHTML = h; NOTA.ligar(bloco, ctxN); }
+      else { bloco.innerHTML = notaBotoes(e, ADMIN || e.vendedor_id === D.meuId); ligarNota(); }
+    };
+    const ctxN = { sb, esc, aviso, D, redesenhar: por, recebidos: async (x) => { if (!RECEB[x.id]) await carregarReceb([x.id]); return (RECEB[x.id] || []).map(r => r.recebido_em); } };
+    NOTA.carregar(sb).then(ok => { if (ok) por(); });
   }
   if (f.elements.comprador) f.elements.comprador.addEventListener('change', () => {
     const p = pessoaPorNome(f.elements.comprador.value);
@@ -9056,10 +9080,10 @@ function folhaComprovante(r, depois) {
 // Mais com 6 áreas (fase 1 da reformulação): Dinheiro, Equipe, Números, Clientes, Conteúdo e Ajustes.
 // Nada saiu do app: cada tela das 9 áreas antigas mora numa destas.
 const MAIS_GRUPOS = () => [
-  ['Clientes', [['crm', 'Clientes: fichas, família e duplicadas', ADMIN ? (D.dups || []).length : 0], ['origens', 'Origens para marcar', IND.pendentes(ctxIND())]]],
-  ['Dinheiro', [['dre', 'Resultado da empresa: lucro, gráfico e DRE completo'], ['financeiro', 'Financeiro das vendas: por vendedor, por serviço e fechar o mês'], ['receber', 'A receber'], ['pagar', 'A pagar'], ['conferir', 'Contas: a receber e a pagar'], ['compromissos', 'Contas: a receber e a pagar'], ['caixa', 'Investimentos e caixa'], ['opmilhas', 'Operação de milhas dos sócios']]],
+  ['Dinheiro', [['dre', 'Resultado da empresa: lucro, gráfico e DRE completo'], ['financeiro', 'Financeiro das vendas: por vendedor, por serviço e fechar o mês'], ['pagar', 'Contas: a receber e a pagar'], ['conferir', 'Contas: a receber e a pagar'], ['compromissos', 'Contas: a receber e a pagar'], ['caixa', 'Investimentos e caixa'], ['opmilhas', 'Operação de milhas dos sócios']]],
   ['Equipe', [['custos', 'Salários e despesas fixas'], ['comissoes', 'Comissões'], ['comissao', 'Minha comissão'], ['afiliados', 'Afiliados: indicações, comissões e pagamentos'], ['indicacoes', 'Indicações e origem dos clientes']]],
   ['Números', [['empresa', 'Painel da empresa: números, metas e atalhos'], ['metas', 'Metas do mês'], ['atividades', ADMIN || GER() ? 'Atividades da equipe e tempo por etapa' : 'Minhas atividades e tempos'], ['site', 'Números do site']]],
+  ['Clientes', [['crm', 'Clientes: fichas, família e duplicadas', ADMIN ? (D.dups || []).length : 0], ['origens', 'Origens para marcar', IND.pendentes(ctxIND())]]],
   ['Conteúdo', [['fornecedores', 'Hotéis e serviços'], ['acervo', 'Acervo de viagens: destinos e roteiros'], ['marketing', 'Marketing: posts, aprovação e estratégia']]],
   // lugar reservado para a tela das automações (Safira e avisos), quando ela existir: entra como item de Ajustes
   ['Ajustes', [['acessos', 'Equipe e acessos'], ['avisos', 'Avisos no celular, Telegram e WhatsApp', ADMIN ? avisosNovos().length : 0]]],
@@ -9072,13 +9096,12 @@ const naBarra = (k) => !!MAIS_NA_BARRA[k] && navItens().some(([x]) => x === MAIS
 // recolhido dentro da área Contas (não aparece solto no menu lateral)
 const MAIS_RECOLHIDO = ['caixa'];
 // não consulta a barra (a barra consulta o Mais): o índice mostra tudo o que a pessoa pode abrir
-const itemMaisOk = ([k]) => podeAba(k) && !(k === 'compromissos' && podeAba('pagar')) && !(k === 'conferir' && (podeAba('pagar') || podeAba('receber'))) && !(ADMIN && k === 'comissao') && !(!ADMIN && k === 'empresa'); // painel da empresa: só a administração
+const itemMaisOk = ([k]) => podeAba(k) && !(k === 'compromissos' && podeAba('pagar')) && !(k === 'conferir' && podeAba('pagar')) && !(ADMIN && k === 'comissao') && !(!ADMIN && k === 'empresa'); // painel da empresa: só a administração
 function itensMais() { return MAIS_GRUPOS().flatMap(([, L]) => L).filter(itemMaisOk); }
 const LE_NOVOS = () => pode('leads') ? leadsSemResposta().length : 0;
 /* Mais: busca e todas as telas à vista, por assunto. Um toque abre a tela. */
-// nome curto no botão (a busca e o menu do computador usam o nome de sempre)
-const MAIS_NOME = { dre: 'Resultado', opmilhas: 'Milhas dos sócios', fornecedores: 'Hotéis e serviços', acervo: 'Acervo de viagens', leads: 'Pedidos do site' };
-const maisNome = (x) => x.k && !x.sub ? MAIS_NOME[x.k] || NAV_CURTO[x.k] || maisPartes(x.t)[0] : x.t;
+// o mesmo nome curto do menu do computador
+const maisNome = (x) => x.k && !x.sub ? NAV_CURTO[x.k] || maisPartes(x.t)[0] : x.t;
 const maisAttr = (x) => x.k ? `data-ir="${x.k}"${x.sub ? ` data-sub="${x.sub}"` : ''}` : x.href ? `data-href="${x.href}"` : 'data-b2b';
 const maisGrade = (L) => `<div class="mais-g">${L.map(x => `<button type="button" ${maisAttr(x)}><span>${esc(maisNome(x))}</span>${x.n ? `<em class="mais-n">${x.n}</em>` : ''}</button>`).join('')}</div>`;
 // nomes curtos no menu lateral do computador
