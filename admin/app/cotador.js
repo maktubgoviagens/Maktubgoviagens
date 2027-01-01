@@ -7,13 +7,15 @@ const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do a
 import { acharPessoa } from '/admin/app/venda.js?v=52';
 import * as VG from '/admin/app/viagem.js?v=5';
 export const prepararAero = carregarNomes;
-let LISTA = null, ED = null, S = null, MARCA = null, RAPM = null, PRE = null, PEDIR = null;
+let LISTA = null, ED = null, S = null, MARCA = null, RAPM = null, PRE = null, PEDIR = null, VEIO = null, PASSOS = 0;
+const RASC = new Map(); // cotação rápida começada e não salva, por card: voltar e reabrir continua de onde parou
 // toda cotação pertence a um card do funil (S.reuniao_id). Sem card, o app pede para escolher um antes de abrir.
 // atendimento do funil de onde a cotação saiu: nome, destino e o id para mover o card
 export function novaRapida() { PRE = null; S = null; ED = null; PEDIR = 'rapida'; }
-export function preparar(pre) { PRE = pre || null; ED = null; S = null; PEDIR = null; }
+// pre.rapida: card só de passagem abre direto a cotação rápida (um toque a menos); os outros modelos seguem na tela Cotações
+export function preparar(pre) { PRE = pre || null; ED = null; S = null; PEDIR = pre && pre.rapida ? 'rapida' : null; VEIO = pre && pre.id || null; PASSOS = 1; }
 // abre uma cotação já salva (vinda do card)
-export function abrir(row) { PRE = null; PEDIR = null; S = JSON.parse(JSON.stringify(row.dados || {})); S._id = row.id; ED = String(row.id); }
+export function abrir(row) { PRE = null; PEDIR = null; S = JSON.parse(JSON.stringify(row.dados || {})); S._id = row.id; ED = String(row.id); VEIO = S.reuniao_id || null; PASSOS = 1; }
 const comPre = (d) => { if (!PRE) return d; d.reuniao_id = PRE.id; d.destino = d.destino || PRE.destino || ''; if (d.modelo === 'go') { d.para = PRE.cliente || ''; d.nomeZap = String(PRE.cliente || '').split(' ')[0]; } else if (d.modelo === 'corp') d.passageiro = PRE.cliente || ''; else d.cliente = PRE.cliente || '';
   (d.opcoes || []).forEach(o => { if (PRE.ida && !o.embarque) o.embarque = PRE.ida; if (PRE.volta && !o.retorno) o.retorno = PRE.volta; });
   const vs = d.voos || (d.opcoes && d.opcoes[0] && d.opcoes[0].voos) || [];
@@ -152,7 +154,7 @@ export function rota(hh) { ED = hh[1] || null; if (!ED) S = null; }
 export async function tela(P, X) {
   if (!MARCA) { try { const m = await import('/admin/app/cot-marca.js?v=2'); MARCA = m.MARCA; RAPM = m.RAP || null; } catch (e) { MARCA = { selo: '', ornato: '', assin: '', rodape: '' }; } }
   carregarAero(); const cfg = (X.D && X.D.cfg) || {}; TAXAS = cfg.taxas_cartao; REGRA = { desc: cfg.pix_desconto, n: cfg.parcelas_sem_juros };
-  if (PEDIR) { const tipo = PEDIR; PEDIR = null; return comCard(P, X, () => { S = comPre(tipo === 'rapida' ? NOVO_RAP() : tipo === 'corp' ? NOVO_CORP() : NOVO_GO()); PRE = null; ir(X, 'novo'); }); }
+  if (PEDIR) { const tipo = PEDIR; PEDIR = null; return comCard(P, X, () => { const q = tipo === 'rapida' && PRE && RASC.get(PRE.id); if (q) { S = q; PRE = null; X.aviso('Continuando a cotação que você começou.'); ir(X, 'novo'); return; } S = comPre(tipo === 'rapida' ? NOVO_RAP() : tipo === 'corp' ? NOVO_CORP() : NOVO_GO()); PRE = null; ir(X, 'novo'); }); }
   if (ED) return editor(P, X);
   return lista(P, X);
 }
@@ -238,12 +240,21 @@ function ligarCard(P, X, r) {
   if (X.cotacaoEnviada) X.cotacaoEnviada(r.id, { iniciada: true });
   X.aviso(`Cotação ligada ao card ${numC(r)}${r.cliente}.`);
 }
+// voltar da cotação: quem veio do card volta para o card. A rápida começada e ainda não salva fica guardada para continuar
+function sairDaCotacao(X) {
+  const id = S && S.reuniao_id;
+  if (id && S.modelo === 'rapida') { if (!S._id && !S.link_slug && ((S.voos || []).length || S.por)) RASC.set(id, S); else RASC.delete(id); }
+  const r = VEIO && cardDe(X, VEIO); S = null; VEIO = null;
+  if (r && X.abrirCard) return X.abrirCard(r.id, PASSOS);
+  ir(X, null);
+}
 function faixaCard(X) {
   const r = cardDe(X, S.reuniao_id);
-  if (r) return `<div class="config" style="margin-top:8px;display:flex;justify-content:space-between;gap:8px;align-items:center"><span>Card <b>${X.esc(numC(r) + r.cliente)}</b>${r.etapa ? ' · ' + X.esc(r.etapa) : ''}</span><button type="button" data-trocacard="1" style="background:none;border:0;color:var(--verde);text-decoration:underline;font:inherit;font-size:16px;cursor:pointer">trocar</button></div>`;
+  if (r) return `<div class="config" style="margin-top:8px;display:flex;justify-content:space-between;gap:8px;align-items:center"><button type="button" data-abrecard="${X.esc(r.id)}" style="background:none;border:0;padding:0;text-align:left;color:var(--tinta);font:inherit;cursor:pointer">Card <b style="text-decoration:underline">${X.esc(numC(r) + r.cliente)}</b>${r.etapa ? ' · ' + X.esc(r.etapa) : ''}</button><button type="button" data-trocacard="1" style="background:none;border:0;color:var(--verde);text-decoration:underline;font:inherit;font-size:16px;cursor:pointer">trocar</button></div>`;
   return `<div class="config" style="margin-top:8px;border-color:var(--alerta)"><b style="color:var(--alerta)">Cotação sem card.</b> Ligue a um atendimento antes de enviar ao cliente.<button type="button" class="zap" data-trocacard="1" style="width:100%;margin-top:8px">Ligar a um card</button></div>`;
 }
 function ligarFaixa(P, X) {
+  P.querySelectorAll('[data-abrecard]').forEach(b => b.onclick = () => { if (VEIO !== b.dataset.abrecard) PASSOS = 0; VEIO = b.dataset.abrecard; sairDaCotacao(X); });
   P.querySelectorAll('[data-verenvio]').forEach(b => b.onclick = () => verEnvio(X, b.dataset.verenvio));
   P.querySelectorAll('[data-trocacard]').forEach(b => b.onclick = () => escolherCard(P, X, (r) => ligarCard(P, X, r), () => editor(P, X)));
 }
@@ -368,7 +379,7 @@ export function aplicarCotacao(IT, F, d, k, o = {}) {
   }
   return { valor, nome: z.nome, itens: z.itens };
 }
-function ir(X, id) { ED = id; history.pushState(null, '', '#cotador' + (id ? '/' + id : '')); tela(X.$('pagina'), X); scrollTo(0, 0); }
+function ir(X, id) { ED = id; PASSOS++; history.pushState(null, '', '#cotador' + (id ? '/' + id : '')); tela(X.$('pagina'), X); scrollTo(0, 0); }
 
 async function lista(P, X) {
   const { $, sb, esc } = X;
@@ -420,7 +431,7 @@ function editor(P, X) {
     <div class="botoes4" style="margin-top:6px"><button class="sec" id="salvarC">Salvar rascunho</button><button class="sec" id="acervoC">Guardar no acervo</button></div>
     ${S._id ? '<button class="sec" id="duplicarC" style="width:100%;margin-top:6px">Duplicar para outro cliente</button>' : ''}
     <div class="sub" id="msgC"></div>`;
-  $('voltar').onclick = () => { S = null; ir(X, null); };
+  $('voltar').onclick = () => sairDaCotacao(X);
   const f = $('fCot');
   f.addEventListener('toggle', (e) => { const d = e.target.dataset && e.target.dataset.d; if (d) { if (e.target.open) ABERTOS.add(d); else ABERTOS.delete(d); } }, true);
   f.addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k) return; set(k, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
@@ -1137,7 +1148,7 @@ function editorRapida(P, X) {
     <label class="fl" style="margin-top:10px"><span>Nome do link (maktubgo.com.br/...)</span><input id="slugC" value="${h(S.slug || sugerirSlug())}" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="victor-santiago"></label>
     <button class="sec grande" id="linkC" style="width:100%;margin-top:6px">${S.link_slug ? 'Atualizar o link do cliente' : 'Gerar link para o cliente'}</button><div id="linkBox"></div>
     <div id="rpPrevia" style="margin-top:12px"></div>`;
-  $('voltar').onclick = () => { S = null; ir(X, null); };
+  $('voltar').onclick = () => sairDaCotacao(X);
   const f = $('fRap');
   const ligarEco = () => { const ck = $('rpEcoCk'); if (ck) ck.onchange = () => { S.eco = ck.checked; previa(); }; };
   let tm = null; const previa = () => { clearTimeout(tm); tm = setTimeout(() => { if (!num(S.por) || !$('rpPrevia')) return; imagemRapida().then(b => { if ($('rpPrevia')) $('rpPrevia').innerHTML = `<div class="sub">Prévia</div><img src="${URL.createObjectURL(b)}" style="max-width:100%;border:1px solid var(--linha)">`; }); }, 400); };
