@@ -3330,7 +3330,7 @@ let HJ_CONTAS = null, HJ_CONTAS_EM = null;
 function atalhosHoje(H) {
   const L = [], val = (v) => cbOlho() ? '•••' : v, conta = (k) => !HJ_CONTAS ? '…' : HJ_CONTAS[k] ? val(brlC(HJ_CONTAS[k].valor)) : 'Ver';
   const n = LE_NOVOS();
-  if (podeAba('leads') && pode('leads')) L.push(['Pedidos do site', n || 'Em dia', () => irPedidosEspera(), n > 0]);
+  if (podeAba('leads') && pode('leads')) L.push(['Pedidos do site', n || ((q) => q ? q + ' na semana' : 'Nenhum novo')(D.leads.filter(r => Date.now() - tsDe(r.created_at) < 7 * 864e5).length), () => irPedidosEspera(), n > 0]);
   if (ADMIN) {
     L.push(['A receber', conta('receber'), () => ir('receber'), false, 'receber'], ['A pagar', conta('pagar'), () => ir('pagar'), false, 'pagar']);
     if (podeAba('dre')) L.push(['Lucro bruto', val(brlC(soma(doMes(mesKey(new Date())), 'lucro_bruto'))), () => { EM_MES = mesKey(new Date()); ir('dre'); }]);
