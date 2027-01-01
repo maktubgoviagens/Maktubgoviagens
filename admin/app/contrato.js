@@ -6,6 +6,9 @@
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
 const ESTADOS_CIVIS = ['solteiro(a)', 'casado(a)', 'divorciado(a)', 'viúvo(a)', 'separado(a)', 'em união estável'];
 const STATUS = { gerado: ['Gerado', ''], enviado: ['Aguardando assinatura', 'alerta'], assinado: ['Assinado', 'ok'], recusado: ['Recusado', 'alerta'], cancelado: ['Cancelado', ''] };
+// um contrato por plano: o tipo diz qual modelo usar e o nome busca o valor do plano na tabela gestao_planos (valores só no banco)
+const PLANOS = [{ tipo: 'gestao_individual', nome: 'Individual' }, { tipo: 'gestao', nome: 'Essencial' }];
+const planoDaVersao = (v) => (PLANOS.find(p => String(v || '').includes('gestao-' + p.nome.toLowerCase())) || {}).nome || '';
 const LIMITE_GRATIS = 10, AVISO_LIMITE = 8;
 const so = (t) => String(t || '').replace(/\D/g, '');
 const fmtCpf = (cpf) => { const d = so(cpf); return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : (cpf || ''); };
@@ -307,15 +310,18 @@ export async function bloco(el, c, X) {
   if (!el) return;
   const { sb, esc } = X;
   const pf = (X.D.pessoas || []).find(x => x.cliente_id === c.id);
-  const [ct, mod, dx, dd] = await Promise.all([
+  const [ct, mod, dx, dd, pl] = await Promise.all([
     sb.from('contratos').select('*').eq('cliente_id', c.id).order('criado_em', { ascending: false }),
-    sb.from('contrato_modelos').select('id,versao,blocos').eq('tipo', 'gestao').eq('ativo', true).order('criado_em', { ascending: false }).limit(1).maybeSingle(),
+    sb.from('contrato_modelos').select('id,tipo,versao,blocos').in('tipo', PLANOS.map(p => p.tipo)).eq('ativo', true).order('criado_em', { ascending: false }),
     pf ? sb.from('contrato_dados_pessoa').select('*').eq('pessoa_id', pf.id).maybeSingle() : Promise.resolve({}),
-    pf ? sb.from('pessoas_documentos').select('cpf').eq('pessoa_id', pf.id).maybeSingle() : Promise.resolve({})
+    pf ? sb.from('pessoas_documentos').select('cpf').eq('pessoa_id', pf.id).maybeSingle() : Promise.resolve({}),
+    sb.from('gestao_planos').select('nome,valor_pix,parcelas,valor_parcela').eq('ativo', true)
   ]);
   if (!el.isConnected) return;
   if (ct.error || mod.error) { el.innerHTML = `<div class="vazio">${X.ADMIN ? 'Rode o 50-contratos.sql no Supabase para ativar os contratos.' : 'Contratos ainda não ativados.'}</div>`; return; }
-  if (!mod.data) { el.innerHTML = '<div class="vazio">Nenhum modelo de contrato ativo.</div>'; return; }
+  // o modelo mais novo de cada plano; enquanto só houver o da Essencial, a tela segue como era, sem escolha de plano
+  const planos = PLANOS.map(p => ({ ...p, modelo: (mod.data || []).find(m => m.tipo === p.tipo), tabela: (pl.data || []).find(t => t.nome === p.nome) || null })).filter(p => p.modelo);
+  if (!planos.length) { el.innerHTML = '<div class="vazio">Nenhum modelo de contrato ativo.</div>'; return; }
   const L = ct.data || [];
   // conferência silenciosa ao abrir a ficha: se algum contrato enviado já foi assinado no Autentique, atualiza sozinho
   // (o webhook já faz isso; aqui é a garantia caso o aviso tenha se perdido)
@@ -349,7 +355,7 @@ export async function bloco(el, c, X) {
     : `<div class="sub" style="margin-top:10px;color:var(--alerta)">Dados do contrato incompletos${quando ? ' (atualizados em ' + quando + ')' : ''}. Falta: ${esc(faltaDados.join(', '))}.</div>`;
   el.innerHTML = `
     ${L.length ? L.map(k => { const [rot, cls] = STATUS[k.status] || [k.status, '']; return `<div class="lanc" style="align-items:flex-start"><div style="flex:1"><b>Contrato de ${new Date(k.criado_em).toLocaleDateString('pt-BR')}</b>
-      <small style="display:block">${k.dados && k.dados.cortesia ? 'Cortesia · ' : k.valor_total ? 'R$ ' + dinheiro(k.valor_total) + ' · ' : ''}${k.assinado_em ? 'assinado em ' + new Date(k.assinado_em).toLocaleDateString('pt-BR') : k.enviado_em ? 'enviado em ' + new Date(k.enviado_em).toLocaleDateString('pt-BR') : 'ainda não enviado'}</small>
+      <small style="display:block">${planoDaVersao(k.modelo_versao) ? 'Gestão ' + planoDaVersao(k.modelo_versao) + ' · ' : ''}${k.dados && k.dados.cortesia ? 'Cortesia · ' : k.valor_total ? 'R$ ' + dinheiro(k.valor_total) + ' · ' : ''}${k.assinado_em ? 'assinado em ' + new Date(k.assinado_em).toLocaleDateString('pt-BR') : k.enviado_em ? 'enviado em ' + new Date(k.enviado_em).toLocaleDateString('pt-BR') : 'ainda não enviado'}</small>
       <span class="tag ${cls}" style="margin-top:6px;display:inline-block">${rot}</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
         ${k.status === 'gerado' ? `<button class="mini" data-k-enviar="${k.id}">Enviar para assinatura</button>` : ''}
@@ -405,12 +411,12 @@ export async function bloco(el, c, X) {
     res.innerHTML = `<div class="config" style="margin-top:8px">${esc(msg)}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${zap ? `<a class="zap" href="${esc(zap)}" target="_blank" rel="noopener">Mandar no WhatsApp</a>` : ''}<button class="mini" id="ctrPedirCopiar">Copiar link</button></div></div>`;
     X.$('ctrPedirCopiar').onclick = async () => { try { await navigator.clipboard.writeText(texto); X.aviso('Mensagem com o link copiada.'); } catch (_) { prompt('Copie o link:', data.link); } };
   };
-  if (X.$('ctrNovo')) X.$('ctrNovo').onclick = () => { FORM = { mes }; formulario(X.$('ctrForm'), c, pf, mod.data, X, el); };
-  if (FORM) formulario(X.$('ctrForm'), c, pf, mod.data, X, el);
+  if (X.$('ctrNovo')) X.$('ctrNovo').onclick = () => { FORM = { mes }; formulario(X.$('ctrForm'), c, pf, planos, X, el); };
+  if (FORM) formulario(X.$('ctrForm'), c, pf, planos, X, el);
   void enviadosMes;
 }
 
-async function formulario(box, c, pf, modelo, X, el) {
+async function formulario(box, c, pf, planos, X, el) {
   const { sb, esc, campo } = X;
   if (!pf) { box.innerHTML = '<div class="config" style="margin-top:10px">Este cliente da Gestão ainda não está ligado a uma ficha em Clientes. Ligue a ficha para puxar os dados.</div>'; return; }
   box.innerHTML = '<div class="vazio">Carregando dados...</div>';
@@ -447,6 +453,8 @@ async function formulario(box, c, pf, modelo, X, el) {
     ${campo('endereco_completo', 'Endereço completo (rua, número, complemento, bairro, cidade/UF)', ext.endereco_completo, 'text', 'required')}
     ${campo('cep', 'CEP', ext.cep ? fmtCep(ext.cep) : '', 'text', 'inputmode="numeric" required')}
     <div class="grupo">Condições</div>
+    ${planos.length > 1 ? `<div class="fl"><span>Plano da Gestão</span><div class="chips" id="ctrPlano" role="group" aria-label="Plano da Gestão">${planos.map(p => `<button type="button" data-plano="${p.tipo}" aria-pressed="false" style="min-height:48px;flex:1">${esc(p.nome)}</button>`).join('')}</div></div>
+    <div class="sub" id="ctrTabela" style="margin-top:0">Escolha o plano: cada um tem o seu contrato.</div>` : ''}
     ${campo('valor_total', 'Investimento total (R$)', at ? at.valor_estimado : '', 'number', 'required')}
     <div class="sub" id="ctrConta" style="margin-top:0"></div>
     <label class="fc"><input type="checkbox" name="cortesia"><span>Cortesia: cliente estratégico, sem investimento. O valor acima entra só como referência.</span></label>
@@ -467,16 +475,43 @@ async function formulario(box, c, pf, modelo, X, el) {
   </form>`;
   const f = box.querySelector('#fCtr'), g = (n) => f.elements[n] ? f.elements[n].value.trim() : '';
   const conta = () => { const t = Number(String(g('valor_total')).replace(',', '.')) || 0; if (f.elements.cortesia.checked) { X.$('ctrConta').textContent = t ? `Cortesia: o contrato mostra R$ ${dinheiro(t)} como valor de referência, sem cobrança.` : ''; return; } X.$('ctrConta').textContent = t ? `Implantação R$ ${dinheiro(t * 0.25)} (25%) · acompanhamento R$ ${dinheiro(t * 0.75)}, ou R$ ${dinheiro(t * 0.75 / 12)} por mês` : ''; };
-  f.elements.valor_total.oninput = conta; conta();
-  f.elements.forma.onchange = () => { X.$('ctrParc').hidden = g('forma') !== 'cartao' || f.elements.cortesia.checked; };
-  f.elements.cortesia.onchange = () => { const c = f.elements.cortesia.checked; f.elements.forma.closest('label').hidden = c; X.$('ctrParc').hidden = c || g('forma') !== 'cartao'; conta(); };
+  // plano escolhido: define o modelo e preenche o valor da tabela; valor negociado no card não é trocado, só avisado
+  let plano = planos.length === 1 ? planos[0] : null;
+  const num = (v) => Number(String(v).replace(',', '.')) || 0;
+  const noCartao = () => g('forma') === 'cartao' && !f.elements.cortesia.checked;
+  const totalCartao = (t) => t && t.parcelas > 1 ? t.parcelas * Number(t.valor_parcela) : 0;
+  const daTabela = (v) => planos.some(p => p.tabela && (v === Number(p.tabela.valor_pix) || v === totalCartao(p.tabela)));
+  const aplicarPlano = (preencher) => {
+    if (planos.length < 2) return;
+    box.querySelectorAll('[data-plano]').forEach(b => { const on = !!plano && b.dataset.plano === plano.tipo; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    const t = plano && plano.tabela, av = X.$('ctrTabela');
+    if (!plano) return;
+    if (!t) { av.style.color = ''; av.textContent = 'Este plano ainda não tem valor na tabela. Preencha o investimento abaixo.'; return; }
+    const cartao = noCartao(), tc = totalCartao(t), v = num(g('valor_total'));
+    if (preencher && (!v || daTabela(v))) f.elements.valor_total.value = cartao ? (tc || '') : Number(t.valor_pix);
+    if (preencher && cartao && tc && !g('parcelas')) f.elements.parcelas.value = t.parcelas;
+    const agora = num(g('valor_total')), n = Number(g('parcelas')) || 0;
+    let txt = `Tabela da ${plano.nome}: R$ ${dinheiro(t.valor_pix)} no Pix${tc ? ` ou ${t.parcelas}x de R$ ${dinheiro(t.valor_parcela)} no cartão` : ''}.`, alerta = false;
+    if (cartao && !tc) { txt += ' O parcelado deste plano ainda não foi definido: preencha o total no cartão.'; alerta = true; }
+    else if (cartao && n && n !== t.parcelas) { txt += ` Para ${n}x, confira o investimento total.`; alerta = true; }
+    else if (agora && agora !== (cartao ? tc : Number(t.valor_pix))) { txt += ` O investimento abaixo (R$ ${dinheiro(agora)}) está diferente da tabela. Confira.`; alerta = true; }
+    av.style.color = alerta ? 'var(--alerta)' : ''; av.textContent = txt;
+  };
+  box.querySelectorAll('[data-plano]').forEach(b => b.onclick = () => { plano = planos.find(p => p.tipo === b.dataset.plano); aplicarPlano(true); conta(); if (/Plano \(/.test(X.$('ctrFalta').textContent)) X.$('ctrFalta').textContent = ''; });
+  f.elements.valor_total.oninput = () => { conta(); aplicarPlano(false); };
+  f.elements.parcelas.oninput = () => aplicarPlano(false);
+  // valor do card igual ao da tabela de um plano: já vem marcado, e dá para mudar
+  if (!plano) { const v = num(g('valor_total')); plano = planos.find(p => v && p.tabela && (v === Number(p.tabela.valor_pix) || v === totalCartao(p.tabela))) || null; }
+  aplicarPlano(!g('valor_total')); conta(); // ao abrir, o valor combinado no card fica como está
+  f.elements.forma.onchange = () => { X.$('ctrParc').hidden = g('forma') !== 'cartao' || f.elements.cortesia.checked; aplicarPlano(true); conta(); };
+  f.elements.cortesia.onchange = () => { const c = f.elements.cortesia.checked; f.elements.forma.closest('label').hidden = c; X.$('ctrParc').hidden = c || g('forma') !== 'cartao'; aplicarPlano(true); conta(); };
   f.elements.cpf.oninput = (e) => { const d = so(e.target.value).slice(0, 11); e.target.value = d.length === 11 ? fmtCpf(d) : d; };
   X.$('ctrFechar').onclick = () => { FORM = null; box.innerHTML = ''; };
   const coletar = () => {
     const extNovo = { pessoa_id: pf.id, rg: g('rg') || null, rg_orgao_uf: g('rg_orgao_uf') || null, nacionalidade: g('nacionalidade') || null, estado_civil: g('estado_civil') || null, profissao: g('profissao') || null, endereco_completo: g('endereco_completo') || null, cep: so(g('cep')) || null };
     const cond = { valor_total: Number(String(g('valor_total')).replace(',', '.')) || 0, forma: g('forma'), parcelas: Number(g('parcelas')) || 0, programas: g('programas'), cidade: g('cidade'), data: g('data'), uso_imagem: g('uso_imagem'), cortesia: f.elements.cortesia.checked };
     const dados = montarDados({ p: pf, doc: { cpf: g('cpf'), nacionalidade: g('nacionalidade') }, ext: extNovo, cond });
-    const falta = faltando(camposDoModelo(modelo.blocos), dados);
+    const falta = plano ? faltando(camposDoModelo(plano.modelo.blocos), dados) : ['Plano (Individual ou Essencial)'];
     if (g('cpf') && !cpfOk(g('cpf'))) falta.unshift('CPF válido');
     if (cond.forma === 'cartao' && !cond.cortesia && !(cond.parcelas >= 2 && cond.parcelas <= 12)) falta.push('Número de parcelas (2 a 12)');
     if (!cond.uso_imagem) falta.push('Uso de imagem (autoriza ou não)');
@@ -493,8 +528,9 @@ async function formulario(box, c, pf, modelo, X, el) {
   };
   X.$('ctrBaixar').onclick = async () => {
     const { dados } = coletar();
+    if (!plano) { X.$('ctrFalta').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     const b = X.$('ctrBaixar'); b.disabled = true; b.textContent = 'Gerando...';
-    try { const blob = await gerarPdf(modelo, dados); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Contrato Gestao - ${dados.nome_completo || 'cliente'} (conferencia).pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); }
+    try { const blob = await gerarPdf(plano.modelo, dados); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Contrato Gestao - ${dados.nome_completo || 'cliente'} (conferencia).pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); }
     catch (e) { X.aviso('Não gerou o PDF: ' + e.message); }
     b.disabled = false; b.textContent = 'Baixar para conferir';
   };
@@ -506,7 +542,7 @@ async function formulario(box, c, pf, modelo, X, el) {
     let criado = null;
     try {
       await salvarDados(extNovo);
-      const blob = await gerarPdf(modelo, dados);
+      const modelo = plano.modelo, blob = await gerarPdf(modelo, dados);
       const ins = await sb.from('contratos').insert({ cliente_id: c.id, pessoa_id: pf.id, modelo_id: modelo.id, modelo_versao: modelo.versao, dados: { ...dados, _assinaturas: blob.layout }, valor_total: cond.valor_total, forma_pagamento: cond.cortesia ? 'pix' : cond.forma, parcelas: cond.forma === 'cartao' && !cond.cortesia ? cond.parcelas : null, pedir_selfie: f.elements.selfie.checked, status: 'gerado' }).select().single();
       if (ins.error) throw new Error(ins.error.message);
       criado = ins.data;
