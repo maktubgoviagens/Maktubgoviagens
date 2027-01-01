@@ -1646,7 +1646,7 @@ import * as CMP from '/admin/app/compromissos.js?v=24';
 import * as CX from '/admin/app/caixa.js?v=10';
 import * as DRE from '/admin/app/dre.js?v=14';
 import * as B2B from '/admin/app/b2b.js?v=12';
-import * as NOTA from '/admin/app/nota.js?v=8';
+import * as NOTA from '/admin/app/nota.js?v=9';
 import * as IND from '/admin/app/indicacoes.js?v=12';
 import * as AFI from '/admin/app/afiliados.js?v=3';
 import * as DG from '/admin/app/diagnostico.js?v=4';
@@ -3942,7 +3942,7 @@ function telaFormEmissao(P) {
       if (e.nota_gerada && f.elements.nota_gerada) f.elements.nota_gerada.checked = true;
       const h = NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e), grupo: grupoNota(e) });
       if (/data-nf="(emitir|status)"/.test(h)) { bloco.innerHTML = h; NOTA.ligar(bloco, ctxN); }
-      else { bloco.innerHTML = notaBotoes(e, ADMIN || e.vendedor_id === D.meuId); ligarNota(); }
+      else { bloco.innerHTML = notaBotoes(e, ADMIN || e.vendedor_id === D.meuId) + (/data-nf="cancelar"/.test(h) ? h : ''); ligarNota(); NOTA.ligar(bloco, ctxN); } // nota emitida: ver e cancelar
     };
     const ctxN = { sb, esc, aviso, D, grupo: grupoNota, redesenhar: por, recebidos: async (x) => { if (!RECEB[x.id]) await carregarReceb([x.id]); return (RECEB[x.id] || []).map(r => r.recebido_em); } };
     NOTA.carregar(sb).then(ok => { if (ok) por(); });
@@ -8430,8 +8430,10 @@ const grupoNota = (e) => {
 // (colar print ou arquivo, que já marca como emitida). "Marcar sem anexar" continua, como link pequeno.
 function notaUnica(e) {
   const auto = NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e), grupo: grupoNota(e) });
-  if (auto) return auto;
-  if (e.nota_arquivo) return `<button type="button" data-nota-pdf="${e.id}" class="ok"><span class="cx">↓</span><span>Ver nota</span></button>`;
+  const ver = e.nota_arquivo ? `<button type="button" data-nota-pdf="${e.id}" class="ok"><span class="cx">↓</span><span>Ver nota</span></button>` : '';
+  // nota emitida: ver e, para a administração, cancelar
+  if (auto) return (/data-nf="(emitir|status)"/.test(auto) ? '' : ver) + auto;
+  if (ver) return ver;
   if (e.nota_gerada) return `<button type="button" data-ck-nota="${e.id}" class="ok"><span class="cx">✓</span><span>Nota emitida</span></button>`;
   return `<button type="button" data-nota-pdf="${e.id}"><span class="cx">+</span><span>Anexar a nota</span></button><button type="button" class="link" data-ck-nota="${e.id}">marcar como emitida sem anexar</button>`;
 }

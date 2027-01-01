@@ -29,7 +29,7 @@ export function botao(e, { esc, admin, deveForn, grupo = [] }) {
   const n = NOTAS[e.id], b = (acao, cx, txt, cls = '') => `<button type="button" data-nf="${acao}" data-nf-id="${e.id}" class="${cls}"><span class="cx">${cx}</span><span>${txt}</span></button>`;
   if (n && rotulo(n)) return b('status', '…', rotulo(n));
   const teste = n && n.ambiente === 'homologacao';
-  if (n && n.status === 'issued' && !teste) return (n.arquivo_pdf ? '' : b('status', '↓', 'Buscar o PDF da nota')) + (admin ? b('cancelar', '×', `Cancelar a nota ${esc(n.numero || '')}`) : '');
+  if (n && n.status === 'issued' && !teste) return (n.arquivo_pdf ? '' : b('status', '↓', 'Buscar o PDF da nota')) + (admin ? b('cancelar', '×', 'Cancelar a nota fiscal') : '');
   const cancelada = n && n.status === 'cancelled' && !teste;
   if (cancelada && !admin) return '';
   if ((e.nota_gerada && !cancelada) || !e.pago || (deveForn && !e.pago_fornecedor) || !grupo.every(pronto)) return '';
@@ -185,7 +185,7 @@ function folha(e, pagoEm, ctx) {
 function motivo(n, esc) {
   return new Promise((ok) => {
     const el = document.createElement('div'); el.className = 'folha';
-    el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa" role="dialog" aria-label="Cancelar nota"><div class="ac-ftit">Cancelar a nota ${esc(n.numero || '')}</div>
+    el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa" role="dialog" aria-label="Cancelar nota"><div class="ac-ftit">Cancelar a nota fiscal</div>
       <p class="ac-fl">${esc(n.tomador_nome)} · ${brl(n.valor)}. O cancelamento vai para a prefeitura e não dá para desfazer.</p>
       <form><label class="fl"><span>Motivo (mínimo de 15 letras)</span><textarea name="motivo" rows="3" minlength="15" maxlength="255" required></textarea></label>
       <button type="submit" class="ac-prim">Cancelar a nota</button><button type="button" class="ac-sec">Voltar</button></form></div>`;
