@@ -9,29 +9,37 @@ export function carregar(sb) {
   return PEDIDO = PEDIDO || (async () => {
     const [c, n, q] = await Promise.all([sb.from('nota_config').select('*').eq('id', 1).maybeSingle(), sb.from('notas_fiscais').select('*').order('criado_em'), sb.from('nota_fila').select('*')]);
     if (c.error || n.error || !c.data) return false;
-    MODO = c.data.modo; AUTO = c.data.auto_desde || null; FILA = {}; (q.data || []).forEach(x => { FILA[x.emissao_id] = x; }); NOTAS = {}; n.data.forEach(x => { NOTAS[x.emissao_id] = x; });
+    MODO = c.data.modo; AUTO = c.data.auto_desde || null; FILA = {}; (q.data || []).forEach(x => { FILA[x.emissao_id] = x; }); NOTAS = {}; n.data.forEach(x => { NOTAS[x.emissao_id] = x; (x.emissoes_extra || []).forEach(id => { NOTAS[id] = x; }); }); // nota única do card: as outras vendas apontam para ela
     return true;
   })();
 }
 
 const rotulo = (n) => ({ enviando: 'Nota a confirmar: atualizar', queued: 'Nota sendo emitida: atualizar', processing: 'Nota sendo emitida: atualizar', cancelling: 'Cancelamento em análise: atualizar' }[n.status]);
 
-// botão no cartão da venda
-export function botao(e, { esc, admin, deveForn }) {
+// venda com nota em andamento ou emitida (dela ou da nota única do card)
+export const temNota = (id) => { const n = NOTAS && NOTAS[id]; return !!n && !['error', 'cancelled'].includes(n.status) && n.ambiente !== 'homologacao'; };
+// itens do card que entram na mesma nota: todos precisam estar recebidos e com o fornecedor pago
+const pronto = (x) => x.pago && (/gest[aã]o/i.test(x.servico || '') || !(+x.custo > 0) || x.pago_fornecedor);
+// a descrição da nota única: cada item na ordem da viagem
+const descricaoG = (G) => [...G].sort((a, b) => String(a.data_ida || '9').localeCompare(String(b.data_ida || '9'))).map(descricaoDe).filter(Boolean).join('; ');
+
+// botão no cartão da venda. grupo: as outras vendas do mesmo card que saem na mesma nota
+export function botao(e, { esc, admin, deveForn, grupo = [] }) {
   if (!NOTAS || (MODO === 'simulacao' && !admin)) return '';
   const n = NOTAS[e.id], b = (acao, cx, txt, cls = '') => `<button type="button" data-nf="${acao}" data-nf-id="${e.id}" class="${cls}"><span class="cx">${cx}</span><span>${txt}</span></button>`;
   if (n && rotulo(n)) return b('status', '…', rotulo(n));
   const teste = n && n.ambiente === 'homologacao';
-  if (n && n.status === 'issued' && !teste) return (n.arquivo_pdf ? '' : b('status', '↓', 'Buscar o PDF da nota')) + (admin ? b('cancelar', '×', `Cancelar a nota ${esc(n.numero || '')}`) : '');
+  if (n && n.status === 'issued' && !teste) return (n.arquivo_pdf ? '' : b('status', '↓', 'Buscar o PDF da nota')) + (admin ? b('cancelar', '×', 'Cancelar a nota fiscal') : '');
   const cancelada = n && n.status === 'cancelled' && !teste;
   if (cancelada && !admin) return '';
-  if ((e.nota_gerada && !cancelada) || !e.pago || (deveForn && !e.pago_fornecedor)) return '';
+  if ((e.nota_gerada && !cancelada) || !e.pago || (deveForn && !e.pago_fornecedor) || !grupo.every(pronto)) return '';
+  const juntos = grupo.length ? ` (${grupo.length + 1} itens do card juntos)` : '';
   if (MODO === 'simulacao') return b('emitir', '+', 'Simular nota fiscal');
   if (AUTO && (!n || teste) && String(e.data_negociacao || '') >= AUTO) { // sem o 99-nota-automatica.sql, AUTO é vazio
     const m = (FILA[e.id] || {}).motivo;
     return m ? b('emitir', '!', 'Nota parada: ' + esc(m), 'conf') : b('emitir', '+', 'Nota sai sozinha em minutos · emitir agora');
   }
-  return b('emitir', n && n.status === 'error' ? '!' : '+', n && n.status === 'error' ? 'Nota recusada: corrigir' : cancelada ? 'Emitir nota nova' : teste ? 'Emitir de novo (a anterior foi teste)' : 'Emitir nota fiscal', n && n.status === 'error' ? 'conf' : '');
+  return b('emitir', n && n.status === 'error' ? '!' : '+', n && n.status === 'error' ? 'Nota recusada: corrigir' : cancelada ? 'Emitir nota nova' : teste ? 'Emitir de novo (a anterior foi teste)' : 'Emitir nota fiscal' + juntos, n && n.status === 'error' ? 'conf' : '');
 }
 
 // situação da nota para as etiquetas do card: 'emitindo', 'parada' ou null (sem nota em andamento)
@@ -91,14 +99,16 @@ function folha(e, pagoEm, ctx) {
   const semCpf = e.pessoa_id && !(D.docs || []).some(d => d.pessoa_id === e.pessoa_id && dig(d.cpf));
   // a data do pagamento, se foi neste mês; senão, hoje
   const data0 = pagoEm && pagoEm.slice(0, 7) === hoje().slice(0, 7) ? pagoEm : hoje();
-  const gestao = /gest[aã]o/i.test(e.servico || ''), custo = gestao ? 0 : +e.custo || 0, sim = MODO === 'simulacao';
+  const G = [e, ...(ctx.grupo ? ctx.grupo(e) : [])]; // nota única do card
+  const gestao = /gest[aã]o/i.test(e.servico || ''), venda = G.reduce((t, x) => t + (+x.valor_receber || 0), 0), custo = gestao ? 0 : G.reduce((t, x) => t + (+x.custo || 0), 0), sim = MODO === 'simulacao';
   return new Promise((ok) => {
     const el = document.createElement('div'); el.className = 'folha';
     const cp = (nome, txt, v, extra = '') => `<label class="fl"><span>${txt}</span><input name="${nome}" value="${esc(v || '')}" required ${extra}></label>`;
     el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa" role="dialog" aria-label="Nota fiscal"><div class="ac-ftit">${sim ? 'Simular nota fiscal' : 'Emitir nota fiscal'}</div>
       ${sim ? '<p class="ac-fl">Modo de simulação: a Notaas confere os dados e nenhuma nota é emitida.</p>' : ''}
       ${n && n.status === 'error' ? `<p class="ac-fl"><span class="menos">Recusada antes: ${esc(n.erro || 'sem detalhe')}</span></p>` : ''}
-      <p class="ac-fl">Venda ${brl(e.valor_receber)} · custo ${brl(custo)} · <b>base da nota ${brl((+e.valor_receber || 0) - custo)}</b></p>
+      ${G.length > 1 ? `<p class="ac-fl"><b>Nota única do card:</b> ${G.length} itens juntos (${G.map(x => esc(x.localizador || x.servico || 'item')).join(', ')}).</p>` : ''}
+      <p class="ac-fl">Venda ${brl(venda)} · custo ${brl(custo)} · <b>base da nota ${brl(venda - custo)}</b></p>
       <form autocomplete="off">
         <div class="sub" style="margin-top:10px">Nota para</div>
         <div class="chips" data-sug style="flex-wrap:wrap;margin-top:6px">${S.map((x, i) => `<button type="button" data-i="${i}" class="${x.doc === dig(s0.doc) ? 'on' : ''}">${esc(curto(x.nome))} · ${x.doc.length === 14 ? 'CNPJ' : 'CPF'} ${x.de}</button>`).join('')}<button type="button" data-i="outro" class="${s0.doc ? '' : 'on'}">Outro CPF ou CNPJ</button></div>
@@ -110,7 +120,7 @@ function folha(e, pagoEm, ctx) {
         <datalist id="nfPes">${(D.pessoas || []).filter(p => (D.docs || []).some(d => d.pessoa_id === p.id && dig(d.cpf))).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
         ${semCpf ? `<label class="fc" data-guardar><input type="checkbox" name="guardar" checked><span>Guardar este CPF na ficha de ${esc(((D.pessoas || []).find(p => p.id === e.pessoa_id) || {}).nome || e.comprador)}</span></label>` : ''}
         ${cp('competencia', 'Data da nota', n ? n.competencia : data0, `type="date" max="${hoje()}"`)}
-        ${cp('descricao', 'Descrição na nota', n ? (n.corpo.servico || {}).descricao : descricaoDe(e), 'maxlength="500"')}
+        ${cp('descricao', 'Descrição na nota', n ? (n.corpo.servico || {}).descricao : descricaoG(G), 'maxlength="1000"')}
         <p class="ac-fl" data-res role="status"></p>
         <button type="submit" class="ac-prim">Conferir</button><button type="button" class="ac-sec">Fechar</button></form></div>`;
     const f = el.querySelector('form'), res = el.querySelector('[data-res]'), ir = f.querySelector('.ac-prim');
@@ -175,7 +185,7 @@ function folha(e, pagoEm, ctx) {
 function motivo(n, esc) {
   return new Promise((ok) => {
     const el = document.createElement('div'); el.className = 'folha';
-    el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa" role="dialog" aria-label="Cancelar nota"><div class="ac-ftit">Cancelar a nota ${esc(n.numero || '')}</div>
+    el.innerHTML = `<div class="folha-fundo"></div><div class="folha-caixa" role="dialog" aria-label="Cancelar nota"><div class="ac-ftit">Cancelar a nota fiscal</div>
       <p class="ac-fl">${esc(n.tomador_nome)} · ${brl(n.valor)}. O cancelamento vai para a prefeitura e não dá para desfazer.</p>
       <form><label class="fl"><span>Motivo (mínimo de 15 letras)</span><textarea name="motivo" rows="3" minlength="15" maxlength="255" required></textarea></label>
       <button type="submit" class="ac-prim">Cancelar a nota</button><button type="button" class="ac-sec">Voltar</button></form></div>`;
@@ -202,8 +212,10 @@ async function acao(e, tipo, ctx, b) {
   b = b || { disabled: false };
   {
     const guardar = async (n) => {
-      NOTAS[e.id] = n;
-      const { data } = await sb.from('emissoes').select('nota_gerada,nota_arquivo').eq('id', e.id).maybeSingle(); if (data) Object.assign(e, data);
+      const ids = [n.emissao_id || e.id, ...(n.emissoes_extra || [])]; if (!ids.includes(e.id)) ids.push(e.id);
+      ids.forEach(id => { NOTAS[id] = n; });
+      const { data } = await sb.from('emissoes').select('id,nota_gerada,nota_arquivo').in('id', ids);
+      (data || []).forEach(x => { const y = id => id.id === x.id; const v = (ctx.D.emissoes || []).find(y) || (x.id === e.id ? e : null); if (v) Object.assign(v, { nota_gerada: x.nota_gerada, nota_arquivo: x.nota_arquivo }); });
     };
     try {
       let n = null;
