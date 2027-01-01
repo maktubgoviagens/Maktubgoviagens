@@ -159,7 +159,7 @@ function telaLista(P, X) {
   const semFiltro = !BUSCA && FILTRO === 'todos', V = vistos(), porId = new Map(lista.map(x => [x.p.id, x]));
   const recentes = semFiltro && !TODAS ? V.map(id => porId.get(id)).filter(Boolean) : [];
   const mostra = semFiltro && !TODAS ? (recentes.length ? recentes : lista.slice(0, 20)) : lista.slice(0, 300);
-  const linha = ({ p, r }) => `<button type="button" class="ac-pes" data-p="${p.id}"><span><b>${esc(p.nome)}</b><small>${esc([rotulos(D, p).join(' · '), p.celular || '', FILTRO === 'aniv' && p.nascimento ? 'faz ' + (idade(p.nascimento) + 1) + ' em ' + new Date(p.nascimento + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) : ''].filter(Boolean).join(' · '))}</small></span>${r.n ? `<span class="crm-v">${verValor(X) ? `<b>${brlC(r.total)}</b>` : ''}<small>${r.n} ${r.n === 1 ? 'compra' : 'compras'}</small></span>` : '<i>›</i>'}</button>`;
+  const linha = ({ p, r }) => `<button type="button" class="ac-pes" data-av="${esc(String(p.nome || '?').trim()[0] || '?')}" data-p="${p.id}"><span><b>${esc(p.nome)}</b><small>${esc([rotulos(D, p).join(' · '), p.celular || '', FILTRO === 'aniv' && p.nascimento ? 'faz ' + (idade(p.nascimento) + 1) + ' em ' + new Date(p.nascimento + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) : ''].filter(Boolean).join(' · '))}</small></span>${r.n ? `<span class="crm-v">${verValor(X) ? `<b>${brlC(r.total)}</b>` : ''}<small>${r.n} ${r.n === 1 ? 'compra' : 'compras'}</small></span>` : '<i>›</i>'}</button>`;
   const nCli = todas.filter(p => ehCliente(D, p)).length, nLead = todas.filter(p => ehLead(D, p)).length;
   P.innerHTML = `
     <h1 class="titulo">Clientes</h1>

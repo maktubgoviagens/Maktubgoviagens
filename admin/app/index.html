@@ -1526,15 +1526,36 @@ button.tag{cursor:pointer;background:none;font-family:inherit;min-height:36px}
 :root body .cb-topo .titulo,:root body .tit-zap .titulo{font-size:28px}
 :root body .num .l,:root body .ini-rot{color:var(--tinta-2);font-weight:500;font-size:16px}
 /* quadros: cantos de 12px, sombra leve no lugar da linha dura */
-:root body :is(.num,.bloco,.card,.pend,.ac-lista,.hj,.ini-card,.kpi,.funil-p,.gsec,.mesnav,.ck-topo,.cb-painel>.cbf-s,.cb-sempre>.cbf-s,.ini-mes,.mais-busca,.busca){border-radius:12px;border-color:rgba(26,56,38,.08);box-shadow:var(--sombra)}
+:root body :is(.num,.bloco,.card,.ind-card,.ind-c,.pend,.ac-lista,div.hj:not(.d):not(.col),.ini-card,.kpi,.funil-p,.gsec,.mesnav,.ck-topo,.cb-painel>.cbf-s,.cb-sempre>.cbf-s,.ini-mes,.mais-busca,.busca){border-radius:12px;border-color:rgba(26,56,38,.08);box-shadow:var(--sombra)}
 :root body :is(.gsec .gsec,.card .card,.bloco .num,.bloco .kpi,.gsec .hj,.gsec .pend,.gsec .ac-lista,.hj-mais-c>*){box-shadow:none}
 :root body .pend button:first-child{border-radius:12px 12px 0 0}:root body .pend button:last-child{border-radius:0 0 12px 12px}:root body .pend button:only-child{border-radius:12px}
 /* seletores: trilho claro e a escolha em verde */
 :root body .seg{border-radius:12px;background:var(--creme-2);border-color:transparent;padding:4px;gap:4px}
 :root body .seg button{border-radius:8px;min-height:44px;border:0}
 :root body .seg button.on{background:var(--verde);color:var(--creme);font-weight:500}
+/* as abas do Comercial e da Gestão seguem o mesmo desenho dos seletores */
+:root body .re-abas{border-radius:12px;background:var(--creme-2);border-color:transparent;padding:4px;gap:4px}
+:root body .re-abas button{border-radius:8px;border:0;padding-left:12px;padding-right:12px}
+:root body .re-abas button.on{background:var(--verde);color:var(--creme);font-weight:500}
 /* alvos de toque */
 :root body :is(.cb-olho,.voltar,.re-links button){min-height:44px}
+:root body :is(button.tag,.kzap,.mv button,.emchk button,.em-filtrar,.gjseg button,.gjchips button,.cb-ed,.cbf-passo,.dg-mais,#notaNova,.vh-abrir,.ck,.link,.lin a,.card .info a,.fi-passo,.ga-btn,.sub button,.sub a[id]){min-height:44px}
+:root body :is(.sub button,.sub a[id],.lin a,.card .info a){display:inline-flex;align-items:center}
+:root body :is(.ac-i,.dg-x){position:relative}:root body :is(.ac-i,.dg-x)::after{content:'';position:absolute;inset:-10px}
+/* números sempre na altura das letras (R$ 10.422, e não números "dançando") */
+:root:root body *{font-variant-numeric:lining-nums}
+:root body .titulo small,:root body .kc .n small{font:600 16px 'Jost',sans-serif!important}
+/* inicial do nome em listas de pessoas */
+.ac-pes[data-av]{justify-content:flex-start}.ac-pes[data-av]>span:first-of-type{flex:1;min-width:0}
+.ac-pes[data-av]::before{content:attr(data-av);flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--creme-2);color:var(--verde);font-size:18px;font-weight:600}
+/* funil no celular: etapas em colunas */
+.vz-etapas{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:4px 16px 8px}.vz-etapas::-webkit-scrollbar{display:none}
+.vz-etapas button{flex:1 0 82px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:112px;padding:10px 4px;border:1px solid rgba(26,56,38,.08);border-radius:12px;background:var(--branco);box-shadow:var(--sombra);color:var(--tinta-2);font:inherit;cursor:pointer}
+.vz-etapas .vz-bolas.vz-m .vz-p{grid-template-columns:repeat(3,10px)}.vz-etapas .vz-fila{justify-content:center;margin:0}.vz-etapas .vz-fila i{background:var(--dourado-claro)}
+.vz-etapas b{font:500 28px/1.1 'Cormorant Garamond',serif;font-variant-numeric:lining-nums;color:var(--verde);margin-top:6px}
+.vz-etapas small{font-size:16px;line-height:1.15;min-height:37px;text-align:center}
+.vz-etapas button.on{background:var(--verde);border-color:var(--verde);color:#EBE0C4}.vz-etapas button.on b{color:#fff}.vz-etapas button.on .vz-p i{background:#F7F3EA}.vz-etapas button.on .vz-p i.al{background:#ffb27a}.vz-etapas button.on .vz-p i.v{background:none;border-color:#6f8b78}
+.vz-etapas button:focus-visible{outline:2px solid var(--dourado);outline-offset:2px}
 /* ícones */
 .vz-ic{width:22px;height:22px;flex:none;display:block}
 /* menu de baixo: a escolha ganha um fundo suave no ícone */
@@ -1588,6 +1609,7 @@ button.tag{cursor:pointer;background:none;font-family:inherit;min-height:36px}
 .vz-leg{display:block;font-size:16px;line-height:1.45;color:var(--tinta-2);margin-top:12px}
 
 /* ----- Hoje ----- */
+.ck-topo,#pnlAba{scroll-margin-top:84px}
 .hj-topo{background:var(--verde);color:var(--creme);border-radius:12px;padding:20px 16px 12px;box-shadow:var(--sombra)}
 :root body .hj-topo .titulo{color:#fff}.hj-topo .titulo em{color:#d5bd86}
 .hj-topo .hj-resumo,.hj-topo .hj-resumo b{color:#EBE0C4}.hj-topo .hj-resumo b{color:#fff}
@@ -1644,6 +1666,10 @@ body.sem-valores .vz-arco .cb-valor{fill:transparent}
   .hj-topo{max-width:860px;padding:24px 24px 14px}.hj-topo+.hj-link{max-width:420px}
 }
 
+/* no computador a cobrança do card ficava espremida numa coluna de 170px: agora usa a largura toda */
+@media (min-width:1024px){:root body .cb-cobrar{display:block}.cb-cobrar>*{max-width:680px}}
+/* Marketing: as duas abas no desenho dos seletores */
+:root body .mk-duas{border-color:transparent;background:var(--creme-2);padding:4px;gap:4px}:root body .mk-duas button{border-radius:8px;min-height:44px}
 /* ----- Mais e Gestão ----- */
 :root body .mais-g{grid-template-columns:repeat(3,minmax(0,1fr))}
 :root body .mais-g button{position:relative;flex-direction:column;justify-content:flex-start;align-items:center;gap:8px;min-height:104px;padding:14px 4px 10px;text-align:center;line-height:1.2;border-color:rgba(26,56,38,.08);box-shadow:var(--sombra);overflow-wrap:break-word}
@@ -1797,7 +1823,7 @@ import * as CART from '/admin/app/carteira.js?v=4';
 import * as CARTOES from '/admin/app/cartoes.js?v=33';
 import * as CALC from '/admin/app/cartoes-calculadora.js?v=6';
 import * as ACV from '/admin/app/acervo.js?v=10';
-import * as CRM from '/admin/app/crm.js?v=40';
+import * as CRM from '/admin/app/crm.js?v=41';
 import * as CAL from '/admin/app/calendario.js?v=3';
 import * as CTR from '/admin/app/contrato.js?v=7';
 import * as FORN from '/admin/app/fornecedores.js?v=15';
@@ -1812,7 +1838,7 @@ import * as CX from '/admin/app/caixa.js?v=10';
 import * as DRE from '/admin/app/dre.js?v=15';
 import * as B2B from '/admin/app/b2b.js?v=12';
 import * as NOTA from '/admin/app/nota.js?v=7';
-import * as IND from '/admin/app/indicacoes.js?v=12';
+import * as IND from '/admin/app/indicacoes.js?v=13';
 import * as AFI from '/admin/app/afiliados.js?v=3';
 import * as VZ from '/admin/app/visual.js?v=1';
 import * as DG from '/admin/app/diagnostico.js?v=4';
@@ -5949,7 +5975,9 @@ function htmlFunilCel(abertos) {
     const info = infoKC(r);
     return `<div class="ac-pes fl-row kc3${al ? ' kal' : ''}" data-ab="${r.id}"${al ? ` title="${esc(al)}"` : ''}><div class="kc3-t"><button type="button" class="n" data-cli="${r.id}"${al ? ` aria-label="${esc(r.cliente + ': ' + al)}"` : ''}>${esc(r.cliente)}</button>${tagGestaoKC(r)}${info}${al ? `<span class="ki kal-t">${esc(al)}</span>` : ''}${confKC(r)}${abKC(r)}</div><button type="button" class="kmais" data-kmais="${r.id}" aria-label="Ações de ${esc(r.cliente)}">⋯</button></div>`; };
   const fin = (et) => et === 'Fechou' || et === 'Não fechou';
-  return `<div class="flista"><div class="chips" id="flChips">${cols.map(([et, L]) => `<button type="button" data-fl="${esc(et)}" class="${et === RE_ETC ? 'on' : ''}">${esc(rotEtapa(et))} ${L.length}</button>`).join('')}</div>
+  // as etapas em colunas de bolinhas: cada uma é um card, em laranja o que pede atenção
+  const kB = VZ.escalaBolas(cols.filter(c => !fin(c[0])).map(c => ({ n: c[1].length })), 9);
+  return `<div class="flista"><div class="vz-etapas" id="flChips">${cols.map(([et, L]) => `<button type="button" data-fl="${esc(et)}" class="${et === RE_ETC ? 'on' : ''}" aria-label="${esc(rotEtapa(et))}: ${L.length}">${fin(et) ? VZ.fila(Math.min(1, L.length), 0) : VZ.bolas([{ t: rotEtapa(et), n: Math.ceil(L.length / kB), al: Math.ceil(L.filter(r => alertaKC(r)).length / kB) }], { mini: true, max: 9 })}<b>${L.length}</b><small>${esc(rotEtapa(et))}</small></button>`).join('')}</div>
     ${cols.map(([et, L]) => `<div class="fl-col" data-flc="${esc(et)}" ${et === RE_ETC ? '' : 'hidden'}>${fin(et) ? `<div class="sub" style="margin:0 0 8px">${et === 'Fechou' ? 'Esperando emissão e fechados' : 'Encerrados'} em ${esc(mesCurtoKC())}</div>` : ''}${L.length ? `<div class="ac-lista">${L.map(lin).join('')}</div>` : '<div class="vazio">Nenhum card nesta etapa.</div>'}</div>`).join('')}</div>`;
 }
 function htmlKCard(r, etapas) {
@@ -8100,7 +8128,7 @@ async function telaAcessos(P) {
   if (pes) return acPessoa(P, cab, pes);
   AC_VER = null;
   P.innerHTML = cab('Mais', 'Equipe e <em>acessos</em>') + `<div class="sub">Toque em uma pessoa para ver e mudar o acesso.</div>
-    <div class="ac-lista">${L.map(p => `<button type="button" class="ac-pes" data-ver="${p.user_id}"><span><b>${esc(p.nome)}</b><small>${esc(resumoAcesso(p))}${p.user_id === D.meuId ? ' · você' : ''}</small></span><i>›</i></button>`).join('')}</div>
+    <div class="ac-lista">${L.map(p => `<button type="button" class="ac-pes" data-av="${esc(String(p.nome || '?').trim()[0] || '?')}" data-ver="${p.user_id}"><span><b>${esc(p.nome)}</b><small>${esc(resumoAcesso(p))}${p.user_id === D.meuId ? ' · você' : ''}</small></span><i>›</i></button>`).join('')}</div>
     <button type="button" class="ac-add" id="acNovoB">+ Adicionar pessoa</button>`;
   $('voltar').onclick = () => voltarA('mais');
   P.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => { AC_VER = b.dataset.ver; telaAcessos(P); window.scrollTo(0, 0); });
@@ -8809,7 +8837,7 @@ async function telaContasPagar(P) {
   const pagos = pagosC.concat(pagosF, pagosR).sort((a, b) => String(b.em).localeCompare(String(a.em)));
   P.innerHTML = `${segContas('pagar')}
     <div class="ini-card" style="margin-top:12px"><span class="ini-rot">A pagar <button type="button" class="ac-i" id="ctAjuda" aria-label="O que entra aqui">?</button></span><b class="ini-num"><span class="cb-valor">${brl2(total)}</span></b>
-      <span class="ini-txt">${atras.length ? `<span class="alerta" style="white-space:nowrap">Atrasado ${brl2(somaL(atras))}</span> · ` : 'Nada atrasado · '}<span style="white-space:nowrap">Esta semana ${brl2(somaL(semana))}</span></span></div>
+      <span class="ini-txt">${atras.length ? `<span class="alerta" style="white-space:nowrap">Atrasado ${brl2(somaL(atras))}</span> · ` : 'Nada atrasado · '}<span style="white-space:nowrap">Esta semana ${brl2(somaL(semana))}</span></span>${total > 0 ? VZ.partes([{ v: somaL(atras), c: 'al' }, { v: somaL(semana), c: 'ouro' }, { v: Math.max(0, total - somaL(atras) - somaL(semana)), c: 'cl' }], total) : ''}</div>
     <div class="sub" id="ctAjudaT" hidden>Aqui entram os fornecedores das vendas (o custo de cada venda), o repasse dos parceiros (a partir do dia em que o cliente viaja), o fechamento de cada pessoa da equipe (salário fixo e comissão 50/50, pago no mês seguinte; <button type="button" class="link" data-regra5050>como funciona</button>), as despesas fixas com dia de vencimento, as despesas do mês lançadas no DRE e as parcelas dos empréstimos para o caixa. Toque numa linha para pagar ou ver o detalhe.</div>
     ${V && V.erro ? `<div class="config" style="margin-top:10px">Os compromissos não carregaram agora. Os fornecedores aparecem abaixo.</div>` : ''}
     ${blocos.length ? blocos.map(([t, L]) => `<div class="secao">${t}${t === 'Atrasado' ? '' : ''}</div><div class="ac-lista">${L.map(linha).join('')}</div>`).join('') : '<div class="vazio" style="margin-top:12px">Nada a pagar por enquanto.</div>'}
@@ -9010,7 +9038,7 @@ async function telaContasReceber(P) {
   const partes = [verVendas ? `Vendas ${brl2(totV)}` : '', totR ? `Reembolsos da Gestão ${brl2(totR)}` : '', totCA ? `Cobranças ${brl2(totCA)}` : ''].filter(Boolean);
   P.innerHTML = `${segContas('receber')}
     ${verVendas ? `<div class="ini-card" style="margin-top:12px"><span class="ini-rot">A receber <button type="button" class="ac-i" id="ctAjuda" aria-label="O que entra aqui">?</button></span><b class="ini-num"><span class="cb-valor">${brl2(r2(totV + totR + totCA))}</span></b>
-      <span class="ini-txt">${partes.map(t => `<span style="white-space:nowrap">${t}</span>`).join(' · ')}</span></div>
+      <span class="ini-txt">${partes.map(t => `<span style="white-space:nowrap">${t}</span>`).join(' · ')}</span>${totV + totR + totCA > 0 ? VZ.partes([{ v: totV }, { v: totR, c: 'ouro' }, { v: totCA, c: 'cl' }]) : ''}</div>
     <div class="sub" id="ctAjudaT" hidden>Aqui entram as vendas com valor a receber do cliente e os reembolsos das taxas que a Maktub pagou em emissões feitas com as milhas do cliente da Gestão. Registre cada valor com a data em que entrou: quando a venda fica quitada, o "Pago" vai para a planilha em até 5 minutos. O reembolso de taxas é movimento neutro: fica fora de vendas, metas, comissão e DRE, e não vai para a planilha. Em "Cobranças da InfinitePay" ficam os links feitos aqui, fora de um card (reembolso, comissão de indicação, serviço avulso ou outro): quando o cliente paga, a cobrança fica paga sozinha e você recebe o aviso.${verConf ? ' Os comprovantes que os clientes enviam aparecem em "Comprovantes para conferir": abra, confira com o extrato e marque como conferido.' : ''}</div>` : ''}
     ${verVendas && RB_LISTA === null ? '<div class="config" style="margin-top:10px">Os reembolsos de taxas não carregaram agora. As vendas aparecem abaixo.</div>' : ''}
     ${C.length ? `<div class="secao">Comprovantes para conferir</div><div class="ac-lista">${C.map(r => linha('cf', r.id, (VENDA.numCard(r) ? VENDA.numCard(r) + ' · ' : '') + r.cliente, [formaCard(r.fech || {}), nomeTime(r.responsavel_id)].filter(Boolean).join(' · ') || 'Comprovante enviado', valCard(r), qd(r) ? 'enviado ' + haDias(dias(qd(r))) : '', qd(r) && dias(qd(r)) > 3)).join('')}</div>` : ''}
