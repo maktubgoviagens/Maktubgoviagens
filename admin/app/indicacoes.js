@@ -200,13 +200,13 @@ function estilos() {
   s.textContent = `
   .ind-sel{margin-top:8px}
   .ind-canais{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  .ind-canais button{border:1px solid var(--linha);background:var(--creme);padding:10px 8px;font:500 16px Jost,sans-serif;color:var(--tinta);text-align:left;cursor:pointer;min-height:48px;border-radius:12px}
+  .ind-canais button{border:1px solid var(--linha);background:var(--creme);padding:10px 8px;font:500 13px Jost,sans-serif;color:var(--tinta);text-align:left;cursor:pointer;min-height:44px}
   .ind-canais button.on{background:var(--verde);color:var(--creme);border-color:var(--verde)}
   .ind-canais button.ind-rede{border:2px solid var(--dourado-claro);background:#fbf6e8;color:var(--dourado);font-weight:600}
   .ind-canais button.ind-rede.on{background:var(--verde);color:var(--creme);border-color:var(--verde)}
   .ind-canais .full{grid-column:1/-1}
   .ind-detchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-  .ind-detchips button{border:1px solid var(--linha);background:var(--branco);padding:8px 12px;min-height:44px;border-radius:999px;font:16px Jost,sans-serif;cursor:pointer}
+  .ind-detchips button{border:1px solid var(--linha);background:var(--branco);padding:8px 12px;font:13px Jost,sans-serif;cursor:pointer}
   .ind-detchips button.on{border-color:var(--verde);color:var(--verde);font-weight:600}
   .ind-quem,.ind-outros{margin-top:8px}.ind-canal-res{font-size:16px;color:var(--tinta-2);margin-top:2px}
   .ind-alerta{color:var(--alerta)}
