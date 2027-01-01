@@ -128,17 +128,17 @@ async function entradaNaGestao(db: ReturnType<typeof admin>, k: Record<string, u
   const entrada = new Date(cli.signed.created_at).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const { data: c } = await db.from('clientes').select('id,nome_completo,gestao_inicio').eq('id', k.cliente_id).maybeSingle();
   if (!c) return;
+  let falhou = false; // se a data não gravar, o aviso sai mesmo assim e pede para lançar à mão
   if (!c.gestao_inicio) {
-    const v = new Date(entrada + 'T12:00:00Z'); v.setUTCFullYear(v.getUTCFullYear() + 1); v.setUTCDate(v.getUTCDate() - 1);
-    const venc = v.toISOString().slice(0, 10);
-    const u = await db.from('clientes').update({ gestao_inicio: entrada, gestao_vencimento: venc }).eq('id', c.id);
-    if (u.error) throw new Error(u.error.message);
-    await db.from('gestao_tarefas').update({ feito: true, feito_em: new Date().toISOString() }).eq('cliente_id', c.id).eq('chave', 'data_entrada').eq('feito', false);
+    // o vencimento não entra aqui: o banco calcula sozinho a partir da data de entrada
+    const u = await db.from('clientes').update({ gestao_inicio: entrada }).eq('id', c.id);
+    if (u.error) { falhou = true; console.log('data de entrada', u.error.message); }
+    else await db.from('gestao_tarefas').update({ feito: true, feito_em: new Date().toISOString() }).eq('cliente_id', c.id).eq('chave', 'data_entrada').eq('feito', false);
   }
   const br = (d: string) => d.split('-').reverse().join('/');
   await db.from('avisos').insert({ tipo: 'milhas', titulo: 'Contrato assinado: ' + (c.nome_completo || 'cliente da Gestão'),
-    texto: 'Assinado por todos. Data de entrada ' + br(entrada) + (c.gestao_inicio ? ' (a ficha já tinha data definida e foi mantida).' : ', já lançada na ficha.') + ' Falta só confirmar o pagamento, se ainda não foi confirmado.',
-    link: '#clientes/' + c.id });
+    texto: 'Assinado por todos. Data de entrada ' + br(entrada) + (c.gestao_inicio ? ' (a ficha já tinha data definida e foi mantida).' : falhou ? ', que não entrou sozinha: lance na ficha.' : ', já lançada na ficha.') + ' Falta só confirmar o pagamento, se ainda não foi confirmado.',
+    link: '#clientes/' + c.id, chave: 'contrato-assinado:' + k.id }); // a chave impede aviso repetido do mesmo contrato
 }
 
 async function hmacOk(corpo: string, assinatura: string) {
