@@ -1513,6 +1513,149 @@ button.tag{cursor:pointer;background:none;font-family:inherit;min-height:36px}
 .ki.kal-t{color:var(--alerta);font-weight:500}
 @media (min-width:1024px){.cb-topo{margin:0;padding:6px 0 10px}.cb-topo #cbPrim{width:auto;min-width:260px}.cb-passos button{flex:1 1 0}}
 </style>
+<style>
+/* ===== Cara nova (janeiro de 2027): só visual. Mesmas cores, fontes e escala do CLAUDE.md =====
+   O :root na frente faz estas regras valerem também sobre o CSS dos módulos. */
+:root{--sombra:0 1px 2px rgba(25,56,38,.05),0 6px 20px rgba(25,56,38,.06)}
+/* rótulos em letra normal: lê mais rápido e cabe melhor do que tudo em maiúsculas (campos de código continuam em maiúsculas) */
+:root:root body *:not(input):not(.topo *):not(.portao *){text-transform:none;letter-spacing:normal}
+:root body .secao,:root body .bloco h2,:root body .ini-rot{font-size:18px;color:var(--verde);font-weight:600}
+:root body .secao{margin:28px 0 10px}
+:root body .secao a,:root body .secao button{min-height:44px;color:var(--dourado);font-weight:500}
+:root body .titulo{font-size:36px;font-weight:500}
+:root body .cb-topo .titulo,:root body .tit-zap .titulo{font-size:28px}
+:root body .num .l,:root body .ini-rot{color:var(--tinta-2);font-weight:500;font-size:16px}
+/* quadros: cantos de 12px, sombra leve no lugar da linha dura */
+:root body :is(.num,.bloco,.card,.pend,.ac-lista,.hj,.ini-card,.kpi,.funil-p,.gsec,.mesnav,.ck-topo,.cb-painel>.cbf-s,.cb-sempre>.cbf-s,.ini-mes,.mais-busca,.busca){border-radius:12px;border-color:rgba(26,56,38,.08);box-shadow:var(--sombra)}
+:root body :is(.gsec .gsec,.card .card,.bloco .num,.bloco .kpi,.gsec .hj,.gsec .pend,.gsec .ac-lista,.hj-mais-c>*){box-shadow:none}
+:root body .pend button:first-child{border-radius:12px 12px 0 0}:root body .pend button:last-child{border-radius:0 0 12px 12px}:root body .pend button:only-child{border-radius:12px}
+/* seletores: trilho claro e a escolha em verde */
+:root body .seg{border-radius:12px;background:var(--creme-2);border-color:transparent;padding:4px;gap:4px}
+:root body .seg button{border-radius:8px;min-height:44px;border:0}
+:root body .seg button.on{background:var(--verde);color:var(--creme);font-weight:500}
+/* alvos de toque */
+:root body :is(.cb-olho,.voltar,.re-links button){min-height:44px}
+/* ícones */
+.vz-ic{width:22px;height:22px;flex:none;display:block}
+/* menu de baixo: a escolha ganha um fundo suave no ícone */
+@media (max-width:1023px){
+  :root body .nav{box-shadow:0 -4px 20px rgba(25,56,38,.08);border-top:0}
+  :root body .nav button.on::before{display:none}
+  :root body .nav button>svg{width:52px;height:28px;padding:3px 15px;border-radius:14px;transition:background .15s}
+  :root body .nav button.on>svg{background:var(--verde);color:var(--creme)}
+  :root body .nav .bola{top:5px;left:calc(50% + 10px)}
+}
+/* computador: menu lateral verde, como o topo */
+@media (min-width:1024px){
+  :root body .nav{background:var(--verde);border-right:0;scrollbar-width:thin;scrollbar-color:#3c5a48 transparent}
+  :root body .nav button,:root body .nav .nx:not([hidden]){color:#e4e6dc;border-radius:8px}
+  :root body .nav button:hover,:root body .nav .nx:hover{background:#25472f}
+  :root body .nav button.on,:root body .nav .nx.on{background:var(--creme);color:var(--verde)}
+  :root body .nav button.on::before{display:none}
+  :root body .nav .ng{color:#d5bd86}:root body .nav .ng:hover{background:none}
+  :root body .nav .ng::after{color:#d5bd86}
+  :root body .nav .nbusca{background:#25472f;border-color:transparent;color:#e4e6dc}
+  :root body .nav .nx .mais-n{color:#ffb27a}:root body .nav .nx.on .mais-n{color:var(--alerta)}
+}
+
+/* ----- desenhos ----- */
+.vz-arco{display:block;width:100%;max-width:330px;height:auto;margin:0 auto}
+.vz-n{font:500 52px 'Cormorant Garamond',serif;fill:#fff;font-variant-numeric:lining-nums}
+.vz-s{font:400 17px 'Jost',sans-serif;fill:#EBE0C4}.vz-h{font:500 17px 'Jost',sans-serif;fill:#ffb27a}
+.vz-bolas{display:flex;align-items:flex-end;gap:8px;width:100%}
+.vz-col{flex:1 1 0;min-width:0;text-align:center;display:block}
+.vz-p{display:grid;grid-template-columns:repeat(2,minmax(0,20px));justify-content:center;gap:4px}
+.vz-p i,.vz-fila i{display:block;aspect-ratio:1;border-radius:50%;background:var(--verde-2)}
+.vz-p i.al,.vz-fila i.al{background:var(--alerta)}.vz-p i.ouro{background:var(--dourado-claro)}.vz-p i.v{background:none;border:2px solid #d3cdbd}
+.vz-col b{display:block;font:500 28px/1.1 'Cormorant Garamond',serif;font-variant-numeric:lining-nums;color:var(--verde);margin-top:8px}
+.vz-col small{display:block;font-size:16px;line-height:1.2;color:var(--tinta-2)}
+.vz-bolas.vz-m{gap:6px}.vz-bolas.vz-m .vz-p{grid-template-columns:repeat(2,minmax(0,11px));gap:3px}
+.vz-fila{display:flex;align-items:center;gap:4px;height:10px;margin-top:8px}.vz-fila i{width:10px;flex:none}.vz-fila em{font-style:normal;color:var(--tinta-3);line-height:1}
+.vz-partes{display:flex;gap:2px;height:10px;border-radius:5px;background:var(--creme-2);overflow:hidden;width:100%;margin-top:8px}
+.vz-partes i{display:block;height:100%;background:var(--verde-2);flex:none;max-width:100%}
+.vz-partes i.al{background:var(--alerta)}.vz-partes i.ouro{background:var(--dourado-claro)}.vz-partes i.cl{background:#9fb0a3}.vz-partes i.cz{background:#cfc8b6}.vz-partes i.cr{background:#F7F3EA}
+.vz-bm{display:grid;gap:10px;width:100%}.vz-bm .vz-partes{height:14px;border-radius:4px;margin:0}
+.vz-lin{margin:0 0 16px}.vz-lin>div{display:flex;justify-content:space-between;gap:12px;font-size:18px}.vz-lin b{font-weight:600;color:var(--verde);white-space:nowrap}
+.vz-lin .vz-partes{height:16px;border-radius:4px;margin-top:4px}.vz-lin small{display:block;font-size:16px;color:var(--tinta-2);margin-top:4px}
+.vz-rodas{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:12px 8px;width:100%}
+.vz-rodas>span{text-align:center;font-size:16px;min-width:0}
+.vz-rodas i{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 4px;border-radius:50%;border:4px solid var(--verde-2);font-style:normal;font-weight:600;color:var(--verde);background:#fff}
+.vz-rodas em{display:block;font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vz-rodas .al i{border:4px dashed var(--alerta);color:var(--alerta)}.vz-rodas .ab i{border:4px dashed var(--dourado-claro);color:var(--dourado)}.vz-rodas .ouro i{border-color:var(--dourado-claro);color:var(--dourado)}.vz-rodas .cz i{border-color:#cfc8b6}
+.vz-rodas.vz-m{grid-template-columns:repeat(4,30px);gap:8px}.vz-rodas.vz-m i{width:30px;height:30px;border-width:3px;margin:0;font-size:0}
+.vz-rodas.vz-m .al i,.vz-rodas.vz-m .ab i{border-width:3px}
+.vz-meta{display:flex;justify-content:space-between;gap:12px;margin-top:18px;font-size:16px}.vz-meta b{color:var(--verde)}
+.vz-leg{display:block;font-size:16px;line-height:1.45;color:var(--tinta-2);margin-top:12px}
+
+/* ----- Hoje ----- */
+.hj-topo{background:var(--verde);color:var(--creme);border-radius:12px;padding:20px 16px 12px;box-shadow:var(--sombra)}
+:root body .hj-topo .titulo{color:#fff}.hj-topo .titulo em{color:#d5bd86}
+.hj-topo .hj-resumo,.hj-topo .hj-resumo b{color:#EBE0C4}.hj-topo .hj-resumo b{color:#fff}
+.hj-atr{display:inline-flex;align-items:center;gap:6px;color:#ffb27a;white-space:nowrap}.hj-atr i{width:10px;height:10px;border-radius:50%;background:#ffb27a}
+.hj-dia{display:flex;gap:4px;margin:14px -6px 0;padding-top:8px;border-top:1px solid rgba(235,224,196,.22)}
+.hj-dia button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:96px;padding:8px 2px;border:0;border-radius:12px;background:none;color:#fff;font:inherit;cursor:pointer}
+.hj-dia button.on{background:#31513d}.hj-dia button:active{background:#25472f}
+.hj-dia .vz-p i{background:#F7F3EA}.hj-dia .vz-p i.al{background:#ffb27a}
+.hj-dia .vz-bolas.vz-m .vz-p{grid-template-columns:repeat(3,10px)}
+.hj-dia b{font:500 28px/1.1 'Cormorant Garamond',serif;font-variant-numeric:lining-nums;margin-top:8px}
+.hj-dia small{font-size:16px;line-height:1.2;color:#EBE0C4;white-space:nowrap}
+.hj-link{display:flex;align-items:center;justify-content:center;gap:10px}
+:root body .hj-t{position:relative;padding-left:52px}
+.hj-ic{position:absolute;left:0;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--creme-2);color:var(--verde)}
+.hj-ic .vz-ic{width:20px;height:20px}
+.hj-al .hj-ic{background:#f6e6da;color:var(--alerta)}
+/* o ícone laranja já mostra o atraso: o texto fica calmo para ler */
+:root body .hj-al .hj-t small{color:var(--tinta-2)}
+:root body .at-hoje button{border-color:rgba(26,56,38,.08);box-shadow:var(--sombra);padding-bottom:14px}
+.at-hoje .vz-partes,.at-hoje .vz-fila{margin-right:-14px;width:calc(100% + 14px)}
+
+/* ----- painel da empresa ----- */
+.vz-hero{background:var(--verde);color:#fff;border-radius:12px;padding:12px 16px 16px;margin-top:12px;box-shadow:var(--sombra)}
+.vz-htop{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#EBE0C4}
+:root body .vz-hero .cb-olho{margin:0;color:#d5bd86;white-space:nowrap}
+.vz-hnum{text-align:center;margin-top:6px}
+:root body .vz-hero .ini-num{color:#fff;font-size:36px}:root body .vz-hero .emp-ir{background:none;border:0;color:inherit;font:inherit;cursor:pointer;width:auto;min-height:44px;margin:0 auto;display:block;padding:0 12px;text-align:center}
+.vz-hero small{display:block;font-size:16px;color:#EBE0C4}
+.vz-hero [style*="--ok"]{color:#fff!important}.vz-hero [style*="--alerta"]{color:#ffb27a!important}
+.vz-hfr{text-align:center;font-size:18px;font-weight:500;margin-top:8px}
+.vz-faz{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:14px;padding:8px 16px;border:0;border-radius:12px;background:var(--dourado-claro);color:var(--verde);font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+.vz-hvendas{display:block;width:100%;margin-top:14px;padding:12px 0 0;background:none;border:0;border-top:1px solid rgba(235,224,196,.22);color:#fff;font:inherit;text-align:left;cursor:pointer}
+.vz-hv{display:flex;justify-content:space-between;align-items:baseline}.vz-hv b{font:500 28px/1 'Cormorant Garamond',serif;font-variant-numeric:lining-nums}button.vz-hvendas .vz-hv b::after{content:'›';margin-left:8px;color:#d5bd86}
+.vz-hvendas .vz-partes{background:#31513d}.vz-hvendas small{margin-top:6px}
+body.sem-valores .vz-hero .cb-valor{text-shadow:0 0 9px rgba(255,255,255,.6)}
+body.sem-valores .vz-arco .cb-valor{fill:transparent}
+.vz-grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.vz-q{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;background:var(--branco);border:1px solid rgba(26,56,38,.08);border-radius:12px;box-shadow:var(--sombra);text-align:left;font:inherit;color:var(--tinta-2);cursor:pointer}
+.vz-q:active{background:var(--creme-2)}
+.vz-r{font-size:16px;font-weight:600;color:var(--verde);line-height:1.25}
+.vz-d{display:flex;align-items:center;min-height:72px}
+.vz-t{font-size:16px;line-height:1.3;margin-top:auto}.vz-t b{display:block;font-weight:600;color:var(--verde)}.vz-q.al .vz-t b{color:var(--alerta)}
+:is(.vz-q,.vz-faz,.vz-hvendas,.hj-dia button,.vz-ac):focus-visible{outline:2px solid var(--dourado-claro);outline-offset:2px}
+.vz-folha h2{font:500 28px/1.15 'Cormorant Garamond',serif;font-variant-numeric:lining-nums;color:var(--verde);text-wrap:balance}
+.vz-fd{margin-top:18px}.vz-folha h3{font-size:18px;font-weight:600;color:var(--verde);margin:22px 0 2px}
+.vz-ac{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:64px;padding:10px 0;background:none;border:0;border-bottom:1px solid var(--linha);font:inherit;font-size:18px;line-height:1.3;color:var(--tinta);text-align:left;cursor:pointer}
+.vz-ac small{display:block;font-size:16px;color:var(--tinta-2)}
+.vz-ac em{font-style:normal;font-size:16px;font-weight:500;min-height:48px;display:inline-flex;align-items:center;padding:0 14px;border-radius:12px;border:1px solid var(--verde);color:var(--verde);background:#fff}
+.vz-folha h3+.vz-ac em{background:var(--verde);color:#fff}
+@media (min-width:1024px){
+  .vz-grade{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.vz-d{min-height:88px}
+  .vz-hero{display:grid;grid-template-columns:340px minmax(0,1fr);column-gap:40px;padding:16px 28px 24px}.vz-htop,.vz-arco{grid-column:1}.vz-htop{grid-column:1/-1}.vz-arco{grid-row:2/6}.vz-hnum,.vz-hfr{text-align:left}:root body .vz-hero .emp-ir{margin:0;padding:0;text-align:left}.vz-faz{justify-self:start;width:auto}
+  .vz-hero:not(:has(.vz-arco)){display:block}
+  .hj-topo{max-width:860px;padding:24px 24px 14px}.hj-topo+.hj-link{max-width:420px}
+}
+
+/* ----- Mais e Gestão ----- */
+:root body .mais-g{grid-template-columns:repeat(3,minmax(0,1fr))}
+:root body .mais-g button{position:relative;flex-direction:column;justify-content:flex-start;align-items:center;gap:8px;min-height:104px;padding:14px 4px 10px;text-align:center;line-height:1.2;border-color:rgba(26,56,38,.08);box-shadow:var(--sombra);overflow-wrap:break-word}
+.mais-g button>span{max-width:100%}
+.mais-g .vz-ic{width:26px;height:26px;color:var(--dourado)}
+.mais-g .mais-n{position:absolute;right:8px;top:6px;min-width:24px;padding:0 6px;border-radius:12px;background:var(--alerta);color:#fff;font:600 16px/24px 'Jost',sans-serif;text-align:center}
+@media (min-width:640px){:root body .mais-g{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:1024px){:root body .mais-g{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.ge-topo .vz-ic{color:var(--dourado);margin-bottom:6px}
+:root body .ge-topo button{border-color:rgba(26,56,38,.08);box-shadow:var(--sombra)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
 </head>
 <body>
 
@@ -1671,6 +1814,7 @@ import * as B2B from '/admin/app/b2b.js?v=12';
 import * as NOTA from '/admin/app/nota.js?v=7';
 import * as IND from '/admin/app/indicacoes.js?v=12';
 import * as AFI from '/admin/app/afiliados.js?v=3';
+import * as VZ from '/admin/app/visual.js?v=1';
 import * as DG from '/admin/app/diagnostico.js?v=4';
 import * as VG from '/admin/app/viagem.js?v=5';
 import * as PER from '/admin/app/periodo.js?v=2';
@@ -2665,6 +2809,31 @@ async function resumoContas() {
   }
   return K;
 }
+// Contas para os quadros do Hoje e do painel: os totais das telas A receber e A pagar (com repasses e cobranças), as partes por prazo e a lista. Só leitura.
+async function contasVisual() {
+  const hoje = dia(hojeISO()), dd = (d) => Math.round((d - hoje) / 864e5), tot = (L) => r2(L.reduce((t, x) => t + x.v, 0)), K = {};
+  if (podeAba('receber')) {
+    const L = D.emissoes.filter(aReceberCli);
+    await Promise.all([carregarReceb(L.filter(e => !RECEB[e.id]).map(e => e.id)), carregarReembolsos(), carregarCobrancas()]);
+    const I = [...L.map(e => ({ t: e.comprador || e.produto || e.servico || 'Venda', v: faltaDe(e), d: String(e.data_negociacao || '').slice(0, 10), q: 'venda' })),
+      ...(RB_LISTA || []).map(x => ({ t: 'Reembolso da Gestão', v: +x.valor || 0, d: String(x.pago_em || '').slice(0, 10), q: 'pago' })), ...(CA_LISTA || []).filter(c => c.status === 'aberta').map(c => ({ t: c.descricao || 'Cobrança', v: +c.valor || 0, d: String(c.criado_em || '').slice(0, 10), q: 'link' }))];
+    K.receber = { valor: tot(I), itens: I.sort((a, b) => b.v - a.v) };
+  }
+  if (podeAba('pagar') || podeAba('compromissos')) {
+    const V = podeAba('compromissos') ? await CMP.dadosPagar(ctxCMP()) : null, I = [], G = {};
+    if (V && V.erro) return K;
+    if (V) V.aPagar.filter(x => !V.naoFechou(x)).forEach(x => I.push({ t: x.titulo, v: +x.valor || 0, venc: x.venc }));
+    if (podeAba('pagar')) {
+      aPagar().forEach(e => { const f = fichaFornecedor(e.fornecedor), k = f ? 'f:' + f.id : 'n:' + nNome(e.fornecedor), ve = venceForn(e) ? dia(venceForn(e)) : null, g = G[k] = G[k] || { t: f ? f.nome : e.fornecedor || 'Fornecedor não informado', v: 0, venc: null }; g.v += +e.custo || 0; if (ve && (!g.venc || ve < g.venc)) g.venc = ve; });
+      repassesAbertos().forEach(e => { const id = parcDe(e), ve = viagemDe(e) ? dia(viagemDe(e)) : null, g = G['p:' + id] = G['p:' + id] || { t: 'Repasse de ' + nomeParcOu(id), v: 0, venc: null }; g.v += +e.repasse || 0; if (ve && (!g.venc || ve < g.venc)) g.venc = ve; });
+    }
+    I.push(...Object.values(G));
+    const at = I.filter(x => x.venc && dd(x.venc) < 0), se = I.filter(x => x.venc && dd(x.venc) >= 0 && dd(x.venc) <= 7);
+    K.pagar = { valor: tot(I), atrasado: tot(at), nAtras: at.length, semana: tot(se), nSemana: se.length, itens: I.sort((a, b) => (a.venc || Infinity) - (b.venc || Infinity)).map(x => ({ ...x, dd: x.venc ? dd(x.venc) : null })) };
+    K.pagar.partes = [{ v: K.pagar.atrasado, c: 'al' }, { v: K.pagar.semana, c: 'ouro' }, { v: Math.max(0, r2(K.pagar.valor - K.pagar.atrasado - K.pagar.semana)), c: 'cl' }];
+  }
+  return K;
+}
 function ctxDRE() { return { verReceber: podeAba('receber'), verPagar: podeAba('pagar') || podeAba('compromissos'), contas: resumoContas,
   meta: async (k) => { const { data, error } = await sb.rpc('metas_progresso', { p_mes: k + '-01' }); return error || !data ? null : data.empresa; },
   D, sb, $, esc, aviso, brl, brl2, pct, campo, ir, aba: () => ABA, mesNome, nomeTime, CAT_DESP, mes: () => EM_MES, setMes: (k) => { EM_MES = k; }, seletorMes, ligarMes, folha: (k) => CMP.folha(ctxCMP(), k), mesCaixa: CMP.MES_CAIXA, irVendas: () => irVendasDoMes() }; }
@@ -2790,6 +2959,7 @@ function tela() {
   document.body.classList.remove('ac-com-barra', 'cb-leitura', 'sem-valores');
   if (ABA !== 'acessos') { AC_VER = null; AC_EDIT = false; AC_NOVO = false; }
   if (ABA !== 'mais') MAIS_Q = '';
+  if (ABA !== 'inicio') HJ_TIPO = null;
   if (ABA !== 'calccartoes') CALC.inicio();
   try { atualizarSino(); } catch (_) {}
   if (ABA === 'marketing') { mostrarFab(); return MKT.tela($('pagina'), ctxMKT()); }
@@ -3228,7 +3398,11 @@ function listaHoje(o = {}) {
 // uma linha da lista: quem (toque abre), o quê e por quê, e o botão da ação
 // fase 8: cada linha é um toque só (nome e uma frase). As ações ficam dentro: o card abre direto, e o que não é card abre uma folha
 const fraseHoje = (x) => [x.oque, String(x.porque || '').replace(/^[A-ZÀ-Ú](?=[a-zà-ú])/, c => c.toLowerCase())].filter(Boolean).join(', ').replace(/\.$/, '');
-const htmlItemHoje = (x, i) => `<div class="hj-l${x.al ? ' hj-al' : ''}"><button type="button" class="hj-t" data-hi="${i}"><span>${x.hora && x.bloco !== 'semana' ? `<b class="hj-h">${esc(x.hora)}</b> ` : ''}<b class="hj-q">${esc(x.quem)}</b>${x.etq ? ` <span class="cb-ges hj-ges">${esc(x.etq)}</span>` : ''}</span><small>${esc(fraseHoje(x))}${x.resp ? `<em class="hj-r"> · com ${esc(x.resp)}</em>` : ''}</small></button><span class="hj-seta" aria-hidden="true">›</span></div>`;
+// de que assunto é cada item: define o ícone da linha e as colunas de bolinhas do topo do Hoje
+const tipoHoje = (x) => { const k = String(x.k || ''); return k === 'ck' ? 'ck' : /^[ls]/.test(k) ? 'novo' : k === 'mktap' || /^p/.test(k) ? 'mkt' : /^(r|m|w)/.test(k) ? 'ret' : /^g/.test(k) ? 'ges' : 'out'; };
+const TIPOS_HOJE = [['ck', 'Check-in'], ['novo', 'Novos'], ['ret', 'Retornos'], ['ges', 'Gestão'], ['out', 'Outros']];
+const iconeHoje = (x) => { const k = String(x.k || ''); return VZ.ic(k === 'ck' ? 'voo' : /^[ls]/.test(k) ? 'novo' : k === 'mktap' || /^p/.test(k) ? 'marketing' : /^(m|wg)/.test(k) ? 'reuniao' : /^[rw]/.test(k) ? 'retorno' : /^v/.test(k) ? 'venda' : /^n/.test(k) ? 'aniversarios' : /^geSaldos/.test(k) ? 'saldo' : /^geMilhas/.test(k) ? 'relogio' : /^geReno/.test(k) ? 'renovar' : /^geLeads/.test(k) ? 'retorno' : /^gePedidos de diag|^geIndica/.test(k) ? 'novo' : /^gePedidos/.test(k) ? 'reuniao' : /^geClientes/.test(k) ? 'agenda' : /^ge[A-Z]/.test(k) && !/^geTarefas/.test(k) ? 'gestao' : 'tarefa'); };
+const htmlItemHoje = (x, i) => `<div class="hj-l${x.al ? ' hj-al' : ''}"><button type="button" class="hj-t" data-hi="${i}"><i class="hj-ic">${iconeHoje(x)}</i><span>${x.hora && x.bloco !== 'semana' ? `<b class="hj-h">${esc(x.hora)}</b> ` : ''}<b class="hj-q">${esc(x.quem)}</b>${x.etq ? ` <span class="cb-ges hj-ges">${esc(x.etq)}</span>` : ''}</span><small>${esc(fraseHoje(x))}${x.resp ? `<em class="hj-r"> · com ${esc(x.resp)}</em>` : ''}</small></button><span class="hj-seta" aria-hidden="true">›</span></div>`;
 // a ação de cada item: Abrir e Lançar abrem; cliente sem responsável abre o card (o botão verde do alto é "Ficar com este cliente");
 // o resto (Feito, Retomar, Remarcar, Parabéns...) vem numa folha com os botões grandes
 const soAbre = (b) => b && !b.href && /^(Abrir|Lançar)$/.test(b.t);
@@ -3290,13 +3464,20 @@ function telaInicio(P) {
   // check-in: no alto só quando há o que fazer; sem voo perto, o quadro vai para "Mais coisas do dia"
   const ckH = htmlCheckins(), ckTem = /ck-topo tem/.test(ckH) || /id="ckHr"/.test(ckH);
   const resumoMais = [H.remarcar.length ? 'Remarcar ' + H.remarcar.length : '', H.semana.length ? 'Esta semana ' + H.semana.length : '', 'Calendário', FN.length || ADMIN ? 'Financeiro' : '', DP.length ? 'Quando der tempo ' + DP.length : ''].filter(Boolean).join(' · ');
+  // o dia em bolinhas: cada uma é uma coisa a fazer, em laranja a que está atrasada. Tocar numa coluna mostra só aquele assunto
+  const TD = [...H.agora, ...H.hoje, ...H.remarcar], col = (k) => { const X = TD.filter(x => tipoHoje(x) === k || (k === 'out' && tipoHoje(x) === 'mkt')), s = (Y) => Y.reduce((t, x) => t + (x.n || 1), 0); return { n: s(X), al: s(X.filter(x => x.al)), X }; };
+  const CO = TIPOS_HOJE.map(([k, t]) => ({ k, t, ...col(k) })).filter(c => c.n), kB = VZ.escalaBolas(CO, 9), nAl = CO.reduce((t, c) => t + c.al, 0);
+  if (HJ_TIPO && !CO.some(c => c.k === HJ_TIPO)) HJ_TIPO = null;
+  const SO = HJ_TIPO ? CO.find(c => c.k === HJ_TIPO) : null;
   P.innerHTML = `
-    <h1 class="titulo">${hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'}${D.eu ? ', <em>' + esc(D.eu) + '</em>' : ''}.</h1>
-    <div class="sub hj-resumo">${H.total ? `${time ? 'O time tem' : 'Você tem'} <b>${plural(H.total, 'coisa', 'coisas')}</b> hoje.` : 'Tudo em dia. Nada para hoje.'}</div>
-    ${podeLinkPag() ? '<button type="button" class="ac-sec hj-link" id="hjLinkPag">Gerar link de pagamento</button>' : ''}
+    <section class="hj-topo"><h1 class="titulo">${hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'}${D.eu ? ', <em>' + esc(D.eu) + '</em>' : ''}.</h1>
+    <div class="sub hj-resumo">${H.total ? `${time ? 'O time tem' : 'Você tem'} <b>${plural(H.total, 'coisa', 'coisas')}</b> hoje.` : 'Tudo em dia. Nada para hoje.'}${nAl ? ` <span class="hj-atr"><i></i>${nAl} ${nAl === 1 ? 'pede' : 'pedem'} pressa</span>` : ''}</div>
+    ${CO.length ? `<div class="hj-dia" id="hjDia">${CO.map(c => `<button type="button" data-td="${c.k}" class="${SO === c ? 'on' : ''}" aria-pressed="${SO === c}" aria-label="${esc(c.t)}: ${c.n}">${VZ.bolas([{ t: c.t, n: Math.ceil(c.n / kB), al: Math.ceil(c.al / kB) }], { mini: true, max: 9 })}<b>${c.n}</b><small>${c.t}</small></button>`).join('')}</div>` : ''}</section>
+    ${podeLinkPag() ? '<button type="button" class="ac-sec hj-link" id="hjLinkPag">' + VZ.ic('link') + 'Gerar link de pagamento</button>' : ''}
     ${ger ? `<div class="seg hj-quem" id="hjQuem" role="tablist"><button type="button" data-t="0" class="${time ? '' : 'on'}">Só minhas</button><button type="button" data-t="1" class="${time ? 'on' : ''}">Ver o time</button></div>` : ''}
-    ${ckTem ? ckH : ''}
-    ${F.length ? `<div class="hj" id="hjLista" style="margin-top:14px">${VF.map(x => htmlItemHoje(x, idx(x))).join('')}</div>
+    ${SO ? `<div class="secao hj-tit">${esc(SO.t)} · ${SO.n} <button type="button" id="hjTudo">Ver tudo</button></div><div class="hj">${SO.X.map(x => htmlItemHoje(x, idx(x))).join('')}</div>` : ''}
+    ${ckTem && !SO ? ckH : ''}
+    ${F.length && !SO ? `<div class="hj" id="hjLista" style="margin-top:14px">${VF.map(x => htmlItemHoje(x, idx(x))).join('')}</div>
       ${F.length > 5 ? `<button type="button" class="ini-res hj-vermais" id="hjVerMais">${HJ_TODOS ? 'Ver menos' : 'Ver mais ' + (F.length - 5)}</button>` : ''}` : ''}
     ${htmlAtalhosHoje(H)}
     <details class="gsec hj-mais" id="hjMaisDia"${HJ_MAIS ? ' open' : ''}><summary><span>Mais coisas do dia<small>${esc(resumoMais)}</small></span></summary><div class="hj-mais-c">
@@ -3311,6 +3492,10 @@ function telaInicio(P) {
   ligarItensHoje(P, L);
   ligarDepois(P, DP);
   if ($('hjVerMais')) $('hjVerMais').onclick = () => { HJ_TODOS = !HJ_TODOS; telaInicio(P); };
+  P.querySelectorAll('#hjDia [data-td]').forEach(b => b.onclick = () => { const k = b.dataset.td;
+    if (k === 'ck') { if (HJ_TIPO) { HJ_TIPO = null; telaInicio(P); } const c = $('ckTopo'); return ckTem && c ? c.scrollIntoView({ block: 'start', behavior: 'smooth' }) : ir('agenda'); }
+    HJ_TIPO = HJ_TIPO === k ? null : k; telaInicio(P); });
+  if ($('hjTudo')) $('hjTudo').onclick = () => { HJ_TIPO = null; telaInicio(P); };
   if ($('hjLinkPag')) $('hjLinkPag').onclick = () => folhaNovaCobranca(() => {});
   $('hjMaisDia').addEventListener('toggle', () => { HJ_MAIS = $('hjMaisDia').open; });
   P.querySelectorAll('[data-fin]').forEach(b => b.onclick = () => FN[+b.dataset.fin].abrir());
@@ -3325,30 +3510,33 @@ function telaInicio(P) {
   if ($('iniFin') && matchMedia('(min-width:1024px)').matches && FN.some(x => x.al)) $('iniFin').open = true;
 }
 // Atalhos do Hoje, logo depois da lista: até 4 quadros, conforme o que a pessoa pode abrir. Cada número é o mesmo da tela que o toque abre.
-// A receber e A pagar vêm de resumoContas (a soma de Contas); quem escondeu os valores na Empresa também não vê aqui.
+// Embaixo do número vai o desenho: bolinhas para pedidos, barras para dinheiro.
+// A receber e A pagar vêm de contasVisual (a soma de Contas); quem escondeu os valores na Empresa também não vê aqui.
 let HJ_CONTAS = null, HJ_CONTAS_EM = null;
 function atalhosHoje(H) {
   const L = [], val = (v) => cbOlho() ? '•••' : v, conta = (k) => !HJ_CONTAS ? '…' : HJ_CONTAS[k] ? val(brlC(HJ_CONTAS[k].valor)) : 'Ver';
-  const n = LE_NOVOS();
-  if (podeAba('leads') && pode('leads')) L.push(['Pedidos do site', n || ((q) => q ? q + ' na semana' : 'Nenhum novo')(D.leads.filter(r => Date.now() - tsDe(r.created_at) < 7 * 864e5).length), () => irPedidosEspera(), n > 0]);
+  const n = LE_NOVOS(), q7 = D.leads.filter(r => Date.now() - tsDe(r.created_at) < 7 * 864e5).length, mx = HJ_CONTAS ? Math.max(1, ...['receber', 'pagar'].map(k => (HJ_CONTAS[k] || {}).valor || 0)) : 1;
+  const bar = (k) => !HJ_CONTAS || !HJ_CONTAS[k] ? VZ.partes([]) : VZ.partes(k === 'pagar' ? HJ_CONTAS.pagar.partes : [{ v: HJ_CONTAS.receber.valor }], mx);
+  if (podeAba('leads') && pode('leads')) L.push(['Pedidos do site', n || (q7 ? q7 + ' na semana' : 'Nenhum novo'), () => irPedidosEspera(), n > 0, VZ.fila(Math.max(n, q7), n)]);
   if (ADMIN) {
-    L.push(['A receber', conta('receber'), () => ir('receber'), false, 'receber'], ['A pagar', conta('pagar'), () => ir('pagar'), false, 'pagar']);
-    if (podeAba('dre')) L.push(['Lucro bruto', val(brlC(soma(doMes(mesKey(new Date())), 'lucro_bruto'))), () => { EM_MES = mesKey(new Date()); ir('dre'); }]);
+    L.push(['A receber', conta('receber'), () => ir('receber'), false, bar('receber')], ['A pagar', conta('pagar'), () => ir('pagar'), false, bar('pagar')]);
+    const lb = soma(doMes(mesKey(new Date())), 'lucro_bruto'), mt = +((D.metas && D.metas.empresa) || {}).lucro_meta1 || 0;
+    if (podeAba('dre')) L.push(['Lucro bruto', val(brlC(lb)), () => { EM_MES = mesKey(new Date()); ir('dre'); }, false, mt ? VZ.partes([{ v: Math.max(0, lb) }], Math.max(mt, lb)) : '']);
   } else {
     if (podeAba('crm') && D.pessoas) L.push(['Clientes', num(D.pessoas.length), () => ir('crm')]);
-    if (podeAba('reunioes') || podeAba('agenda')) L.push(['Calendário', H.semana.length ? plural(H.semana.length, 'item', 'itens') : 'Livre', irCalendario]);
+    if (podeAba('reunioes') || podeAba('agenda')) L.push(['Calendário', H.semana.length ? plural(H.semana.length, 'item', 'itens') : 'Livre', irCalendario, false, VZ.fila(H.semana.length, 0)]);
     if (podeAba('comissao')) L.push(['Minha comissão', val(brlC(soma(doMes(mesKey(new Date())).filter(x => x.vendedor_id === D.meuId), 'comissao'))), () => { EM_MES = mesKey(new Date()); ir('comissao'); }]);
   }
   return L.slice(0, 4);
 }
-const htmlAtalhosHoje = (H) => { const L = atalhosHoje(H); return L.length ? `<div class="at-hoje" id="hjAtalhos">${L.map(([t, v, , al, k], i) => `<button type="button" data-at="${i}" class="${al ? 'al' : ''}">${esc(t)}<b${k ? ` data-conta="${k}"` : ''}>${esc(v)}</b></button>`).join('')}</div>` : ''; };
+const htmlAtalhosHoje = (H) => { const L = atalhosHoje(H); return L.length ? `<div class="at-hoje" id="hjAtalhos">${L.map(([t, v, , al, des], i) => `<button type="button" data-at="${i}" class="${al ? 'al' : ''}">${esc(t)}<b>${esc(v)}</b>${des || ''}</button>`).join('')}</div>` : ''; };
 const irCalendario = () => podeAba('reunioes') ? ir('reunioes', () => { RE_PARTE = 'cal'; }) : ir('agenda');
 function ligarAtalhosHoje(P) {
-  P.querySelectorAll('#hjAtalhos [data-at]').forEach(b => b.onclick = () => atalhosHoje(listaHoje())[+b.dataset.at][2]());
+  const liga = () => P.querySelectorAll('#hjAtalhos [data-at]').forEach(b => b.onclick = () => atalhosHoje(listaHoje())[+b.dataset.at][2]());
+  liga();
   // uma leitura por carga de dados: só busca de novo quando o app atualiza
   if (!ADMIN || HJ_CONTAS_EM === D.atual) return; HJ_CONTAS_EM = D.atual;
-  resumoContas().then(K => { HJ_CONTAS = K; }, () => { HJ_CONTAS = HJ_CONTAS || {}; }).then(() => { if (ABA !== 'inicio') return;
-    document.querySelectorAll('#hjAtalhos [data-conta]').forEach(b => { const x = HJ_CONTAS[b.dataset.conta]; b.textContent = !x ? 'Ver' : cbOlho() ? '•••' : brlC(x.valor); }); });
+  contasVisual().then(K => { HJ_CONTAS = K; }, () => { HJ_CONTAS = HJ_CONTAS || {}; }).then(() => { const a = $('hjAtalhos'); if (ABA !== 'inicio' || !a) return; a.outerHTML = htmlAtalhosHoje(listaHoje()); liga(); });
 }
 // tudo o que está pendente de dinheiro, sempre à vista no Início. Valores só para a administração.
 // O rendimento do mês não entra (decisão de 19/12/2026): continua em Investimentos e caixa.
@@ -3397,7 +3585,7 @@ function arrumarDepois() {
       ['Fichas duplicadas para confirmar', (D.dups || []).length, () => ir('crm', () => CRM.rota(['crm', 'duplicadas']))]] : [])
   ].filter(x => x[1]);
 }
-let HJ_TODOS = false, HJ_MAIS = false, GT_TODAS = false;
+let HJ_TODOS = false, HJ_MAIS = false, HJ_TIPO = null, GT_TODAS = false;
 // Hoje da fase 1 (fila com 5 itens): fica guardado no código, sem uso, desde a fase 2
 function telaInicioFila(P) {
   const DP = quandoDerTempo();
@@ -9103,7 +9291,7 @@ const LE_NOVOS = () => pode('leads') ? leadsSemResposta().length : 0;
 // o mesmo nome curto do menu do computador
 const maisNome = (x) => x.k && !x.sub ? NAV_CURTO[x.k] || maisPartes(x.t)[0] : x.t;
 const maisAttr = (x) => x.k ? `data-ir="${x.k}"${x.sub ? ` data-sub="${x.sub}"` : ''}` : x.href ? `data-href="${x.href}"` : 'data-b2b';
-const maisGrade = (L) => `<div class="mais-g">${L.map(x => `<button type="button" ${maisAttr(x)}><span>${esc(maisNome(x))}</span>${x.n ? `<em class="mais-n">${x.n}</em>` : ''}</button>`).join('')}</div>`;
+const maisGrade = (L) => `<div class="mais-g">${L.map(x => `<button type="button" ${maisAttr(x)}>${VZ.ic(x.sub || x.k || (x.href ? x.href.split('/')[1] : 'reunioes'))}<span>${esc(maisNome(x))}</span>${x.n ? `<em class="mais-n">${x.n}</em>` : ''}</button>`).join('')}</div>`;
 // nomes curtos no menu lateral do computador
 const NAV_CURTO = { avisos: 'Avisos', atividades: 'Atividades', indicacoes: 'Indicações', crm: 'Fichas de clientes', acessos: 'Equipe e acessos', marketing: 'Marketing' };
 const maisJuntar = (L) => { const j = L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' e ' + L[L.length - 1]; return j ? j[0].toUpperCase() + j.slice(1) : ''; };
@@ -9344,11 +9532,100 @@ function variacao(v, a, dinheiro) {
   return `<span style="color:${d < 0 ? 'var(--alerta)' : 'var(--ok)'};font-weight:600">${d >= 0 ? '+' : '−'}${Math.abs(d)}</span>`;
 }
 
+/* ---------- quadros do painel (cara nova, janeiro de 2027): o desenho primeiro, o número depois e, no toque, o que fazer ----------
+   Cada quadro usa as mesmas contas que o app já tinha. Nada é calculado de um jeito novo aqui. */
+const vlr = (t) => `<span class="cb-valor">${t}</span>`;
+// propostas na mão do cliente: o que pode fechar e ajudar a bater a meta
+const podemFechar = () => D.reunioes.filter(r => r.resultado === 'Em andamento' && ['Cotação enviada', 'Follow-up', 'Reunião de proposta'].includes(etapaDe(r))).sort((a, b) => (+b.valor_estimado || 0) - (+a.valor_estimado || 0));
+function heroPainel({ per, lb, ll, meta, n, vsL, vsN, vMeta, abre }) {
+  const m = meta && meta.lucro, hj = hojeISO(), dentro = hj >= per.ini && hj <= per.fim;
+  const hoje = m && dentro ? (Math.round((dia(hj) - dia(per.ini)) / 864e5) + 1) / (Math.round((dia(per.fim) - dia(per.ini)) / 864e5) + 1) : null;
+  const falta = m ? m - lb : 0, ab = podemFechar().length;
+  const fr = !m ? '' : falta <= 0 ? 'Meta batida' : dentro ? 'Faltam ' + vlr(brlC(falta)) + ' para a meta' : 'Fechou abaixo da meta';
+  return `<section class="vz-hero">
+    <div class="vz-htop"><span>Lucro bruto</span><button type="button" class="cb-olho" id="empOlho">${cbOlho() ? 'Mostrar valores' : 'Esconder valores'}</button></div>
+    ${m ? VZ.arco({ feito: lb / m, hoje, centro: Math.round(Math.max(0, lb) / m * 100) + '%', sub: 'da meta', ini: 'R$ 0', fim: brlC(m), aria: Math.round(lb / m * 100) + '%' + ' da meta de lucro bruto' }) : ''}
+    <div class="vz-hnum">${abre('dre', `<b class="ini-num">${vlr(brlC(lb))}</b>`, 'emp-ir', '')}<small>líquido ${vlr(brlC(ll))}${vsL}</small></div>
+    ${fr ? `<p class="vz-hfr">${fr}</p>` : ''}
+    ${dentro && falta > 0 && ab ? `<button type="button" class="vz-faz" data-vq="meta">${ab === 1 ? 'Ver a proposta que pode fechar' : 'Ver as ' + ab + ' propostas que podem fechar'}</button>` : ''}
+    ${abre('vendas', `<span class="vz-hv"><span>Vendas</span><b>${num(n)}</b></span>${meta && meta.qtd ? VZ.partes([{ v: n, c: 'cr' }], Math.max(meta.qtd, n)) : ''}<small>${vMeta(n, meta && meta.qtd, num)}${vsN}</small>`, 'vz-hvendas', '')}</section>`;
+}
+// a folha de um quadro: o desenho grande, a legenda e as ações. ac: [{t, s, b, f}]
+function folhaPainel(q) {
+  if (!q) return;
+  const A = q.ac.filter(Boolean), { el, fechar } = abrirFolhaCt(`<div class="vz-folha"><h2>${q.tit}</h2><div class="vz-fd">${q.des}</div>${q.leg ? `<p class="vz-leg">${q.leg}</p>` : ''}
+    ${A.length ? `<h3>O que fazer</h3>${A.map((a, i) => `<button type="button" class="vz-ac" data-va="${i}"><span>${esc(a.t)}${a.v ? ` · ${vlr(a.v)}` : ''}${a.s ? `<small>${esc(a.s)}</small>` : ''}</span><em>${esc(a.b)}</em></button>`).join('')}` : ''}
+    <button type="button" class="ac-sec" data-va="x">Fechar</button></div>`);
+  const cx = el.querySelector('.folha-caixa'); cx.setAttribute('role', 'dialog'); cx.setAttribute('aria-modal', 'true'); cx.setAttribute('aria-label', el.querySelector('h2').textContent);
+  el.querySelectorAll('[data-va]').forEach(b => b.onclick = () => { fechar(); const a = A[+b.dataset.va]; if (a) a.f(); });
+}
+const diasDe = (d) => { const n = Math.max(0, Math.round((dia(hojeISO()) - dia(isoLocal(new Date(d)))) / 864e5)); return n === 0 ? 'hoje' : n === 1 ? 'ontem' : 'há ' + n + ' dias'; };
+function quadroMeta({ lb, meta, per, n }) {
+  const L = podemFechar(), falta = Math.max(0, meta.lucro - lb), md = n ? lb / n : 0;
+  return { tit: `Faltam ${vlr(brlC(falta))} para a meta`, des: VZ.barras([{ t: 'Já entrou', v: Math.max(0, lb), r: brlC(lb) }, { t: 'Meta de ' + String(per.nome).toLowerCase(), v: meta.lucro, r: brlC(meta.lucro), c: 'cl' }]),
+    leg: md > 0 ? `No lucro médio de ${vlr(brlC(md))} por venda deste período, são cerca de ${plural(Math.ceil(falta / md), 'venda', 'vendas')}.` : '',
+    ac: [...L.slice(0, 6).map(r => ({ t: r.cliente || 'Cliente', v: +r.valor_estimado ? brlC(r.valor_estimado) : '', s: `${ROT_ETAPA[etapaDe(r)] || etapaDe(r)}${r.etapa_desde || r.created_at ? ', ' + diasDe(r.etapa_desde || r.created_at) : ''}`, b: 'Retomar', f: () => abrirAtendimento(r.id) })),
+      { t: 'Ver o resultado da empresa', s: 'Lucro, gráfico e DRE', b: 'Abrir', f: () => { EM_MES = String(PNL_REF).slice(0, 7); ir('dre'); } }] };
+}
+// Pessoas no funil agora (Viagens e Gestão juntas) e quem fechou no período
+function quadroPessoas(per) {
+  const A = D.reunioes.filter(r => r.resultado === 'Em andamento' && !VENDA.soMilhasCliente(r)), no = noPeriodoDe(per, 'x');
+  const esp = A.filter(r => etapaDe(r) === 'Novo lead'), semCard = podeAba('leads') && pode('leads') ? leadsSemResposta().filter(l => !cardDoLead(l)) : [];
+  const ne = (L) => A.filter(r => L.includes(etapaDe(r))).length, n = esp.length + semCard.length;
+  const fe = D.reunioes.filter(r => r.resultado === 'Fechou' && !VENDA.soMilhasCliente(r) && no({ x: fechouEm(r) })).length;
+  const C = [{ t: 'Espera', n, al: n }, { t: 'Conversa', n: ne(['Em cotação', 'Qualificação']) }, { t: 'Reunião', n: ne(['Diagnóstico agendado', 'Diagnóstico feito']) }, { t: 'Proposta', n: ne(['Cotação enviada', 'Follow-up', 'Reunião de proposta']) }, { t: 'Fechou', n: fe, c: 'ouro' }];
+  const hj = hojeISO(), ret = retornosHoje().filter(r => !esp.includes(r)), atr = ret.filter(r => passoDe(r).data < hj).length;
+  const W = [...semCard.map(l => ({ em: l.created_at, t: l.nome || 'Pedido do site', s: ['Pedido do site', l.destino].filter(Boolean).join(', '), f: () => irPedidosEspera() })), ...esp.map(r => ({ em: r.entrou_em || r.created_at || r.data, t: r.cliente || 'Cliente', s: [ehGestao(r) ? 'Gestão de Milhas' : r.trecho || 'Viagem', r.assumido_por ? 'com ' + primeiroN(r.assumido_por) : 'sem responsável'].join(', '), f: () => abrirAtendimento(r.id) }))].sort((a, b) => String(a.em).localeCompare(String(b.em)));
+  return { k: 'pessoas', r: 'Clientes no funil', al: n > 0 || atr > 0, mini: VZ.bolas(C, { mini: true }),
+    t1: n ? plural(n, 'espera', 'esperam') : atr ? plural(atr, 'retorno atrasado', 'retornos atrasados') : 'Ninguém esperando', t2: n ? esc(String(W[0].t).split(' ')[0]) + ' há ' + haTempo(Date.now() - new Date(W[0].em)) : plural(A.length, 'cliente em conversa', 'clientes em conversa'),
+    tit: n ? `${plural(n, 'cliente espera', 'clientes esperam')} o primeiro atendimento` : atr ? `${plural(atr, 'retorno passou', 'retornos passaram')} da data` : 'Ninguém está esperando',
+    des: VZ.bolas(C), leg: `Cada bolinha é um cliente. Os quatro primeiros são de agora. Fechou é de ${esc(String(per.nome).toLowerCase())}.`,
+    ac: [...W.slice(0, 5).map(w => ({ t: w.t, s: w.s + ', chegou ' + diasDe(w.em), b: 'Atender', f: w.f })), ...ret.slice(0, Math.max(0, 5 - W.length)).map(r => ({ t: r.cliente || 'Cliente', s: passoDe(r).txt + (passoDe(r).data < hj ? ', era para ' + ddmm(passoDe(r).data) : ', hoje'), b: 'Retornar', f: () => abrirAtendimento(r.id) })),
+      podeAba('reunioes') ? { t: 'Ver o funil inteiro', s: plural(A.length, 'card em aberto', 'cards em aberto'), b: 'Abrir', f: () => ir('reunioes', () => { RE_PARTE = 'funil'; }) } : null] };
+}
+// A receber e a pagar, lado a lado, com o atraso em laranja
+function quadroContas(K) {
+  const R = K && K.receber, G = K && K.pagar; if (!R && !G) return null;
+  const L = [R ? { t: 'A receber', v: R.valor, r: brlC(R.valor) } : null, G ? { t: 'A pagar', v: G.valor, r: brlC(G.valor), p: G.partes, d: G.valor ? 'Laranja está atrasado, dourado vence em 7 dias' : '' } : null].filter(Boolean);
+  const at = G && G.atrasado, se = G && G.nSemana, qd = (x) => x.dd === null ? 'sem data de vencimento' : x.dd < 0 ? `venceu há ${plural(-x.dd, 'dia', 'dias')}` : x.dd === 0 ? 'vence hoje' : 'vence ' + dataCurta(x.venc);
+  return { k: 'contas', r: 'Contas', al: !!at, mini: VZ.barrasMini(L), t1: at ? vlr(brlC(at)) + ' em atraso' : se ? plural(se, 'vence', 'vencem') + ' em 7 dias' : 'Nada atrasado', t2: R ? 'a receber ' + vlr(brlC(R.valor)) : 'a pagar ' + vlr(brlC(G.valor)),
+    tit: at ? `${plural(G.nAtras, 'conta está atrasada', 'contas estão atrasadas')}` : se ? `${plural(se, 'conta vence', 'contas vencem')} nos próximos 7 dias` : 'Nenhuma conta atrasada', des: VZ.barras(L), leg: '',
+    ac: [...(G ? G.itens.filter(x => x.dd !== null && x.dd <= 7).slice(0, 3).map(x => ({ t: x.t, v: brlC(x.v), s: qd(x), b: 'Ver conta', f: () => ir('pagar') })) : []), ...(R ? R.itens.slice(0, 3).map(x => ({ t: x.t, v: brlC(x.v), s: 'a receber' + (x.d ? ', ' + x.q + ' de ' + ddmm(x.d) : ''), b: 'Ver venda', f: () => ir('receber') })) : []),
+      G ? { t: 'Ver tudo o que há para pagar', b: 'Abrir', f: () => ir('pagar') } : null, R ? { t: 'Ver tudo o que há para receber', b: 'Abrir', f: () => ir('receber') } : null] };
+}
+// De onde veio o lucro do período, pela origem de quem comprou (a mesma conta da tela Indicações)
+function quadroOrigem({ R, RA, ll, vs, indic }) {
+  const abrirInd = () => { PNL_ABA = 'indicacoes'; painelEmp().then(() => $('pnlAba') && $('pnlAba').scrollIntoView({ block: 'start' })); };
+  if (!R) return { k: 'origem', r: 'De onde vem o lucro', mini: '', t1: '-', t2: 'sem origem nas fichas', tit: 'As origens ainda não estão ativas', des: '', leg: window.msgTec('Rode o 75-origem-e-indicacao.sql para ativar'), ac: [] };
+  const X = Object.entries(R.por).filter(([k, x]) => x.n && k !== 'registro_teste').map(([k, x]) => ({ k, t: k === 'sem_origem' ? 'Sem origem marcada' : k === 'sem_ficha' ? 'Sem ficha do comprador' : IND.ROTULO[k] || k, v: Math.max(0, x.l), l: x.l, n: x.n })).sort((a, b) => b.v - a.v);
+  const sem = ['sem_origem', 'sem_ficha'], com = X.filter(x => !sem.includes(x.k)), falta = X.filter(x => sem.includes(x.k)).reduce((t, x) => t + x.n, 0), top = com[0];
+  const cor = (x) => sem.includes(x.k) ? 'cz' : x === top ? '' : 'cl', p = (x) => ll > 0 ? pct(x.l / ll * 100) : '', vi = indic(R), vt = voltaramDeViagem().length;
+  return { k: 'origem', r: 'De onde vem o lucro', mini: X.length ? VZ.barrasMini(X.slice(0, 4).map(x => ({ v: x.v, c: cor(x) }))) : VZ.barrasMini([{ v: 0 }, { v: 0 }]),
+    t1: top && top.v ? esc(top.t) : X.length ? 'Falta marcar a origem' : 'Nenhuma venda', t2: top && top.v ? (p(top) ? p(top) + ' do lucro' : plural(top.n, 'venda', 'vendas')) : X.length ? plural(falta, 'venda sem origem', 'vendas sem origem') : 'no período',
+    tit: top && top.v ? `${esc(top.t)} trouxe ${p(top) || 'mais'} do lucro` : X.length ? 'Falta marcar de onde vieram os clientes' : 'Nenhuma venda no período',
+    des: VZ.barras(X.map(x => ({ t: x.t, v: x.v, r: brlC(x.l), c: cor(x), d: plural(x.n, 'venda', 'vendas') + (p(x) ? ' · ' + p(x) : '') }))),
+    leg: `Lucro vindo de indicação: ${vlr(brlC(vi))}${ll ? ', ' + pct(vi / ll * 100) + ' do lucro das vendas' : ''}${RA ? vs(vi, indic(RA), true).replace('<br>', ' · ') : ''}.`,
+    ac: [falta && podeAba('origens') ? { t: plural(falta, 'venda sem origem', 'vendas sem origem'), s: 'Marque de onde veio cada cliente', b: 'Marcar', f: () => ir('origens') } : null, vt ? { t: plural(vt, 'cliente voltou de viagem', 'clientes voltaram de viagem'), s: 'Boa hora para pedir avaliação e indicação', b: 'Ver', f: () => abrirPend('posviagem') } : null, { t: 'Ver quem indicou', s: 'Lista de quem indica e quanto trouxe', b: 'Abrir', f: abrirInd }] };
+}
+// Uma roda por cliente ativo da Gestão: em dia, com saldo do mês a atualizar ou perto de renovar
+function quadroCarteira(at, assinados) {
+  const S = saldosDoDia(), N = renovacoes(90), tarde = diaHoje() > PRAZO_BASE, V = vencendo(), tem = (X, c) => X.some(x => String(x.id) === String(c.id));
+  const Rr = clientesAtivos().map(c => ({ n: c.nome_completo, s: tem(S, c) ? (tarde ? 'al' : 'ab') : tem(N, c) ? 'ouro' : 'ok' })).sort((a, b) => 'al ab ouro ok'.indexOf(a.s) - 'al ab ouro ok'.indexOf(b.s));
+  const mais = `${num(at)} de ${META_CLIENTES} clientes`;
+  return { k: 'carteira', r: 'Carteira da Gestão', al: (S.length && tarde) || V.length > 0, mini: VZ.rodas(Rr, { mini: true }),
+    t1: S.length ? plural(S.length, 'saldo', 'saldos') + (tarde ? ' em atraso' : ' para atualizar') : V.length ? 'Milhas vencendo' : N.length ? plural(N.length, 'renovação', 'renovações') + ' em 90 dias' : 'Todos em dia', t2: mais,
+    tit: S.length ? `${plural(S.length, 'cliente precisa', 'clientes precisam')} do saldo do mês` : N.length ? `${plural(N.length, 'cliente renova', 'clientes renovam')} em até 90 dias` : 'A carteira está em dia',
+    des: VZ.rodas(Rr) + `<div class="vz-meta"><span>Meta de ${META_ANO}</span><b>${num(at)} de ${META_CLIENTES}</b></div>` + VZ.partes([{ v: at }], META_CLIENTES),
+    leg: `Cheia está em dia, tracejada espera o saldo do mês e dourada renova em até 90 dias. +${assinados} ${assinados === 1 ? 'contrato assinado' : 'contratos assinados'} no período.`,
+    ac: [...S.slice(0, 4).map(c => ({ t: c.nome_completo, s: tarde ? 'O prazo era dia ' + PRAZO_BASE : 'Prazo até o dia ' + PRAZO_BASE, b: 'Atualizar', f: () => alimentarBase(c.id) })), ...V.slice(0, 2).map(({ p, d }) => ({ t: nomeCli(p.cliente_id), s: `${num(p.vencimento_quantidade)} ${p.unidade || 'milhas'} vencem ${dataCurta(d)}`, b: 'Avisar', f: () => abrirCartaGestao('Milhas de clientes vencendo|' + p.id) })),
+      ...N.slice(0, 2).map(c => ({ t: c.nome_completo, s: diasPara(c.gestao_vencimento) < 0 ? 'Contrato vencido' : 'Renova em ' + dataBR(c.gestao_vencimento), b: 'Abrir', f: () => abrirFicha(c.id) })), { t: 'Ver todos os clientes', s: mais, b: 'Abrir', f: () => ir('clientes') }] };
+}
+
 async function painelEmp() {
   const box = $('painelEmp'); if (!box) return;
   if (!PNL_REF) PNL_REF = isoLocal(new Date());
   const per = IND.periodo(PNL_PER, PNL_REF), ant = PNL_PER === 'tudo' ? null : IND.periodo(PNL_PER, refAnterior());
-  const [E, C, meta] = await Promise.all([emissoesTodas(), IND.carregarDados(ctxIND()), metaPeriodo(per, PNL_PER)]);
+  const [E, C, meta, K] = await Promise.all([emissoesTodas(), IND.carregarDados(ctxIND()), metaPeriodo(per, PNL_PER), contasVisual().catch(() => ({}))]);
   if (ABA !== 'empresa' || !$('painelEmp')) return;
   const L = E.filter(noPeriodoDe(per, 'data_negociacao')), LA = ant ? E.filter(noPeriodoDe(ant, 'data_negociacao')) : null;
   const lb = soma(L, 'lucro_bruto'), ll = soma(L, 'lucro_liquido');
@@ -9360,30 +9637,22 @@ async function painelEmp() {
   const nomeAnt = !ant ? '' : PNL_PER === 'semana' ? 'a semana anterior' : PNL_PER === 'mes' ? ant.nome.split(' ')[0].toLowerCase() : ant.nome;
   // " · +12% vs outubro" só quando há base para comparar
   const vs = (v, a, din) => { const x = ant ? variacao(v, a, din) : ''; return x ? `<br>${x} vs ${esc(nomeAnt)}` : ''; };
-  const barra = (x) => `<div class="kb"><i style="width:${Math.min(100, Math.max(0, x))}%"></i></div>`;
-  const card = (l, v, extra, d) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div>${extra || ''}<div class="d">${d}</div></div>`;
   const vMeta = (v, m, fmt) => m ? `${pct(v / m * 100)} da meta de ${fmt(m)}` : 'sem meta definida';
   // o toque só abre a outra tela quando ela mostra o mesmo período (mês; no lucro, também o ano)
   const abre = (k, h, cls = 'ac-pes', seta = '<i>›</i>') => { const ok = k && (k === 'clientes' || k === 'indic' || PNL_PER === 'mes' || (k === 'dre' && PNL_PER === 'ano')) && !(k === 'dre' && !podeAba('dre'));
     return ok ? `<button type="button" class="${cls}" data-pn="${k}">${h}${seta}</button>` : `<div class="${cls === 'emp-ir' ? '' : cls}">${h}</div>`; };
   const tabs = [['vendas', 'Vendas'], ['comercial', 'Comercial'], ['indicacoes', 'Indicações'], ['financeiro', 'Financeiro']];
+  const Q = [quadroPessoas(per), quadroContas(K), quadroOrigem({ R, RA, ll, vs, indic }), at === null ? null : quadroCarteira(at, assinados)].filter(Boolean);
   box.innerHTML = `
     <div class="seg" id="pnlPer" style="margin-top:12px">${[['semana', 'Semana'], ['mes', 'Mês'], ['ano', 'Ano'], ['tudo', 'Desde o início']].map(([k, t]) => `<button data-p="${k}" class="${PNL_PER === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     ${PNL_PER === 'tudo' ? '' : `<div class="mesnav" id="pnlNav"><button data-n="-1">‹</button><span>${esc(per.nome)}</span><button data-n="1">›</button></div>`}
     ${PNL_PER === 'semana' ? '<div class="sub">Semana de quarta a terça. Na virada do mês, a semana é cortada no último dia do mês.</div>' : ''}
-    <div class="ini-card emp-hero" style="cursor:default">${abre('dre', `<span class="ini-rot">Lucro bruto · ${esc(per.nome)}</span><b class="ini-num"><span class="cb-valor">${brlC(lb)}</span></b>`, 'emp-ir', '')}
-      ${meta && meta.lucro ? barra(lb / meta.lucro * 100) : ''}
-      <small>${meta && meta.lucro ? `${pct(lb / meta.lucro * 100)} da meta de <span class="cb-valor">${brlC(meta.lucro)}</span>` : 'sem meta definida'}${vs(lb, LA && soma(LA, 'lucro_bruto'), true).replace('<br>', ' · ')}</small>
-      <small>líquido <span class="cb-valor">${brlC(ll)}</span></small>
-      <button type="button" class="cb-olho" id="empOlho">${cbOlho() ? 'Mostrar valores' : 'Esconder valores'}</button></div>
-    <div class="ac-lista" style="margin-top:10px">
-      ${abre('vendas', `<span><b>Vendas</b><small>${vMeta(qtdVendas(L), meta && meta.qtd, num)}${vs(qtdVendas(L), LA && qtdVendas(LA), false).replace('<br>', ' · ')}</small></span><span class="crm-v"><b>${num(qtdVendas(L))}</b></span>`)}
-      ${abre(at === null ? '' : 'clientes', `<span><b>Clientes ativos da Gestão</b><small>${at === null ? 'só para quem vê a Gestão' : `de ${META_CLIENTES}, meta de ${META_ANO} · +${assinados} ${assinados === 1 ? 'contrato assinado' : 'contratos assinados'} no período`}</small></span><span class="crm-v"><b>${at === null ? '-' : num(at)}</b></span>`)}
-      ${abre(R ? 'indic' : '', `<span><b>Lucro vindo de indicação</b><small>${R ? (ll ? pct(indic(R) / ll * 100) + ' do lucro das vendas' : 'no período') + (RA ? vs(indic(R), indic(RA), true).replace('<br>', ' · ') : '') : window.msgTec('Rode o 75-origem-e-indicacao.sql para ativar')}</small></span><span class="crm-v"><b class="cb-valor">${R ? brlC(indic(R)) : '-'}</b></span>`)}
-    </div>
+    ${heroPainel({ per, lb, ll, meta, n: qtdVendas(L), vsL: vs(lb, LA && soma(LA, 'lucro_bruto'), true).replace('<br>', ' · '), vsN: vs(qtdVendas(L), LA && qtdVendas(LA), false).replace('<br>', ' · '), vMeta, abre })}
+    <div class="vz-grade" id="empQuadros">${Q.map(q => `<button type="button" class="vz-q${q.al ? ' al' : ''}" data-vq="${q.k}"><span class="vz-r">${q.r}</span><span class="vz-d">${q.mini}</span><span class="vz-t"><b>${q.t1}</b>${q.t2}</span></button>`).join('')}</div>
     <div class="seg" id="pnlAba" style="margin-top:16px">${tabs.map(([k, t]) => `<button data-a="${k}" class="${PNL_ABA === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div id="pnlCorpo"></div>`;
   const corpo = $('pnlCorpo');
+  box.querySelectorAll('[data-vq]').forEach(b => b.onclick = () => folhaPainel(b.dataset.vq === 'meta' ? quadroMeta({ lb, meta, per, n: qtdVendas(L) }) : Q.find(q => q.k === b.dataset.vq)));
   if (PNL_ABA === 'vendas') corpo.innerHTML = abaVendas(L, per);
   else if (PNL_ABA === 'comercial') corpo.innerHTML = abaComercial(per);
   else if (PNL_ABA === 'financeiro') corpo.innerHTML = abaFinanceiro(L, E);
@@ -10254,9 +10523,9 @@ function telaGestao(P) {
     <h1 class="titulo">Gestão de <em>Milhas</em></h1>
     <div class="sub">${IG.length ? plural(IG.length, 'coisa', 'coisas') + ' para resolver' : 'Nada pendente agora'} · ${plural(D.clientes.length, 'cliente', 'clientes')}</div>
     <div class="ge-topo">
-      <button type="button" data-g="clientes"><b>Clientes</b>${D.clientes.length}</button>
-      <button type="button" data-g="funil"><b>Funil</b>${plural(leads.length, 'aberto', 'abertos')}</button>
-      <button type="button" data-gf="ferramentas"><b>Ferramentas</b>ver todas</button>
+      <button type="button" data-g="clientes">${VZ.ic('clientes')}<b>Clientes</b>${D.clientes.length}</button>
+      <button type="button" data-g="funil">${VZ.ic('funil')}<b>Funil</b>${plural(leads.length, 'aberto', 'abertos')}</button>
+      <button type="button" data-gf="ferramentas">${VZ.ic('ferramentas')}<b>Ferramentas</b>ver todas</button>
     </div>
     <div class="secao hj-tit">Hoje da Gestão${IG.length ? ' · ' + IG.length : ''}</div>
     ${IG.length ? `<div class="hj" id="geHoje">${IG.map(htmlItemHoje).join('')}</div>` : '<div class="vazio">Tudo em dia na Gestão.</div>'}
