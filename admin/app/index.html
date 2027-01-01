@@ -3930,6 +3930,19 @@ function telaFormEmissao(P) {
     };
     document.addEventListener('paste', colarTecla);
   }
+  // nota automática (nota.js): o mesmo botão de emitir do cartão da lista entra no lugar de colar ou anexar
+  if ($('notaBloco') && pode('financeiro')) {
+    const bloco = $('notaBloco');
+    const por = () => {
+      if (!bloco.isConnected) return;
+      if (e.nota_gerada && f.elements.nota_gerada) f.elements.nota_gerada.checked = true;
+      const h = NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e) });
+      if (/data-nf="(emitir|status)"/.test(h)) { bloco.innerHTML = h; NOTA.ligar(bloco, ctxN); }
+      else { bloco.innerHTML = notaBotoes(e, ADMIN || e.vendedor_id === D.meuId); ligarNota(); }
+    };
+    const ctxN = { sb, esc, aviso, D, redesenhar: por, recebidos: async (x) => { if (!RECEB[x.id]) await carregarReceb([x.id]); return (RECEB[x.id] || []).map(r => r.recebido_em); } };
+    NOTA.carregar(sb).then(ok => { if (ok) por(); });
+  }
   if (f.elements.comprador) f.elements.comprador.addEventListener('change', () => {
     const p = pessoaPorNome(f.elements.comprador.value);
     f.elements.pessoa_id.value = p ? p.id : '';
