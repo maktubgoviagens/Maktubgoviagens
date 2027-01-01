@@ -10,6 +10,9 @@
 //     Atualiza as notas em andamento e emite a nota das vendas pagas desde nota_config.auto_desde,
 //     com os mesmos dados que a folha do app sugere. Se falta algo, nada sai: o motivo vai para nota_fila
 //     e aparece no cartão da venda como "Nota parada".
+// Nota única por card (013-nota-unica-do-card.sql): as emissões do mesmo card do Comercial saem numa nota só.
+//   A venda tocada é a principal (emissao_id); as outras vão em emissoes_extra. Valor e custo são a soma,
+//   a descrição lista cada item, e a nota só sai quando todos estão recebidos do cliente e com o fornecedor pago.
 // Segredo: NOTAAS_API_KEY (chave do projeto da Maktub na Notaas).
 // "Verify JWT" DESLIGADO: o próprio código confere o login da equipe ou a chave interna do banco.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
@@ -46,18 +49,22 @@ function docValido(d: string): boolean {
 const ehGestao = (e: Obj) => /gest[aã]o/i.test(String(e.servico || ''));
 
 // Monta o pedido. Viagem: valor total com o custo como dedução (base = lucro). Gestão: valor integral.
-function montar(e: Obj, cfg: Obj, p: Obj, hoje: string) {
+// G: as emissões que entram na nota (a primeira é a principal; card com um item só = [e])
+function montar(G: Obj[], cfg: Obj, p: Obj, hoje: string) {
+  const e = G[0], qual = (x: Obj) => G.length > 1 ? ` (${x.localizador || x.servico || 'item do card'})` : '';
   const doc = limpaDoc(p.documento), nome = String(p.nome || '').trim().replace(/\s+/g, ' '), descricao = String(p.descricao || '').trim(), comp = String(p.competencia || '');
   if (!docValido(doc)) throw new Error('CPF ou CNPJ inválido. Confira os dígitos.');
   if (nome.length < 3) throw new Error('Informe o nome completo ou a razão social.');
   if (descricao.length < 5) throw new Error('Informe a descrição do serviço.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(comp) || isNaN(Date.parse(comp))) throw new Error('Informe o dia em que o cliente pagou.');
   if (comp > hoje) throw new Error('A data do pagamento não pode ser no futuro.');
-  if (!e.pago) throw new Error('A venda ainda não está marcada como recebida do cliente.');
-  if (/\bCANCELADA em|CANCELAMENTO em|ESTORNO no-show/.test(String(e.observacoes || ''))) throw new Error('Esta venda está cancelada.');
-  const total = r2(Number(e.valor_receber || 0)), custo = r2(Number(e.custo || 0)), gestao = ehGestao(e);
+  for (const x of G) {
+    if (!x.pago) throw new Error('A venda' + qual(x) + ' ainda não está marcada como recebida do cliente.');
+    if (/\bCANCELADA em|CANCELAMENTO em|ESTORNO no-show/.test(String(x.observacoes || ''))) throw new Error('Esta venda' + qual(x) + ' está cancelada.');
+    if (!ehGestao(x) && Number(x.custo || 0) > 0 && !x.pago_fornecedor) throw new Error('O fornecedor' + qual(x) + ' ainda não está marcado como pago.');
+  }
+  const gestao = ehGestao(e), total = r2(G.reduce((t, x) => t + Number(x.valor_receber || 0), 0)), custo = r2(G.reduce((t, x) => t + Number(x.custo || 0), 0));
   if (!(total > 0)) throw new Error('A venda está sem valor.');
-  if (!gestao && custo > 0 && !e.pago_fornecedor) throw new Error('O fornecedor ainda não está marcado como pago.');
   if (!gestao && custo >= total) throw new Error('O custo é igual ou maior que a venda, então não há lucro para a nota. Confira os valores.');
   if (gestao && !cfg.gestao_codigo) throw new Error('Falta o contador confirmar o código de serviço da Gestão de Milhas.');
   if (comp >= '2027-01-01' && !(cfg.ibscbs_cst && cfg.ibscbs_classificacao)) throw new Error('A partir de 01/01/2027 a nota exige os códigos de IBS/CBS. Falta o contador informar.');
@@ -83,6 +90,30 @@ function descricaoDe(e: Obj, cfg: Obj) {
   if (ehGestao(e)) return String(cfg.gestao_descricao || '');
   return [e.origem && e.destino ? `Passagem: ${e.origem} x ${e.destino}` : (e.produto && !/@/.test(e.produto) ? `${e.servico}: ${e.produto}` : e.servico), e.localizador ? 'Localizador: ' + e.localizador : ''].filter(Boolean).join(' ');
 }
+// na ordem da viagem (ida, volta, hotel...): a data de ida de cada item, e o item sem data no fim
+const descricaoGrupo = (G: Obj[], cfg: Obj) => [...G].sort((a, b) => String(a.data_ida || '9').localeCompare(String(b.data_ida || '9'))).map((x) => descricaoDe(x, cfg)).filter(Boolean).join('; ');
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ativa = (n: Obj) => !['error', 'cancelled'].includes(n.status) && n.ambiente !== 'homologacao';
+const foraDaNota = (x: Obj) => ehGestao(x) || !(Number(x.valor_receber || 0) > 0) || /CANCELADA|CANCELAMENTO|AJUSTE ESTORNO|ESTORNO no-show/.test(String(x.observacoes || ''));
+
+// as emissões do mesmo card do Comercial que ainda não têm nota: entram junto com a venda e na mesma nota
+async function grupoDe(e: Obj): Promise<Obj[]> {
+  if (ehGestao(e)) return [e];
+  const { data: cards } = await db.from('atendimentos').select('itens').filter('itens', 'cs', JSON.stringify([{ planilha_id: e.id }])).limit(1);
+  const itens = ((cards || [])[0] || {}).itens;
+  const ids = [...new Set((Array.isArray(itens) ? itens : []).map((x: Obj) => String((x || {}).planilha_id || '')).filter((x: string) => UUID.test(x) && x !== e.id))];
+  if (!ids.length) return [e];
+  const [{ data: outras }, { data: n1 }, { data: n2 }] = await Promise.all([
+    db.from('emissoes').select('*').in('id', ids),
+    db.from('notas_fiscais').select('emissao_id,emissoes_extra,status,ambiente').in('emissao_id', ids),
+    db.from('notas_fiscais').select('emissao_id,emissoes_extra,status,ambiente').overlaps('emissoes_extra', ids),
+  ]);
+  const comNota = new Set<string>();
+  [...(n1 || []), ...(n2 || [])].filter(ativa).forEach((n: Obj) => [n.emissao_id, ...(n.emissoes_extra || [])].forEach((x: string) => comNota.add(x)));
+  const L = (outras || []).filter((x: Obj) => !x.nota_gerada && !comNota.has(x.id) && !foraDaNota(x)).sort((a: Obj, b: Obj) => String(a.created_at).localeCompare(String(b.created_at)));
+  return [e, ...L];
+}
+
 // nome de ficha que não é o do documento: anotação, apelido entre parênteses ou um nome só (nomeRuim do app)
 const nomeRuim = (nome: string, doc: string) => limpaDoc(doc).length !== 14 && (/[\/()\d#@]/.test(nome || '') || /(^|\s)(espos[ao]|marido|filh[ao]|irm[ãa]o?|sr|sra)\.?(\s|$)/i.test(nome || '') || String(nome || '').trim().split(/\s+/).length < 2);
 // de quem é a nota, na ordem de sugestoes() do app: CPF da venda, ficha do cliente, passageiros e notas anteriores do cliente.
@@ -188,7 +219,7 @@ async function sincronizar(n: Obj) {
   const novo = await gravar(n.id, up);
   // só nota de produção marca a venda; cancelada desmarca
   if (novo.ambiente === 'producao' && (st === 'issued' || st === 'cancelled')) {
-    const { error } = await db.from('emissoes').update(st === 'issued' ? { nota_gerada: true, ...(novo.arquivo_pdf ? { nota_arquivo: novo.arquivo_pdf } : {}) } : { nota_gerada: false, nota_arquivo: null }).eq('id', n.emissao_id);
+    const { error } = await db.from('emissoes').update(st === 'issued' ? { nota_gerada: true, ...(novo.arquivo_pdf ? { nota_arquivo: novo.arquivo_pdf } : {}) } : { nota_gerada: false, nota_arquivo: null }).in('id', [n.emissao_id, ...(n.emissoes_extra || [])]);
     if (error) throw new Error('A nota foi atualizada, mas a venda não: ' + error.message);
   }
   return novo;
@@ -213,25 +244,33 @@ async function automatico() {
   const { data: vendas } = await db.from('emissoes').select('*').eq('pago', true).gte('data_negociacao', cfg.auto_desde).eq('nota_gerada', false).gt('valor_receber', 0).order('data_negociacao').limit(50);
   if (!vendas || !vendas.length) return res;
   const ids = vendas.map((e: Obj) => e.id);
-  const [{ data: notas }, { data: filaAtual }, { data: receb }, { data: pax }] = await Promise.all([
-    db.from('notas_fiscais').select('emissao_id,status,ambiente').in('emissao_id', ids),
+  const [{ data: notas }, { data: notasExtra }, { data: filaAtual }, { data: receb }, { data: pax }] = await Promise.all([
+    db.from('notas_fiscais').select('emissao_id,emissoes_extra,status,ambiente').in('emissao_id', ids),
+    db.from('notas_fiscais').select('emissao_id,emissoes_extra,status,ambiente').overlaps('emissoes_extra', ids),
     db.from('nota_fila').select('*').in('emissao_id', ids),
     db.from('recebimentos_cliente').select('emissao_id,recebido_em').is('arquivado_em', null).in('emissao_id', ids),
     db.from('emissao_passageiros').select('emissao_id,pessoa_id').in('emissao_id', ids),
   ]);
   // venda que já tem nota de verdade (em andamento, emitida, recusada ou cancelada) fica com a equipe, como no app
-  const comNota = new Set((notas || []).filter((n: Obj) => n.ambiente !== 'homologacao').map((n: Obj) => n.emissao_id));
+  // (a que entrou como extra na nota de outra venda do mesmo card também)
+  const comNota = new Set<string>();
+  [...(notas || []), ...(notasExtra || [])].filter((n: Obj) => n.ambiente !== 'homologacao').forEach((n: Obj) => [n.emissao_id, ...(n.emissoes_extra || [])].forEach((x: string) => comNota.add(x)));
+  const feitos = new Set<string>(); // vendas que já entraram no grupo de outra nesta rodada
   const filaDe = new Map((filaAtual || []).map((x: Obj) => [x.emissao_id, x]));
   let novas = 0;
   for (const e of vendas) {
-    if (comNota.has(e.id)) continue;
+    if (comNota.has(e.id) || feitos.has(e.id)) continue;
     // fornecedor ainda não pago é espera normal, não nota parada: a nota sai na rodada depois que ele for marcado
     if (!ehGestao(e) && +e.custo > 0 && !e.pago_fornecedor) continue;
+    // nota única por card: espera todos os itens do card estarem recebidos e com o fornecedor pago
+    const G = await grupoDe(e); G.forEach((x) => feitos.add(x.id));
+    if (G.some((x) => !x.pago || (!ehGestao(x) && +x.custo > 0 && !x.pago_fornecedor))) continue;
     // recusa da Notaas: tenta de novo uma vez por hora, para não repetir a cada 5 minutos
     const naFila = filaDe.get(e.id);
     if (naFila && String(naFila.motivo || '').startsWith('Notaas') && Date.now() - Date.parse(naFila.pronta_em || '') < 3600e3) { res.paradas++; continue; }
     if (novas >= POR_RODADA) break;
-    const comp = competenciaDe((receb || []).filter((r: Obj) => r.emissao_id === e.id).map((r: Obj) => String(r.recebido_em).slice(0, 10)), hoje);
+    const recG = G.length > 1 ? (await db.from('recebimentos_cliente').select('emissao_id,recebido_em').is('arquivado_em', null).in('emissao_id', G.map((x) => x.id))).data || [] : (receb || []).filter((r: Obj) => r.emissao_id === e.id);
+    const comp = competenciaDe(recG.map((r: Obj) => String(r.recebido_em).slice(0, 10)), hoje);
     const parar = async (motivo: string) => {
       if (!naFila || naFila.motivo !== motivo || motivo.startsWith('Notaas')) await fila(e.id, comp, motivo);
       res.paradas++;
@@ -258,20 +297,21 @@ async function automatico() {
     const t = tomadorDe(e, docsTodos, pessoasTodas, idsPax, anteriores || []);
     if (!t) { await parar('Falta o CPF do cliente. Emita pelo botão e informe o CPF ou CNPJ.'); continue; }
     if (nomeRuim(t.nome, t.doc)) { await parar(`O nome "${t.nome}" não parece o do documento. Emita pelo botão com o nome completo.`); continue; }
-    const descricao = descricaoDe(e, cfg);
+    const descricao = descricaoGrupo(G, cfg);
     if (descricao.length < 5) { await parar('Falta a descrição do serviço. Emita pelo botão.'); continue; }
     // as mesmas travas da emissão manual; recusa da Notaas na prévia também para aqui, sem criar nota
     let m;
-    try { m = montar(e, cfg, { documento: t.doc, nome: t.nome, competencia: comp, descricao }, hoje); } catch (x) { await parar(String((x as Error).message || x)); continue; }
+    try { m = montar(G, cfg, { documento: t.doc, nome: t.nome, competencia: comp, descricao }, hoje); } catch (x) { await parar(String((x as Error).message || x)); continue; }
     try { await notaas('/emitir', { ...m.corpo, dryRun: true }); } catch (x) {
       if (x instanceof Recusa) { await parar((x as Error).message); continue; }
       res.erros.push(String((x as Error).message || x)); continue; // Notaas fora do ar ou lenta: tenta na próxima rodada
     }
     novas++;
-    const { data: n, error } = await db.from('notas_fiscais').insert({ emissao_id: e.id, tomador_doc: m.doc, tomador_nome: m.nome, competencia: m.competencia, valor: m.total, deducao: m.deducao, corpo: m.corpo, criado_por: null }).select().single();
+    const { data: n, error } = await db.from('notas_fiscais').insert({ emissao_id: e.id, tomador_doc: m.doc, tomador_nome: m.nome, competencia: m.competencia, valor: m.total, deducao: m.deducao, corpo: m.corpo, criado_por: null, emissoes_extra: G.slice(1).map((x) => x.id) }).select().single();
     if (error) { res.erros.push(error.code === '23505' ? 'Venda ' + e.id + ' já tem nota sendo emitida.' : error.message); continue; }
     try { await enviar(n); res.emitidas++; } catch (x) { res.erros.push(String((x as Error).message || x)); }
     if (naFila) await fila(e.id, comp, null);
+    for (const x of G.slice(1)) if ((filaDe.get(x.id) as Obj | undefined)?.motivo) await fila(x.id, comp, null);
   }
   return res;
 }
@@ -287,10 +327,12 @@ Deno.serve(async (req) => {
     }
     const eu = await quem(req); if (!eu) return json(req, { erro: 'Sem acesso à emissão de notas.' }, 403);
     const b: Obj = await req.json();
+    if (!UUID.test(String(b.emissao_id || ''))) return json(req, { erro: 'Venda não encontrada.' }, 404);
+    // as notas desta venda: as dela e a nota única do card em que ela entrou como extra
     const [{ data: e }, { data: cfg }, { data: L }] = await Promise.all([
       db.from('emissoes').select('*').eq('id', b.emissao_id).maybeSingle(),
       db.from('nota_config').select('*').eq('id', 1).maybeSingle(),
-      db.from('notas_fiscais').select('*').eq('emissao_id', b.emissao_id).order('criado_em', { ascending: false }),
+      db.from('notas_fiscais').select('*').or(`emissao_id.eq.${b.emissao_id},emissoes_extra.cs.{${b.emissao_id}}`).order('criado_em', { ascending: false }),
     ]);
     if (!e) return json(req, { erro: 'Venda não encontrada.' }, 404);
     if (!cfg || !L) return json(req, { erro: 'Rode o 98-notas-fiscais.sql no Supabase.' }, 400);
@@ -308,21 +350,20 @@ Deno.serve(async (req) => {
     }
 
     if (b.acao === 'previa' || b.acao === 'emitir') {
-      const ativa = L.find((n: Obj) => !['error', 'cancelled'].includes(n.status) && n.ambiente !== 'homologacao');
-      if (ativa) return json(req, { erro: 'Esta venda já tem nota. Cada venda emite uma vez só.' }, 409);
+      if (L.some(ativa)) return json(req, { erro: 'Esta venda já tem nota. Cada venda emite uma vez só.' }, 409);
       const cancelada = L.some((n: Obj) => n.status === 'cancelled' && n.ambiente === 'producao');
       if (cancelada && !eu.adm) return json(req, { erro: 'A nota desta venda foi cancelada. Só a administração emite a nova.' }, 403);
       if (e.nota_gerada && !cancelada) return json(req, { erro: 'Esta venda já está marcada com nota emitida.' }, 409);
-      const m = montar(e, cfg, b, hojeBR());
+      const G = await grupoDe(e), m = montar(G, cfg, b, hojeBR());
       if (b.acao === 'previa') {
         await notaas('/emitir', { ...m.corpo, dryRun: true });
-        return json(req, { ok: true, modo: cfg.modo, total: m.total, deducao: m.deducao, base: m.base });
+        return json(req, { ok: true, modo: cfg.modo, total: m.total, deducao: m.deducao, base: m.base, itens: G.length });
       }
       if (cfg.modo !== 'emitir') return json(req, { erro: 'A emissão ainda está em modo de simulação.' }, 400);
-      const { data: n, error } = await db.from('notas_fiscais').insert({ emissao_id: e.id, tomador_doc: m.doc, tomador_nome: m.nome, competencia: m.competencia, valor: m.total, deducao: m.deducao, corpo: m.corpo, criado_por: eu.id }).select().single();
+      const { data: n, error } = await db.from('notas_fiscais').insert({ emissao_id: e.id, tomador_doc: m.doc, tomador_nome: m.nome, competencia: m.competencia, valor: m.total, deducao: m.deducao, corpo: m.corpo, criado_por: eu.id, emissoes_extra: G.slice(1).map((x) => x.id) }).select().single();
       if (error) return json(req, { erro: error.code === '23505' ? 'Esta venda já tem nota sendo emitida.' : error.message }, 409);
       // a emissão manual tira a venda da fila da nota automática
-      await db.from('nota_fila').update({ motivo: null }).eq('emissao_id', e.id);
+      await db.from('nota_fila').update({ motivo: null }).in('emissao_id', G.map((x) => x.id));
       return json(req, { nota: await enviar(n) });
     }
     return json(req, { erro: 'Ação desconhecida.' }, 400);

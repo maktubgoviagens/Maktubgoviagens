@@ -1646,7 +1646,7 @@ import * as CMP from '/admin/app/compromissos.js?v=24';
 import * as CX from '/admin/app/caixa.js?v=10';
 import * as DRE from '/admin/app/dre.js?v=14';
 import * as B2B from '/admin/app/b2b.js?v=12';
-import * as NOTA from '/admin/app/nota.js?v=7';
+import * as NOTA from '/admin/app/nota.js?v=8';
 import * as IND from '/admin/app/indicacoes.js?v=12';
 import * as AFI from '/admin/app/afiliados.js?v=3';
 import * as DG from '/admin/app/diagnostico.js?v=4';
@@ -3030,19 +3030,23 @@ PEND.notas = { t: 'Notas fiscais paradas', dica: 'Toque na venda para ver o moti
   itens: () => NOTA.paradas(D.emissoes).map(({ e, motivo }) => ({ id: e.id, t: e.comprador || e.produto || 'Venda', s: [e.servico, e.localizador].filter(Boolean).join(' · '), q: motivo, alerta: true, abrir: () => abrirNota(e) })) };
 // vendas do ano sem nota fiscal (inclui as retroativas), por mês, da mais nova para a mais antiga.
 // Tocar abre a venda em Emissões já no botão da nota. Ajustes e vendas canceladas ficam de fora.
+// o que falta para a nota sair, olhando a venda e os outros itens do mesmo card (nota única)
+const faltaNota = (e) => { const G = [e, ...grupoNota(e)], outro = (x) => x === e ? '' : ` (${x.localizador || x.servico || 'outro item do card'})`;
+  const r = G.find(x => !x.pago); if (r) return 'falta marcar o recebido do cliente' + outro(r);
+  const f = G.find(x => devePagar(x) && !x.pago_fornecedor && !/gest[aã]o/i.test(x.servico || '')); return f ? 'falta marcar o pago ao fornecedor' + outro(f) : ''; };
 const vendasSemNota = () => (D.emissoes || []).filter(e => !e.nota_gerada && String(e.data_negociacao || '') >= new Date().getFullYear() + '-01-01' && !B2B.ehAjuste(e) && !B2B.ehCancelada(e, D))
   .sort((a, b) => String(b.data_negociacao).localeCompare(String(a.data_negociacao)));
 PEND.semnota = { t: 'Notas fiscais a emitir', dica: 'Toque na venda para abrir o botão da nota. A nota só pode ser emitida depois de marcar o recebido do cliente e, quando há fornecedor, o pago ao fornecedor.',
   itens: () => vendasSemNota().map(e => ({ g: mesNome(String(e.data_negociacao).slice(0, 7)), id: e.id, t: e.comprador || e.produto || 'Venda',
     s: [dataBR(String(e.data_negociacao).slice(0, 10)), e.servico, e.localizador, pode('financeiro') && e.valor_receber ? brl2(e.valor_receber) : ''].filter(Boolean).join(' · '),
-    q: !e.pago ? 'falta marcar o recebido do cliente' : devePagar(e) && !e.pago_fornecedor ? 'falta marcar o pago ao fornecedor' : 'pronta para emitir',
-    alerta: !e.pago || (devePagar(e) && !e.pago_fornecedor), abrir: () => emitirDaLista(e) })) };
+    q: faltaNota(e) || (grupoNota(e).length ? `pronta para emitir, junto com ${grupoNota(e).map(x => x.localizador || x.servico).join(', ')}` : 'pronta para emitir'),
+    alerta: !!faltaNota(e), abrir: () => emitirDaLista(e) })) };
 // venda pronta: a folha da nota abre aqui mesmo, já conferida; com pendência, abre a venda em Emissões
 async function emitirDaLista(e) {
-  if (pode('financeiro') && e.pago && (!devePagar(e) || e.pago_fornecedor)) {
+  if (pode('financeiro') && !faltaNota(e)) {
     await NOTA.carregar(sb);
-    if (NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e) }).includes('data-nf="emitir"'))
-      return NOTA.emitir(e, { sb, esc, aviso, D, redesenhar: () => tela(), recebidos: async (x) => { if (!RECEB[x.id]) await carregarReceb([x.id]); return (RECEB[x.id] || []).map(r => r.recebido_em); } });
+    if (NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e), grupo: grupoNota(e) }).includes('data-nf="emitir"'))
+      return NOTA.emitir(e, { sb, esc, aviso, D, grupo: grupoNota, redesenhar: () => tela(), recebidos: async (x) => { if (!RECEB[x.id]) await carregarReceb([x.id]); return (RECEB[x.id] || []).map(r => r.recebido_em); } });
   }
   abrirNota(e);
 }
@@ -3684,7 +3688,7 @@ function telaEmissoes(P) {
   // nota fiscal automática (nota.js): só redesenha se a pessoa ainda estiver na lista
   if (pode('financeiro')) {
     const redesenhar = () => { if (ABA === 'emissoes' && !EM_ED) telaEmissoes(P); };
-    NOTA.ligar(P, { sb, esc, aviso, D, redesenhar, recebidos: async (e) => { if (!RECEB[e.id]) await carregarReceb([e.id]); return (RECEB[e.id] || []).map(x => x.recebido_em); } });
+    NOTA.ligar(P, { sb, esc, aviso, D, grupo: grupoNota, redesenhar, recebidos: async (e) => { if (!RECEB[e.id]) await carregarReceb([e.id]); return (RECEB[e.id] || []).map(x => x.recebido_em); } });
     if (!NOTAS_LIDAS) { NOTAS_LIDAS = true; NOTA.carregar(sb).then(ok => { if (ok) redesenhar(); }); }
   }
 }
@@ -3936,11 +3940,11 @@ function telaFormEmissao(P) {
     const por = () => {
       if (!bloco.isConnected) return;
       if (e.nota_gerada && f.elements.nota_gerada) f.elements.nota_gerada.checked = true;
-      const h = NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e) });
+      const h = NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e), grupo: grupoNota(e) });
       if (/data-nf="(emitir|status)"/.test(h)) { bloco.innerHTML = h; NOTA.ligar(bloco, ctxN); }
       else { bloco.innerHTML = notaBotoes(e, ADMIN || e.vendedor_id === D.meuId); ligarNota(); }
     };
-    const ctxN = { sb, esc, aviso, D, redesenhar: por, recebidos: async (x) => { if (!RECEB[x.id]) await carregarReceb([x.id]); return (RECEB[x.id] || []).map(r => r.recebido_em); } };
+    const ctxN = { sb, esc, aviso, D, grupo: grupoNota, redesenhar: por, recebidos: async (x) => { if (!RECEB[x.id]) await carregarReceb([x.id]); return (RECEB[x.id] || []).map(r => r.recebido_em); } };
     NOTA.carregar(sb).then(ok => { if (ok) por(); });
   }
   if (f.elements.comprador) f.elements.comprador.addEventListener('change', () => {
@@ -8416,10 +8420,16 @@ const nNome = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g
 const fornecedoresFichas = () => (D.pessoas || []).filter(p => (p.papeis || []).includes('fornecedor')).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const fichaFornecedor = (nome) => { const k = nNome(nome); return k ? fornecedoresFichas().find(p => nNome(p.nome) === k) || null : null; };
 const devePagar = (e) => (+e.custo || 0) > 0;
+// nota única do card: as outras vendas do mesmo card do Comercial, ainda sem nota, saem na mesma nota (a função nota-fiscal confere de novo)
+const grupoNota = (e) => {
+  const gest = (x) => /gest[aã]o/i.test(x.servico || ''), r = !gest(e) && cardDaEmissao(e.id); if (!r) return [];
+  const ids = new Set((r.itens || []).map(x => String((x || {}).planilha_id || '')).filter(x => x && x !== String(e.id)));
+  return (D.emissoes || []).filter(x => ids.has(String(x.id)) && !x.nota_gerada && !NOTA.temNota(x.id) && (+x.valor_receber || 0) > 0 && !gest(x) && !B2B.ehAjuste(x) && !B2B.ehCancelada(x, D));
+};
 // fase 6: a nota fiscal com um caminho só no cartão da venda. Com a nota automática, o botão dela; sem ela, "Anexar a nota"
 // (colar print ou arquivo, que já marca como emitida). "Marcar sem anexar" continua, como link pequeno.
 function notaUnica(e) {
-  const auto = NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e) });
+  const auto = NOTA.botao(e, { esc, admin: ADMIN, deveForn: devePagar(e), grupo: grupoNota(e) });
   if (auto) return auto;
   if (e.nota_arquivo) return `<button type="button" data-nota-pdf="${e.id}" class="ok"><span class="cx">↓</span><span>Ver nota</span></button>`;
   if (e.nota_gerada) return `<button type="button" data-ck-nota="${e.id}" class="ok"><span class="cx">✓</span><span>Nota emitida</span></button>`;
