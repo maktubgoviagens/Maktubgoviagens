@@ -158,6 +158,21 @@ function pendenciasPax(x) {
   return f;
 }
 
+// datas de uma venda já lançada, na palavra do serviço: voo tem ida e volta; hotel, entrada e saída; carro, retirada e devolução;
+// o resto é "de ... a ..."
+export function datasDaVenda(e, fmt) {
+  const s = String(e.servico_app || e.servico || ''), i = e.data_ida ? fmt(e.data_ida) : '', v = e.data_volta && e.data_volta !== e.data_ida ? fmt(e.data_volta) : '';
+  const [a, b] = !s || /passag|#ref/i.test(s) ? ['ida ', 'volta '] : /hot[eé]/i.test(s) ? ['entrada ', 'saída '] : /carro/i.test(s) ? ['retirada ', 'devolução '] : ['', ''];
+  if (!a) return [i, v].filter(Boolean).join(' a ');
+  return [i && a + i, v && b + v].filter(Boolean).join(' · ');
+}
+// "GIG → SCL · ida 02 de dez." no voo; "Hotel Teste · entrada 02 de jan. · saída 04 de jan." no resto. Vazio quando não há o que dizer
+export function linhaDaVenda(e, fmt) {
+  const s = String(e.servico_app || e.servico || ''), voo = !s || /passag|#ref/i.test(s), d = datasDaVenda(e, fmt);
+  if (voo) return e.origem || e.destino ? `${e.origem || '?'} → ${e.destino || '?'}${d ? ' · ' + d : ''}` : e.produto && e.comprador ? e.produto : '';
+  const nome = e.produto && e.comprador ? e.produto : s;
+  return [nome + (e.destino && !nome.includes(e.destino) ? ' em ' + e.destino : ''), d].filter(Boolean).join(' · ');
+}
 // ---------- o mínimo que trava o lançamento e o que vira conferência (decisão de 14/11/2026) ----------
 // Trava: valor de venda e custo de cada serviço, onde comprou (ou gestor/conta nas milhas), localizador e
 // data e horário de saída de todos os voos. Passageiros, CPF, nascimento, bagagem, print e companhia

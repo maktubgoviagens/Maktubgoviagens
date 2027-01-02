@@ -85,7 +85,7 @@ export function folhaFechar(X, o) {
     const titItem = (x) => {
       if (V.ehCliente(x)) return 'Milhas do cliente da Gestão' + (x.origem || x.destino ? ` · ${up(x.origem)} → ${up(x.destino)}` : '');
       // hotel, carro e outros: o nome (a cidade aparece embaixo); voo: a rota
-      const rota = !V.ehVoo(x) && x.nome ? ' · ' + x.nome : x.origem || x.destino ? ` · ${up(x.origem)} ${x.tipo_trecho === 'iv' ? '⇄' : '→'} ${up(x.destino)}` : x.nome ? ' · ' + x.nome : '';
+      const rota = !V.ehVoo(x) ? (x.nome || x.destino ? ' · ' + (x.nome || x.destino) : '') : x.origem || x.destino ? ` · ${up(x.origem)} ${x.tipo_trecho === 'iv' ? '⇄' : '→'} ${up(x.destino)}` : x.nome ? ' · ' + x.nome : '';
       return (x.produto === 'Viagem completa / pacote' ? 'Outro' : x.produto) + rota;
     };
 

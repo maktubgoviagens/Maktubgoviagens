@@ -2,7 +2,7 @@
 // Cada pessoa existe uma vez; leads, atendimentos, reuniões, emissões, carteira da Gestão e
 // indicações ficam pendurados na ficha. O vendedor é de cada venda, não do cliente.
 
-import { textoTrecho } from '/admin/app/venda.js?v=52';
+import { textoTrecho, datasDaVenda } from '/admin/app/venda.js?v=53';
 
 const verValor = (X) => X.ADMIN || (X.pode && X.pode('financeiro'));
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
@@ -104,7 +104,8 @@ const htm = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 function linhaEmissao(L, abre, dir = '') {
   const rota = L.map(e => [e.origem, e.destino].filter(Boolean).join(' → ') || e.produto || serv(e)).join(' · ');
   const ida = L.map(e => e.data_ida).filter(Boolean).sort()[0], volta = L.map(e => e.data_volta).filter(Boolean).sort().pop();
-  const s = [ida && dataBR(ida), volta && 'volta ' + dataBR(volta)].filter(Boolean).join(' · ') || 'sem data do voo';
+  const soVoo = L.every(e => /passag|^$/i.test(serv(e) === 'Outro' ? '' : serv(e)));
+  const s = soVoo ? [ida && dataBR(ida), volta && 'volta ' + dataBR(volta)].filter(Boolean).join(' · ') || 'sem data do voo' : L.length === 1 ? datasDaVenda(L[0], dataBR) || 'sem data' : [ida && dataBR(ida), volta && dataBR(volta)].filter(Boolean).join(' a ') || 'sem data';
   const miolo = `<span style="flex:1;min-width:0;white-space:normal">${htm(rota)}<small style="display:block;color:var(--tinta-3)">${s}</small></span><span>${dir}${abre ? '<span class="seta">›</span>' : ''}</span>`;
   return abre ? `<button type="button" class="lin" data-em="${htm(L[0].id)}" style="align-items:center;min-height:52px">${miolo}</button>` : `<div class="lin">${miolo}</div>`;
 }
@@ -212,7 +213,7 @@ function linhaTempo(D, X, p) {
   (D.reunioes || []).filter(r => doCard(r, p.id)).forEach(r => L.push({ d: r.data, t: `${r.tipo || 'Atendimento'} · ${r.resultado === 'Em andamento' ? (r.etapa || 'em andamento') : r.resultado}`, s: [r.trecho || r.produto, junto(D, r, p.id), r.valor_fechado ? brl2(r.valor_fechado) : r.valor_estimado ? 'cotado ' + brl2(r.valor_estimado) : '', r.responsavel_id ? 'por ' + nomeTime(r.responsavel_id) : ''].filter(Boolean).join(' · '), at: r.id }));
   (D.agenda || []).filter(a => a.pessoa_id === p.id).forEach(a => L.push({ d: a.data, t: `Reunião · ${a.status || ''}`, s: a.titulo || '', ag: a.id }));
   (D.avaliacoes || []).filter(a => a.pessoa_id === p.id && a.nota).forEach(a => L.push({ d: a.respondida_em, t: `Avaliou o atendimento · nota ${a.nota}`, s: [a.vendedor_id ? nomeTime(a.vendedor_id) : '', a.comentario ? `"${a.comentario}"` : ''].filter(Boolean).join(' · '), ag: a.reuniao_id }));
-  emissoesDe(D, p.id).forEach(e => L.push({ d: e.data_negociacao, t: `${serv(e)}${[e.origem, e.destino].filter(Boolean).length ? ' · ' + [e.origem, e.destino].filter(Boolean).join(' → ') : ''}`, s: [e.pessoa_id === p.id ? (verValor(X) ? brl2(e.valor_receber) : '') : 'como passageiro', e.data_ida ? 'ida ' + new Date(e.data_ida + 'T12:00:00').toLocaleDateString('pt-BR') : '', e.vendedor_id ? 'por ' + nomeTime(e.vendedor_id) : '', e.pessoa_id === p.id && e.pago === false && verValor(X) ? 'a receber' : ''].filter(Boolean).join(' · '), em: e.id }));
+  emissoesDe(D, p.id).forEach(e => L.push({ d: e.data_negociacao, t: `${serv(e)}${[e.origem, e.destino].filter(Boolean).length ? ' · ' + [e.origem, e.destino].filter(Boolean).join(' → ') : ''}`, s: [e.pessoa_id === p.id ? (verValor(X) ? brl2(e.valor_receber) : '') : 'como passageiro', e.data_ida ? datasDaVenda({ ...e, data_volta: null }, d => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR')) : '', e.vendedor_id ? 'por ' + nomeTime(e.vendedor_id) : '', e.pessoa_id === p.id && e.pago === false && verValor(X) ? 'a receber' : ''].filter(Boolean).join(' · '), em: e.id }));
   L.sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')));
   return L.length ? L.slice(0, 60).map(x => `<button class="lin" ${x.at ? `data-at="${x.at}"` : x.ag ? `data-ag="${x.ag}"` : x.em ? `data-em="${x.em}"` : ''} style="display:block;padding:10px 0;text-align:left;width:100%">
       <span style="display:flex;justify-content:space-between;gap:8px"><b style="font-weight:600;color:var(--verde)">${esc(x.t)}</b><small style="color:var(--tinta-3);white-space:nowrap">${x.d ? new Date(String(x.d).length === 10 ? x.d + 'T12:00:00' : x.d).toLocaleDateString('pt-BR') : ''}</small></span>

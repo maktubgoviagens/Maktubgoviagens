@@ -4,16 +4,17 @@
 
 import { lerColado, completarVoo, carregarAero, cidadeDe, carregarNomes, codigoDe } from '/admin/app/cot-colar.js?v=7';
 const pergunta = (t, o) => window.pergunta(t, o); // folha de confirmação do app (index.html)
-import { acharPessoa } from '/admin/app/venda.js?v=52';
-import * as VG from '/admin/app/viagem.js?v=5';
+import { acharPessoa } from '/admin/app/venda.js?v=53';
+import * as VG from '/admin/app/viagem.js?v=6';
 export const prepararAero = carregarNomes;
 let LISTA = null, ED = null, S = null, MARCA = null, RAPM = null, PRE = null, PEDIR = null, VEIO = null, PASSOS = 0;
 const RASC = new Map(); // cotação rápida começada e não salva, por card: voltar e reabrir continua de onde parou
 // toda cotação pertence a um card do funil (S.reuniao_id). Sem card, o app pede para escolher um antes de abrir.
 // atendimento do funil de onde a cotação saiu: nome, destino e o id para mover o card
 export function novaRapida() { PRE = null; S = null; ED = null; PEDIR = 'rapida'; }
+// pre.semVoo: card sem passagem (só hotel, seguro, passeio...) abre direto a proposta Maktub Go com os serviços do card
 // pre.rapida: card só de passagem abre direto a cotação rápida (um toque a menos); os outros modelos seguem na tela Cotações
-export function preparar(pre) { PRE = pre || null; ED = null; S = null; PEDIR = pre && pre.rapida ? 'rapida' : null; VEIO = pre && pre.id || null; PASSOS = 1; }
+export function preparar(pre) { PRE = pre || null; ED = null; S = null; PEDIR = pre && pre.rapida ? 'rapida' : pre && pre.semVoo ? 'go' : null; VEIO = pre && pre.id || null; PASSOS = 1; }
 // abre uma cotação já salva (vinda do card)
 export function abrir(row) { PRE = null; PEDIR = null; S = JSON.parse(JSON.stringify(row.dados || {})); S._id = row.id; ED = String(row.id); VEIO = S.reuniao_id || null; PASSOS = 1; }
 const comPre = (d) => { if (!PRE) return d; d.reuniao_id = PRE.id; d.destino = d.destino || PRE.destino || ''; if (d.modelo === 'go') { d.para = PRE.cliente || ''; d.nomeZap = String(PRE.cliente || '').split(' ')[0]; } else if (d.modelo === 'corp') d.passageiro = PRE.cliente || ''; else d.cliente = PRE.cliente || '';
@@ -36,7 +37,31 @@ const comPre = (d) => { if (!PRE) return d; d.reuniao_id = PRE.id; d.destino = d
   if (PRE.pessoas && +PRE.pessoas > 0) d.pessoas = String(PRE.pessoas);
   const bag = PRE.bagagem, bagT = bag === '0' ? 'Sem bagagem despachada' : bag ? `${bag} ${bag === '1' ? 'bagagem despachada' : 'bagagens despachadas'} por passageiro` : '';
   if (bagT && d.modelo === 'go') (d.opcoes || []).forEach(o => { if (!o.bagagem) o.bagagem = bagT; });
+  if (d.modelo === 'go') servicosNaProposta(d, PRE.servicos || [], !!PRE.semVoo);
   return d; };
+// o que o cliente pediu no card além da passagem (bloco "O que o cliente quer?"): o hotel vira hotel da proposta, com nome, cidade e
+// datas; os outros entram em "Incluso". Card sem passagem: a proposta abre sem voos e sem frases de voo.
+const periodoDe = (x) => x.data_ida ? (x.data_volta && x.data_volta !== x.data_ida ? ` de ${ddmm(x.data_ida)} a ${ddmm(x.data_volta)}` : ` em ${ddmm(x.data_ida)}`) : '';
+const NOME_SERV = { 'Seguro viagem': 'Seguro viagem', 'Aluguel de carro': 'Aluguel de carro', Transfer: 'Transfer', Trem: 'Trem', 'Ônibus': 'Ônibus', 'Passeios e ingressos': '', Roteiro: 'Roteiro da viagem', Outro: '' };
+function servicosNaProposta(d, L, semVoo) {
+  // seguro, carro e roteiro sem a data final: valem até o fim da viagem do card
+  L = L.map(x => !x.data_volta && PRE.volta && ['Seguro viagem', 'Aluguel de carro', 'Roteiro'].includes(x.produto) ? { ...x, data_volta: PRE.volta } : x);
+  const o = d.opcoes[0], hot = L.filter(x => x.produto === 'Hotelaria'), resto = L.filter(x => x.produto in NOME_SERV);
+  const txt = (v) => String(v || '').trim(), pes = Math.max(0, ...L.map(x => +x.passageiros || 0));
+  if (!o.hoteis.length) hot.filter(x => txt(x.nome) || txt(x.destino)).forEach(x => o.hoteis.push({ ...HOTEL(), nome: txt(x.nome), cidade: txt(x.destino), entrada: x.data_ida || PRE.ida || '', saida: x.data_volta || PRE.volta || '' }));
+  const inc = resto.map(x => { const t = NOME_SERV[x.produto], n = txt(x.nome), c = txt(x.destino); return cap([t, n].filter(Boolean).join(': ') + (c && !n.includes(c) ? ' em ' + c : '') + periodoDe(x)); }).filter(Boolean);
+  if (inc.length) o.incluso = inc.concat(linhas(o.incluso)).join('\n');
+  // o que da proposta já conta no valor dela: no Fechou, esses serviços do card não somam de novo
+  d.servicos = [...new Set(resto.map(x => x.produto))];
+  if (!(+PRE.pessoas > 0) && (pes > 0 || semVoo)) d.pessoas = pes > 0 ? String(pes) : '';
+  if (!d.destino) d.destino = txt((L.find(x => txt(x.destino)) || {}).destino);
+  if (!semVoo) return;
+  d.sem_voo = true; o.voos = []; o.bagagem = '';
+  o.incluso = linhas(o.incluso).filter(l => !/voo/i.test(l)).map(l => l.replace(' do embarque ao retorno', ' do começo ao fim')).join('\n');
+  o.cta = 'Quero seguir com essa proposta';
+  if (!o.nome) o.nome = hot.length === 1 ? txt(hot[0].nome) : !hot.length && resto.length === 1 ? txt(NOME_SERV[resto[0].produto] || resto[0].nome || resto[0].produto) : '';
+  d.avisos = 'Alterações e cancelamentos seguem as regras de cada fornecedor.\nValores e disponibilidade confirmados no momento da reserva.' + (L.some(x => x.produto === 'Aluguel de carro') ? '\nNo aluguel de carro, a caução é feita direto com a locadora, na retirada, com CNH e cartão de crédito do condutor.' : '');
+}
 const ZAP = '5521976275225', ZAP_TXT = '(21) 97627-5225', EMAIL = 'contato@maktubgo.com.br';
 // "quero a opção X" no link: grava a escolha no banco (função cotacao_escolher) e a equipe recebe o aviso.
 // Só entra no HTML do link enviado ao cliente (não na prévia nem no arquivo baixado), e nunca segura o WhatsApp.
@@ -163,9 +188,14 @@ export async function tela(P, X) {
 const cardDe = (X, id) => id ? (X.D.reunioes || []).find(r => r.id === id) : null;
 const numC = (r) => r && r.numero ? '#' + String(r.numero).padStart(3, '0') + ' ' : '';
 // o card escolhido no Cotador leva o mesmo que a cotação aberta pelo card: códigos de origem e destino, trechos, datas e passageiros
-const preDe = (r) => { const base = { id: r.id, cliente: r.cliente, destino: r.trecho || '', ida: r.data_viagem || '', volta: r.data_volta || '' };
+const preDe = (r) => { const base = { id: r.id, cliente: r.cliente, destino: r.trecho || '', ida: r.data_viagem || '', volta: r.data_volta || '', ...servicosDe(r.itens) };
+  if (base.cidadeServ) base.destino = base.cidadeServ;
   const v = VG.viagemDe(r); if (VG.semRota(v)) return base;
-  const c = VG.paraCotacao(v); return { ...base, ...c, destino: c.destino || base.destino, ida: c.ida || base.ida, volta: c.volta || base.volta }; };
+  const c = VG.paraCotacao(v); return { ...base, ...c, destino: base.cidadeServ || c.destino || base.destino, ida: c.ida || base.ida, volta: c.volta || base.volta }; };
+// serviços do card que não são passagem, e se o card é só deles (sem nenhum voo); sem voo, o destino da proposta é a cidade
+// do serviço ("Gramado"), nunca a do aeroporto mais perto
+export const servicosDe = (IT) => { const L = (Array.isArray(IT) ? IT : []).filter(x => x && !x.cancelado_em), voo = (x) => ['Passagens', 'Maktub Corporativo'].includes(x.produto), S0 = L.filter(x => !voo(x) && x.produto !== 'Taxa de Planejamento'); const semVoo = S0.length > 0 && !L.some(voo);
+  return { servicos: S0, semVoo, cidadeServ: semVoo ? S0.map(x => String(x.destino || '').trim()).find(Boolean) || '' : '' }; };
 // garante um card antes de seguir: se a cotação já saiu de um card, segue direto
 function comCard(P, X, depois) { if (PRE) return depois(); escolherCard(P, X, (r) => { PRE = preDe(r); depois(); }); }
 // escolher o card (atendimento em aberto) ou criar um na hora, com o mínimo: nome e WhatsApp
@@ -361,24 +391,34 @@ const marcaCot = (F, v) => Object.defineProperty(F, '_formaCot', { value: v, wri
 // Na primeira vez (o.manterVenda), o valor de venda que a equipe já tinha digitado no card fica. Quando a pessoa toca
 // numa opção, vale o valor da opção. O custo do dia da cotação vem como sugestão.
 export function aplicarCotacao(IT, F, d, k, o = {}) {
-  const z = itensDaCotacao(d, k); if (!z.itens.length) return null;
+  const z = itensDaCotacao(d, k);
+  // serviço do card que a cotação não traz (seguro, transfer, passeio, ou o hotel numa cotação só de voos) continua no card:
+  // antes sumia ao fechar. O valor digitado nele soma ao da cotação, menos quando a proposta já foi montada com ele dentro.
+  const ficam = IT.filter(y => !z.itens.some(x => x.produto === y.produto)), dentro = (y) => (d.servicos || []).includes(y.produto);
+  if (!z.itens.length && !(z.valor && ficam.length)) return null;
   const usados = new Set();
   z.itens.forEach(x => {
     const a = IT.find(y => y.produto === x.produto && y.custo_dia != null && y.custo_dia !== ''); if (a) x.custo_dia = a.custo_dia;
     const v = o.manterVenda && IT.find(y => !usados.has(y) && y.produto === x.produto && +y.venda > 0); if (v) { usados.add(v); x.venda = +v.venda; }
   });
-  const valor = usados.size ? Math.round(z.itens.reduce((a, x) => a + (+x.venda || 0), 0) * 100) / 100 || z.valor : z.valor;
+  z.itens.forEach((x, i) => { const a = IT.filter(y => y.produto === x.produto)[z.itens.filter((q, j) => j < i && q.produto === x.produto).length]; if (a && x.passageiros == null && a.passageiros != null) x.passageiros = a.passageiros; });
+  let valor = usados.size ? Math.round(z.itens.reduce((a, x) => a + (+x.venda || 0), 0) * 100) / 100 || z.valor : z.valor;
   // mais de um serviço sem venda: o total da cotação é dividido em partes iguais (o rateio pelo custo refaz quando o custo entra)
   const L = z.itens.filter(x => !(+x.venda));
   if (z.valor && z.itens.length > 1 && L.length === z.itens.length) { let resto = z.valor; z.itens.forEach((x, i) => { const v = i === z.itens.length - 1 ? Math.round(resto * 100) / 100 : Math.round(z.valor / z.itens.length * 100) / 100; resto -= v; x.venda = v; }); }
-  IT.splice(0, IT.length, ...z.itens);
+  valor = Math.round((valor + ficam.filter(y => !y.cancelado_em && !dentro(y)).reduce((a, y) => a + (+y.venda || 0), 0)) * 100) / 100;
+  // proposta sem voo nem hotel (só seguro, passeio, carro...): o valor dela vai para os serviços do card
+  if (!z.itens.length) { const V = ficam.filter(y => !y.cancelado_em && dentro(y)); let resto = z.valor; V.forEach((y, i) => { y.venda = i === V.length - 1 ? Math.round(resto * 100) / 100 : Math.round(z.valor / V.length * 100) / 100; resto -= y.venda; }); }
+  IT.splice(0, IT.length, ...z.itens, ...ficam);
   if (F && (!F.forma || F._formaCot)) {
     const pg = pagamentoDaCotacao(d, k);
     if (pg) { Object.assign(F, pg, { bruto_manual: false }); if (pg.forma === 'pix') delete F.parcelas; marcaCot(F, true); }
     else if (F._formaCot) { delete F.forma; delete F.parcelas; F.bruto = null; F.taxa_pct = null; marcaCot(F, false); }
   }
-  return { valor, nome: z.nome, itens: z.itens };
+  return { valor, nome: z.nome, itens: z.itens, fora: [...new Set(ficam.filter(y => !y.cancelado_em && !dentro(y)).map(y => y.produto))] };
 }
+// aviso de quem fecha: serviços do card que não estavam na cotação
+export const avisoFora = (L) => !L || !L.length ? '' : `${L.length > 1 ? L.slice(0, -1).join(', ') + ' e ' + L[L.length - 1] : L[0]} não ${L.length > 1 ? 'estavam' : 'estava'} na cotação e ${L.length > 1 ? 'continuam' : 'continua'} no card. Confira se o valor já inclui.`;
 function ir(X, id) { ED = id; PASSOS++; history.pushState(null, '', '#cotador' + (id ? '/' + id : '')); tela(X.$('pagina'), X); scrollTo(0, 0); }
 
 async function lista(P, X) {
@@ -386,12 +426,13 @@ async function lista(P, X) {
   const abas = window.abasComercial ? window.abasComercial('cotacoes') : '';
   P.innerHTML = `${abas || '<button class="voltar" id="voltar">‹ Voltar</button>'}<h1 class="titulo" style="margin-top:6px"><em>Cotações</em></h1>
     <div class="sub">Preencha só o que muda; o visual, a economia e as parcelas saem prontos. Nunca mostra o custo.</div>
-    <button class="zap grande" id="novoRap" style="width:100%;margin-top:12px">Nova cotação ›</button>
+    ${PRE && (PRE.servicos || []).length ? `<button class="zap grande" id="novoTudo" style="width:100%;margin-top:12px">Proposta com tudo do card ›</button><div class="sub" style="margin:6px 0 0">Voo, ${esc([...new Set(PRE.servicos.map(x => x.produto.toLowerCase()))].join(', '))} no mesmo link.</div><button class="sec grande" id="novoRap" style="width:100%;margin-top:8px">Só os voos</button>` : '<button class="zap grande" id="novoRap" style="width:100%;margin-top:12px">Nova cotação ›</button>'}
     <details class="gsec" style="margin-top:8px"><summary><span>Outro modelo<small>Maktub Go ou Corporativo</small></span></summary><div class="botoes4" style="margin:0 0 12px"><button class="sec" id="novoGo">+ Maktub Go</button><button class="sec" id="novoCorp">+ Corporativo</button></div></details>
     ${PRE ? `<div class="config" style="margin-top:10px">Cotação para <b>${esc(PRE.cliente || '')}</b>${PRE.destino ? ' · ' + esc(PRE.destino) : ''}. Ao enviar, o atendimento vai para "Cotação enviada" no funil.</div>` : ''}
     <div class="lista" id="lsC"><div class="vazio">Carregando...</div></div>`;
   if ($('voltar')) $('voltar').onclick = () => X.ir('reunioes');
   $('novoGo').onclick = () => comCard(P, X, () => { S = comPre(NOVO_GO()); PRE = null; ir(X, 'novo'); });
+  if ($('novoTudo')) $('novoTudo').onclick = $('novoGo').onclick;
   $('novoCorp').onclick = () => comCard(P, X, () => { S = comPre(NOVO_CORP()); PRE = null; ir(X, 'novo'); });
   $('novoRap').onclick = () => comCard(P, X, () => { S = comPre(NOVO_RAP()); PRE = null; ir(X, 'novo'); });
   const r = await sb.from('propostas').select('id,modelo,titulo,cliente,destino,atualizado_em,dados').is('arquivado_em', null).order('atualizado_em', { ascending: false }).limit(300);
@@ -478,7 +519,7 @@ async function tirarVooEd(P, X, alvo) {
 
 function mais(a) {
   const [o, tipo] = a.split('|');
-  if (tipo === 'opcao') { S.opcoes.push(OPCAO(S.opcoes.length + 1)); if (S.opcoes.length === 2 && S.opcoes[0].cta === 'Quero seguir com essa viagem') S.opcoes[0].cta = 'Quero seguir com a Opção 1'; return; }
+  if (tipo === 'opcao') { S.opcoes.push({ ...OPCAO(S.opcoes.length + 1), ...(S.sem_voo ? { voos: [], incluso: S.opcoes[0].incluso } : {}) }); if (S.opcoes.length === 2 && /^Quero seguir com essa (viagem|proposta)$/.test(S.opcoes[0].cta)) S.opcoes[0].cta = 'Quero seguir com a Opção 1'; return; }
   if (tipo === 'corpop') { if (S.extras.length >= 2) return; const ant = S.extras.length ? S.extras[S.extras.length - 1] : S; S.extras.push({ nome: '', voos: JSON.parse(JSON.stringify(ant.voos)), de: '', por: '' }); return; }
   const l = get(o);
   if (tipo === 'dia') l.push({ data: '', titulo: '', destaque: false });
@@ -492,23 +533,9 @@ function formGo(X) {
   const { esc } = X;
   const hoteis = (X.fornecedores ? X.fornecedores.lista() : []).filter(f => f.tipo === 'hotel');
   const multi = S.opcoes.length > 1;
-  const op = S.opcoes.map((o, i) => {
-    const b = `opcoes.${i}`;
-    const vs = o.voos.filter(v => v.origem || v.destino);
-    const resumoVoos = vs.length ? `<div style="font-size:16px">${vs.map(v => linhaX(`<b>${h(v.rotulo || 'Voo')}</b> ${ddmm(v.data)} · ${h(v.origem)} ${h(v.saida)} → ${h(v.destino)} ${h(v.chegada)}${dmais(v) ? ` (+${dmais(v)})` : ''} · ${h(v.tipo)}`, `data-xvoo="${b}.voos#${o.voos.indexOf(v)}"`)).join('')}</div>` : '<div class="sub" style="margin:0">Nenhum voo ainda. Cole a tela da companhia acima ou preencha abaixo.</div>';
-    return `<div class="grupo">${multi ? `Opção ${i + 1} ${btnTira('opcoes#' + i)}` : 'A viagem'}</div>
-      ${multi ? inp(b + '.nome', 'Nome da opção', 'text', 'placeholder="Ex.: Voo direto + hotel no centro"') : ''}
-      <div class="sub" style="margin-top:6px"><b>Voos</b></div>
-      ${resumoVoos}
-      ${dobra(b + '.voos', `Editar voos (${vs.length})`, `${o.voos.map((v, j) => `<div style="border-top:1px solid var(--linha);padding-top:6px;margin-top:6px">${btnTira(`${b}.voos#${j}`)}
-        ${duas(inp(`${b}.voos.${j}.rotulo`, 'Rótulo', 'text', 'placeholder="Ida, Volta, Entre países"'), inp(`${b}.voos.${j}.data`, 'Data', 'date'))}
-        ${duas(inp(`${b}.voos.${j}.origem`, 'Saída de', 'text', 'placeholder="Uberlândia" data-aero="cidade" autocomplete="off"'), inp(`${b}.voos.${j}.saida`, 'Horário', 'time'))}
-        ${duas(inp(`${b}.voos.${j}.destino`, 'Chegada em', 'text', 'placeholder="Lisboa" data-aero="cidade" autocomplete="off"'), inp(`${b}.voos.${j}.chegada`, 'Horário', 'time'))}
-        ${duas(sel(`${b}.voos.${j}.tipo`, 'Tipo', ['Voo direto', 'Com 1 conexão', 'Com 2 conexões', 'Com 3 conexões', 'Com 4 conexões']), sel(`${b}.voos.${j}.periodo`, 'Período', ['', 'Voo diurno', 'Voo noturno']))}
-        ${selDias(`${b}.voos.${j}.mais1`)}</div>`).join('')}
-        ${btnMais(`${b}.voos|voo`, '+ Trecho')}
-        ${inp(b + '.bagagem', 'Bagagem', 'text', 'placeholder="Para cada um: 1 mala despachada, 1 mala de bordo de 10 kg e 1 mochila, ida e volta"')}`)}
-      <div class="sub" style="margin-top:10px"><b>Hotelaria</b></div>
+  // proposta aberta de um card sem passagem: hotel e serviços primeiro, voos fechados no fim (continuam a um toque)
+  const semV = !!S.sem_voo && !S.opcoes.some(o => o.voos.some(v => v.origem || v.destino));
+  const hotelaria = (o, b) => `<div class="sub" style="margin-top:10px"><b>Hotelaria</b></div>
       ${o.hoteis.map((ht, j) => { const c = `${b}.hoteis.${j}`; return `<div style="border-top:1px solid var(--linha);padding-top:6px;margin-top:6px">${btnTira(`${b}.hoteis#${j}`)}
         <label class="fl"><span>Hotel (escolha da base ou digite)</span><input data-k="${c}.nome" data-hotel="${c}" list="dlHot" value="${h(ht.nome)}"></label>
         ${duas(inp(c + '.entrada', 'Check-in', 'date'), inp(c + '.saida', 'Check-out', 'date'))}
@@ -519,14 +546,32 @@ function formGo(X) {
         <label class="fl"><span>Ou envie fotos do celular</span><input type="file" accept="image/*" multiple data-foto="${c}.fotos"></label>
         <div class="sub" style="margin:0">Use fotos do site do hotel, enviadas pelo hotel ou da equipe. Fotos do Google não podem ir para material de cliente.</div>
         ${inp(c + '.nota', 'Observação', 'text')}`)}</div>`; }).join('')}
-      ${btnMais(`${b}.hoteis|hotel`, '+ Hotel')}
-      <div class="sub" style="margin-top:10px"><b>Investimento</b> (para ${h(S.pessoas || '?')} ${+S.pessoas === 1 ? 'pessoa' : 'pessoas'})</div>
+      ${btnMais(`${b}.hoteis|hotel`, '+ Hotel')}`;
+  const op = S.opcoes.map((o, i) => {
+    const b = `opcoes.${i}`;
+    const vs = o.voos.filter(v => v.origem || v.destino);
+    const resumoVoos = vs.length ? `<div style="font-size:16px">${vs.map(v => linhaX(`<b>${h(v.rotulo || 'Voo')}</b> ${ddmm(v.data)} · ${h(v.origem)} ${h(v.saida)} → ${h(v.destino)} ${h(v.chegada)}${dmais(v) ? ` (+${dmais(v)})` : ''} · ${h(v.tipo)}`, `data-xvoo="${b}.voos#${o.voos.indexOf(v)}"`)).join('')}</div>` : '<div class="sub" style="margin:0">Nenhum voo ainda. Cole a tela da companhia acima ou preencha abaixo.</div>';
+    return `<div class="grupo">${multi ? `Opção ${i + 1} ${btnTira('opcoes#' + i)}` : 'A viagem'}</div>
+      ${multi ? inp(b + '.nome', 'Nome da opção', 'text', 'placeholder="Ex.: Voo direto + hotel no centro"') : ''}
+      ${semV ? '' : `<div class="sub" style="margin-top:6px"><b>Voos</b></div>
+      ${resumoVoos}`}
+      ${semV ? hotelaria(o, b) : ''}
+      ${dobra(b + '.voos', semV ? 'Acrescentar voos (opcional)' : `Editar voos (${vs.length})`, `${o.voos.map((v, j) => `<div style="border-top:1px solid var(--linha);padding-top:6px;margin-top:6px">${btnTira(`${b}.voos#${j}`)}
+        ${duas(inp(`${b}.voos.${j}.rotulo`, 'Rótulo', 'text', 'placeholder="Ida, Volta, Entre países"'), inp(`${b}.voos.${j}.data`, 'Data', 'date'))}
+        ${duas(inp(`${b}.voos.${j}.origem`, 'Saída de', 'text', 'placeholder="Uberlândia" data-aero="cidade" autocomplete="off"'), inp(`${b}.voos.${j}.saida`, 'Horário', 'time'))}
+        ${duas(inp(`${b}.voos.${j}.destino`, 'Chegada em', 'text', 'placeholder="Lisboa" data-aero="cidade" autocomplete="off"'), inp(`${b}.voos.${j}.chegada`, 'Horário', 'time'))}
+        ${duas(sel(`${b}.voos.${j}.tipo`, 'Tipo', ['Voo direto', 'Com 1 conexão', 'Com 2 conexões', 'Com 3 conexões', 'Com 4 conexões']), sel(`${b}.voos.${j}.periodo`, 'Período', ['', 'Voo diurno', 'Voo noturno']))}
+        ${selDias(`${b}.voos.${j}.mais1`)}</div>`).join('')}
+        ${btnMais(`${b}.voos|voo`, '+ Trecho')}
+        ${inp(b + '.bagagem', 'Bagagem', 'text', 'placeholder="Para cada um: 1 mala despachada, 1 mala de bordo de 10 kg e 1 mochila, ida e volta"')}`)}
+      ${semV ? '' : hotelaria(o, b)}
+      <div class="sub" style="margin-top:10px"><b>Investimento</b>${semV && !S.pessoas ? '' : ` (para ${h(S.pessoas || '?')} ${+S.pessoas === 1 ? 'pessoa' : 'pessoas'})`}</div>
       ${duas(inp(b + '.sites', 'Valor nos sites', 'num', 'placeholder="3.799,00"'), inp(b + '.cartao', o.carro.opcoes.length ? 'Maktub: voos + hotel no cartão' : 'Valor Maktub no cartão', 'num', 'placeholder="3.388,00"'))}
       ${duas(inp(b + '.parcelas', 'Parcelas sem juros', 'num'), inp(b + '.pix', 'Desconto no Pix (%)', 'num', 'placeholder="5"'))}
       <div id="rv${i}">${resumoValores(o)}</div>
       ${dobra(b + '.mais', 'Mais desta opção (roteiro, carro, datas, incluso)', `${multi ? '' : inp(b + '.nome', 'Nome da viagem', 'text', 'placeholder="Ex.: Navegando por Portugal"')}
         ${inp(b + '.resumo', 'Resumo curto', 'text', 'placeholder="Em branco: usa as noites de hotel"')}
-        ${duas(inp(b + '.embarque', 'Embarque', 'date'), inp(b + '.retorno', 'Retorno', 'date'))}
+        ${duas(inp(b + '.embarque', semV ? 'Começa em' : 'Embarque', 'date'), inp(b + '.retorno', semV ? 'Termina em' : 'Retorno', 'date'))}
         ${inp(b + '.hotelaria', 'Hotelaria (resumo)', 'text', 'placeholder="Em branco: calcula pelas datas do hotel"')}
         <div class="sub" style="margin-top:8px"><b>Sugestão de roteiro</b> (${o.dias.length} ${o.dias.length === 1 ? 'dia' : 'dias'})</div>
         ${o.dias.map((d, j) => `<div style="border-top:1px solid var(--linha);padding-top:6px;margin-top:6px"><b>Dia ${j + 1}</b>${btnTira(`${b}.dias#${j}`)}${duas(inp(`${b}.dias.${j}.data`, 'Data', 'date'), inp(`${b}.dias.${j}.titulo`, 'Título do dia'))}${inp(`${b}.dias.${j}.destaque`, 'Dia em destaque', 'check')}</div>`).join('')}
@@ -538,12 +583,13 @@ function formGo(X) {
         ${inp(b + '.incluso', 'Incluso (uma linha cada)', 'area')}
         ${inp(b + '.cta', 'Texto do botão')}`)}`;
   }).join('');
-  return `${caixaColar('Copie a tela da companhia (dos horários até o subtotal) e cole. Voos, datas e valores entram sozinhos. Ou escreva curto, uma linha por voo:', '02/12 GIG 22:10 LIS 12:05 direto<br>15/12 LIS 10:20 GIG 17:40 direto<br>site 9.800 maktub 8.900<br>Várias opções: comece cada uma com "Opção 1", "Opção 2".')}
+  const colaV = `${caixaColar('Copie a tela da companhia (dos horários até o subtotal) e cole. Voos, datas e valores entram sozinhos. Ou escreva curto, uma linha por voo:', '02/12 GIG 22:10 LIS 12:05 direto<br>15/12 LIS 10:20 GIG 17:40 direto<br>site 9.800 maktub 8.900<br>Várias opções: comece cada uma com "Opção 1", "Opção 2".')}
     <div class="botoes4"><button type="button" class="zap" data-colar="tudo">${S.opcoes[0].voos.some(FMT_GO.ok) ? 'Preencher e somar' : 'Preencher'}</button><button type="button" class="sec" data-colar="nova">Colar como nova opção</button></div>
-    ${S.opcoes[0].voos.some(FMT_GO.ok) ? '<div class="sub" style="margin:2px 0 0">Colar outra tela acrescenta os trechos novos e soma o valor do site. Para tirar um trecho, toque no X dele.</div>' : ''}
+    ${S.opcoes[0].voos.some(FMT_GO.ok) ? '<div class="sub" style="margin:2px 0 0">Colar outra tela acrescenta os trechos novos e soma o valor do site. Para tirar um trecho, toque no X dele.</div>' : ''}`;
+  return `${semV ? '' : colaV}
     <div class="grupo">Cliente</div>
     ${duas(inp('para', 'Para quem', 'text', 'placeholder="Verônica e Helena"'), inp('pessoas', 'Pessoas', 'num'))}
-    ${inp('destino', 'Destino', 'text', 'placeholder="Em branco: usa a cidade do voo de ida"')}
+    ${inp('destino', 'Destino', 'text', `placeholder="Em branco: usa a cidade ${semV ? 'do hotel' : 'do voo de ida'}"`)}
     ${dobra('capa', 'Personalizar capa e abertura (opcional)', `<div class="sub" style="margin:4px 0">Em branco, sai sozinho: título "${h(S.destino || 'Lisboa')} te espera, e a Maktub vai te levar.", linha com mês e destino, e o WhatsApp com o primeiro nome do cliente.</div>
       ${inp('kicker', 'Rótulo de cima')}
       ${inp('titulo', 'Título', 'text', 'placeholder="Um sonho em família,"')}
@@ -554,6 +600,7 @@ function formGo(X) {
     <datalist id="dlHot">${hoteis.map(f => `<option value="${esc(f.nome)}">${esc(f.cidade || '')}</option>`).join('')}</datalist>
     ${op}
     ${btnMais('x|opcao', '+ Outra opção para o cliente escolher')}
+    ${semV ? dobra('colav', 'Colar voos da companhia (opcional)', colaV) : ''}
     ${dobra('fecho', 'Fechamento e condições', `${inp('porque', 'Frase de "Por que a Maktub" (opcional)', 'area', 'placeholder="Primeira viagem internacional não precisa ser motivo de preocupação..."')}
       ${inp('consulta', 'Valores consultados em', 'date')}
       ${inp('avisos', 'Condições (uma linha cada)', 'area', 'rows="5"')}`)}`;
@@ -564,6 +611,7 @@ function autoGo(src) {
   const d = JSON.parse(JSON.stringify(src));
   d.opcoes.forEach(o => {
     const ds = o.voos.filter(v => v.origem || v.destino).map(v => v.data).filter(Boolean).sort();
+    if (!ds.length) { const he = o.hoteis.filter(x => x.nome && x.entrada).map(x => x.entrada).sort(), hs = o.hoteis.filter(x => x.nome && x.saida).map(x => x.saida).sort(); if (!o.embarque && he.length) o.embarque = he[0]; if (!o.retorno && hs.length) o.retorno = hs[hs.length - 1]; }
     if (!o.embarque && ds.length) o.embarque = ds[0];
     if (!o.retorno && ds.length > 1) o.retorno = ds[ds.length - 1];
     o.hoteis.forEach(x => { if (x.nome) { if (!x.entrada) x.entrada = o.embarque || ''; if (!x.saida) x.saida = o.retorno || ''; } });
@@ -572,7 +620,9 @@ function autoGo(src) {
   });
   const o0 = d.opcoes[0];
   if (!d.destino) { const v = o0.voos.find(v => v.destino); if (v) d.destino = v.destino; }
-  if (!d.titulo) { d.titulo = `${d.destino || 'Sua viagem'} te espera,`; if (!d.sub) d.sub = 'e a Maktub vai te levar.'; }
+  const sv = !d.opcoes.some(o => o.voos.some(v => v.origem || v.destino));
+  if (!d.destino && sv) { const x = o0.hoteis.find(x => x.cidade); if (x) d.destino = x.cidade; }
+  if (!d.titulo) { d.titulo = `${d.destino || 'Sua viagem'} te espera,`; if (!d.sub) d.sub = sv ? 'e a Maktub cuida de tudo.' : 'e a Maktub vai te levar.'; }
   if (!d.linha && o0.embarque) { const x = dt(o0.embarque); const m = MES[x.getMonth()]; d.linha = `${m.charAt(0).toUpperCase() + m.slice(1)} de ${x.getFullYear()}${d.destino ? ' · ' + d.destino : ''}`; }
   if (!d.nomeZap) d.nomeZap = String(d.para || '').trim().split(/\s+/)[0] || '';
   return d;
@@ -684,7 +734,7 @@ async function fotoUpload(el, P, X) {
 async function printUpload(el, P, X) { const f = el.files[0]; if (!f) return; S.print = await reduzir(f, 1400) || ''; editor(P, X); }
 
 /* ================= salvar e acervo ================= */
-function tituloDe() { if (S.modelo === 'rapida') return 'Rápida' + (S.cliente ? ' · ' + S.cliente : '') + (S.por ? ' · ' + brl(num(S.por)) : ''); return S.modelo === 'corp' ? `${S.codigo || 'Corporativo'} · ${S.passageiro || ''}`.trim() : [S.titulo, S.sub].filter(Boolean).join(' ').replace(/[,.]\s*$/, '') || S.opcoes[0].nome || 'Cotação'; }
+function tituloDe() { if (S.modelo === 'rapida') return 'Rápida' + (S.cliente ? ' · ' + S.cliente : '') + (S.por ? ' · ' + brl(num(S.por)) : ''); return S.modelo === 'corp' ? `${S.codigo || 'Corporativo'} · ${S.passageiro || ''}`.trim() : [S.titulo, S.sub].filter(Boolean).join(' ').replace(/[,.]\s*$/, '') || (S.sem_voo ? 'Proposta' + (S.para ? ' · ' + S.para : '') : S.opcoes[0].nome) || 'Cotação'; }
 function clienteDe() { return S.modelo === 'rapida' ? S.cliente : S.modelo === 'corp' ? S.passageiro : S.para; }
 // dois botões ao mesmo tempo (Baixar e Enviar no WhatsApp): a segunda gravação espera a primeira,
 // para a cotação nova não ser criada duas vezes no card
@@ -878,15 +928,17 @@ function gerar(X) { if (S.modelo === 'corp') return gerarCorp(X); const antes = 
 function gerarGo(X) {
   const M = MARCA, multi = S.opcoes.length > 1, pax = +S.pessoas || 0;
   const vcs = pax === 1 ? 'você' : 'vocês';
+  // proposta sem nenhum voo (só hotel, seguro, passeio...): as frases de voo e de embarque dão lugar às da estadia
+  const sv = !S.opcoes.some(o => o.voos.some(v => v.origem || v.destino)), hosp = sv && S.opcoes.some(o => o.hoteis.some(x => x.nome));
   const painel = (o, i) => {
     const p = precos(o), n = i + 1, nomeOp = o.nome || (multi ? 'Opção ' + n : 'Sua viagem');
-    const res = [['Embarque', dCurta(o.embarque)], ['Retorno', dCurta(o.retorno)], ['Viajantes', pax ? pax + (pax === 1 ? ' pessoa' : ' pessoas') : ''], ['Hotelaria', o.hotelaria]].filter(x => x[1] && !(multi && x[0] === 'Viajantes'));
+    const res = [[hosp ? 'Entrada' : sv ? 'Início' : 'Embarque', dCurta(o.embarque)], [hosp ? 'Saída' : sv ? 'Fim' : 'Retorno', dCurta(o.retorno)], [hosp ? 'Hóspedes' : 'Viajantes', pax ? pax + (pax === 1 ? ' pessoa' : ' pessoas') : ''], ['Hotelaria', o.hotelaria]].filter(x => x[1] && !(multi && /^(Viajantes|Hóspedes)$/.test(x[0])));
     const dias = o.dias.filter(d => d.titulo);
     const voos = o.voos.filter(v => v.origem || v.destino);
     const hoteis = o.hoteis.filter(x => x.nome);
     const carros = o.carro.opcoes.filter(c => c.grupo);
     let s = '';
-    if (multi || res.length) s += `<section><div class="wrap"><div class="titulo-sec"><div class="kicker">${multi ? 'Opção ' + n : 'Sua viagem'}</div><h2>${h(nomeOp)}</h2></div>${res.length ? `<div class="resumo">${res.map(([l, v]) => `<div><div class="l">${l}</div><div class="v">${h(v)}</div></div>`).join('')}</div>` : ''}</div></section>`;
+    if (multi || res.length) s += `<section><div class="wrap"><div class="titulo-sec"><div class="kicker">${multi ? 'Opção ' + n : hosp ? 'Sua estadia' : 'Sua viagem'}</div><h2>${h(nomeOp)}</h2></div>${res.length ? `<div class="resumo">${res.map(([l, v]) => `<div><div class="l">${l}</div><div class="v">${h(v)}</div></div>`).join('')}</div>` : ''}</div></section>`;
     if (dias.length) s += `<section style="padding-top:0"><div class="wrap"><div class="titulo-sec"><div class="kicker">Sugestão de roteiro</div><h2>Os dias da viagem</h2></div><div class="timeline">${dias.map((d, j) => `<article class="dia${d.destaque ? ' destaque' : ''}"><div class="data">${ddmm(d.data)}</div><div class="txt"><div class="num">Dia ${j + 1}</div><h3>${h(d.titulo)}</h3></div></article>`).join('')}</div></div></section>`;
     if (voos.length) s += `<section style="background:#fff"><div class="wrap"><div class="titulo-sec"><div class="kicker">Voos</div><h2>Como ${vcs} ${pax === 1 ? 'chega' : 'chegam'}</h2></div>${voos.map(v => `<div class="card"><div class="card-cab"><span class="rot">${h(v.rotulo)}</span><span class="dt">${dLonga(v.data)}</span></div><div class="card-corpo"><div class="rota"><div><div class="leg">Saída</div><div class="cid">${h(v.origem)}</div><div class="hora">${h(v.saida)}</div></div><div class="seta">→</div><div><div class="leg">Chegada</div><div class="cid">${h(v.destino)}</div><div class="hora">${h(v.chegada)}${dmais(v) ? `<small>+${dmais(v)}</small>` : ''}</div></div></div><div class="tags">${[v.periodo, v.tipo].filter(Boolean).map(t => `<span class="tag">${h(t)}</span>`).join('')}</div></div></div>`).join('')}<p class="nota" style="text-align:center">${o.bagagem ? h(o.bagagem) + '<br>' : ''}Horários sujeitos a alteração pela companhia aérea.</p></div></section>`;
     if (carros.length) s += `<section><div class="wrap"><div class="titulo-sec"><div class="kicker">No destino</div><h2>Aluguel de carro</h2>${o.carro.intro ? `<p class="intro">${h(o.carro.intro)} Escolham o carro e o valor total da viagem aparece logo abaixo.</p>` : ''}</div><div class="carros">${carros.map((c, j) => `<label class="carro"><input type="radio" name="carro${n}" data-preco="${num(c.valor)}" data-nome="${h(c.grupo + (c.modelos ? ': ' + c.modelos : ''))}"><div class="carro-in"><div class="carro-top"><span class="grupo">${h(c.grupo)}</span><span class="carro-val">${brl(num(c.valor))}</span></div>${c.modelos ? `<div class="modelos">${h(c.modelos)} <small>ou similar</small></div>` : ''}${c.desc ? `<div class="carro-desc">${h(c.desc)}</div>` : ''}</div></label>`).join('')}<label class="carro"><input type="radio" name="carro${n}" data-preco="0" data-nome="Sem carro" checked><div class="carro-in"><div class="carro-top"><span class="grupo">Seguir sem carro</span><span class="carro-val">R$ 0,00</span></div></div></label></div>
@@ -894,11 +946,11 @@ function gerarGo(X) {
     if (hoteis.length) s += `<section${carros.length ? ' style="background:#fff"' : ''}><div class="wrap"><div class="titulo-sec"><div class="kicker">Hotelaria</div><h2>Onde ${vcs} ${pax === 1 ? 'descansa' : 'descansam'}</h2></div>${hoteis.map(x => { const fotos = linhas(x.fotos), nt = noites(x.entrada, x.saida); const meta = [x.cidade, x.estrelas ? x.estrelas + ' estrelas' : '', nt ? nt + (nt === 1 ? ' noite' : ' noites') : '', x.entrada && x.saida ? ddmm(x.entrada) + ' a ' + ddmm(x.saida) : ''].filter(Boolean).join(' · ');
       return `<div class="card hotel">${fotos.length ? `<div class="galeria">${fotos.map(u => `<img src="${h(u)}" alt="${h(x.nome)}" loading="lazy">`).join('')}</div>` : ''}<div class="card-corpo"><div class="hotel-nome">${h(x.nome)}</div>${meta ? `<div class="hotel-meta">${h(meta)}</div>` : ''}${x.descricao ? `<p>${h(x.descricao)}</p>` : ''}${linhas(x.itens).length ? `<ul class="lista">${linhas(x.itens).map(l => `<li>${h(l)}</li>`).join('')}</ul>` : ''}${x.nota ? `<p class="nota">${h(x.nota)}</p>` : ''}</div></div>`; }).join('')}</div></section>`;
     // investimento
-    const rotPax = `${multi ? 'Opção ' + n + ' · v' : 'V'}alor para ${pax} ${pax === 1 ? 'pessoa' : 'pessoas'}`;
+    const rotPax = `${multi ? 'Opção ' + n + ' · v' : 'V'}alor ${!pax && sv ? 'total' : `para ${pax} ${pax === 1 ? 'pessoa' : 'pessoas'}`}`;
     let box = `<div class="opnome">${rotPax}</div>`;
     if (carros.length) {
       box += `<div class="precos">${p.sites ? `<div class="linha sites"><div class="rot">Nos sites de viagem</div><div class="val">${brl(p.sites)}</div></div>` : ''}
-        <div class="linha"><div class="rot">${hoteis.length ? 'Voos + hotelaria' : 'Voos'}<small>em até ${p.parc}x de ${brl(p.vparc)} sem juros</small></div><div class="val">${brl(p.cartao)}</div></div>
+        <div class="linha"><div class="rot">${sv ? (hoteis.length ? 'Hotelaria' : 'Serviços') : hoteis.length ? 'Voos + hotelaria' : 'Voos'}<small>em até ${p.parc}x de ${brl(p.vparc)} sem juros</small></div><div class="val">${brl(p.cartao)}</div></div>
         <div class="linha"><div class="rot">Aluguel de carro<small data-cnome>Sem carro</small></div><div class="val" data-cval>R$ 0,00</div></div>
         <div class="linha destaque"><div class="rot">Total da viagem</div><div class="val" data-total>${brl(p.cartao)}</div></div></div>
         <p class="obs-parc" data-obs hidden>O parcelamento do aluguel de carro é confirmado pelo nosso time no fechamento.</p>`;
@@ -913,7 +965,7 @@ function gerarGo(X) {
     const inc = linhas(o.incluso);
     box += inc.length || carros.length ? `<ul class="lista">${inc.map(l => `<li>${h(l)}</li>`).join('')}${carros.length ? `<li data-licarro hidden>Aluguel de carro conforme a opção escolhida</li>` : ''}</ul>` : '';
     s += `<section class="invest" data-op="${n}" data-base="${p.cartao}"><div class="wrap"><div class="titulo-sec"><div class="kicker" style="color:var(--dourado)">Investimento</div><h2>${h(nomeOp)}</h2></div><div class="invest-box">${box}</div>
-      <p class="urgencia">Tarifas aéreas mudam a qualquer momento e podem ficar indisponíveis nas próximas horas. Se essa viagem faz sentido pra ${vcs}, o melhor momento é agora.</p>
+      <p class="urgencia">${sv ? `${hosp ? 'Diárias' : 'Valores'} e disponibilidade mudam a qualquer momento. Se essa proposta faz sentido` : 'Tarifas aéreas mudam a qualquer momento e podem ficar indisponíveis nas próximas horas. Se essa viagem faz sentido'} pra ${vcs}, o melhor momento é agora.</p>
       <a class="cta" data-cta="${n}" data-esc="${n}" data-escnome="${h(o.nome || '')}" href="#" target="_blank" rel="noopener">${h(o.cta || 'Quero seguir com essa viagem')}</a><p class="cta-leg">Você fala direto com o nosso time pelo WhatsApp.</p></div></section>`;
     return `<div class="painel${i === 0 ? ' ativo' : ''}" id="op${n}">${s}</div>`;
   };
@@ -929,12 +981,12 @@ function gerarGo(X) {
 <div class="barra"><div class="wrap"><span>Alfaiataria de Viagens</span><span><a href="mailto:${EMAIL}">${EMAIL}</a> &nbsp;·&nbsp; <a href="https://wa.me/${ZAP}">${ZAP_TXT}</a></span></div></div>
 <header class="capa"><div class="wrap"><div class="moldura"><img class="selo" src="${M.selo}" alt="Maktub Go, Alfaiataria de Viagens e Experiências">
 <div class="kicker">${h(S.kicker)}</div><h1>${h(S.titulo)}</h1>${S.sub ? `<p class="sub">${h(S.sub)}</p>` : ''}${S.linha ? `<p class="datas">${h(S.linha)}</p>` : ''}
-${S.para ? `<p class="para">${S.opcoes.some(o => o.hoteis.some(x => x.nome) || o.dias.some(d => d.titulo)) ? 'Desenhada para' : 'Para'} ${h(S.para)}${pax ? `<span class="pax">${pax} ${pax === 1 ? 'passageiro' : 'passageiros'}</span>` : ''}</p>` : ''}</div></div></header>
+${S.para ? `<p class="para">${S.opcoes.some(o => o.hoteis.some(x => x.nome) || o.dias.some(d => d.titulo)) ? 'Desenhada para' : 'Para'} ${h(S.para)}${pax ? `<span class="pax">${pax} ${sv ? (hosp ? (pax === 1 ? 'hóspede' : 'hóspedes') : pax === 1 ? 'pessoa' : 'pessoas') : pax === 1 ? 'passageiro' : 'passageiros'}</span>` : ''}</p>` : ''}</div></div></header>
 ${S.carta ? `<div class="carta"><div class="wrap">${linhas(S.carta).map(l => `<p>${h(l)}</p>`).join('')}</div></div>` : ''}
 ${multi ? `<div class="seletor"><div class="wrap"><div class="rot">Escolha o seu caminho</div><div class="opcoes" role="tablist">${S.opcoes.map((o, i) => `<button class="opt" role="tab" aria-selected="${i === 0}" data-op="${i + 1}"><div class="n">Opção ${i + 1}</div><div class="t">${h(o.nome || 'Opção ' + (i + 1))}</div>${o.resumo ? `<div class="s">${h(o.resumo)}</div>` : ''}</button>`).join('')}</div></div></div>` : ''}
 ${S.opcoes.map(painel).join('')}
 <section><div class="wrap"><div class="titulo-sec"><img class="ornato" src="${M.ornato}" alt=""><div class="kicker">Por que a Maktub</div><h2>Cuidamos de cada detalhe</h2>${S.porque ? `<p class="intro">${h(S.porque)}</p>` : ''}</div>
-<div class="difs"><div class="dif"><h4>Time com ${vcs}</h4><p>Um time inteiro acompanhando a viagem, do planejamento ao retorno.</p></div><div class="dif"><h4>Suporte humanizado</h4><p>${pax === 1 ? 'Você fala' : 'Vocês falam'} sempre com uma pessoa, do embarque ao retorno.</p></div><div class="dif"><h4>Pós-venda dedicado</h4><p>Check-in, documentos e ajustes resolvidos por nós.</p></div><div class="dif"><h4>Roteiro sob medida</h4><p>Cada dia desenhado junto com ${vcs}, no ritmo de ${vcs}.</p></div></div></div></section>
+<div class="difs"><div class="dif"><h4>Time com ${vcs}</h4><p>Um time inteiro acompanhando a viagem, do planejamento ao retorno.</p></div><div class="dif"><h4>Suporte humanizado</h4><p>${pax === 1 ? 'Você fala' : 'Vocês falam'} sempre com uma pessoa, ${sv ? 'do começo ao fim' : 'do embarque ao retorno'}.</p></div><div class="dif"><h4>Pós-venda dedicado</h4><p>Check-in, documentos e ajustes resolvidos por nós.</p></div><div class="dif"><h4>Roteiro sob medida</h4><p>Cada dia desenhado junto com ${vcs}, no ritmo de ${vcs}.</p></div></div></div></section>
 <div class="avisos"><div class="wrap">${avisos.map(a => `<p>${h(a)}</p>`).join('')}</div></div>
 <div class="fecho"><img class="assin" src="${M.assin}" alt="Seu destino começa aqui."></div>
 <footer><img class="assin-footer" src="${M.rodape}" alt="Maktub Go"><div>${ctLinks()}</div>

@@ -120,7 +120,8 @@ export function paraServicos(v) {
   const dt = datasDe(v), L = (v.tipo === 'multi' ? v.trechos : []).filter(t => t.o || t.d);
   const o = v.tipo === 'multi' ? (L[0] || {}).o || '' : iata(v, 'origem');
   const d = v.tipo === 'multi' ? (L[L.length - 1] || {}).d || '' : iata(v, 'destino');
-  const cidade = v.tipo === 'multi' ? (L.length ? cidadeDe(L[0].d) : '') : cidadeDoCampo(v, 'destino');
+  // hotel: a cidade escrita pelo cliente vale como está ("Gramado" não vira Porto Alegre, que é só o aeroporto)
+  const td = txt(v.destino), cidade = v.tipo === 'multi' ? (L.length ? cidadeDe(L[0].d) : '') : !cod3(v.destino_cod) && td.length > 3 ? td : cidadeDoCampo(v, 'destino');
   return {
     voo: { origem: o || '', destino: d || '', tipo_trecho: v.tipo, trechos: L.map(t => `${t.o}-${t.d}${t.data ? ' ' + dm(t.data) : ''}`).join('\n'),
       data_ida: dt.ida || '', data_volta: v.tipo === 'ida' ? '' : (dt.volta || ''), passageiros: v.pax || '', bagagem: v.bagagem || '' },

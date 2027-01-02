@@ -59,13 +59,20 @@ async function dadosCard(sb: any, id: string) {
   const volta = dataTxt((v && v.volta) || (tr.length > 1 ? tr[tr.length - 1].data : '') || '');
   const tipo = v ? (v.tipo === 'ida' ? 'só ida' : v.tipo === 'multi' ? 'vários trechos' : 'ida e volta') : '';
   const fup = ((r.marcos || {})['Follow-up'] || {}).nota || '';
+  // card sem passagem (só hotel, seguro, passeio...): não há ida, volta nem passageiro; o pedido vai descrito pelos serviços
+  // deno-lint-ignore no-explicit-any
+  const itens = (Array.isArray(r.itens) ? r.itens : []).filter((x: any) => x && !x.cancelado_em);
+  // deno-lint-ignore no-explicit-any
+  const semVoo = itens.length > 0 && !itens.some((x: any) => ['Passagens', 'Maktub Corporativo'].includes(x.produto));
+  // deno-lint-ignore no-explicit-any
+  const servicos = itens.map((x: any) => [x.produto === 'Hotelaria' ? 'hospedagem' : x.produto, x.nome, x.destino, [dataTxt(x.data_ida), dataTxt(x.data_volta)].filter(Boolean).join(' a '), +x.passageiros > 0 ? `${+x.passageiros} ${+x.passageiros === 1 ? 'pessoa' : 'pessoas'}` : ''].filter(Boolean).join(', ')).join('; ');
   return {
     nome: String(r.cliente || '').trim().split(/\s+/)[0] || '',
     etapa: r.etapa || '',
     passo: r.proximo_passo_tipo || (r.etapa === 'Cotação enviada' ? 'retorno_cotacao' : r.etapa === 'Follow-up' ? 'follow_up' : ''),
     passo_texto: r.proximo_passo || '',
     produto: r.produto || '',
-    viagem: v ? [origem && destino ? `${origem} para ${destino}` : destino || origem, tipo, ida ? 'ida em ' + ida : '', volta ? 'volta em ' + volta : '', +v.pax > 0 ? `${+v.pax} ${+v.pax === 1 ? 'passageiro' : 'passageiros'}` : ''].filter(Boolean).join(', ') : String(r.trecho || ''),
+    viagem: semVoo ? servicos + ' (sem passagem aérea)' : v ? [origem && destino ? `${origem} para ${destino}` : destino || origem, tipo, ida ? 'ida em ' + ida : '', volta ? 'volta em ' + volta : '', +v.pax > 0 ? `${+v.pax} ${+v.pax === 1 ? 'passageiro' : 'passageiros'}` : ''].filter(Boolean).join(', ') : String(r.trecho || ''),
     combinado: String(fup || ''),
     notas: (notas || []).map((n: { texto: string }) => String(n.texto || '').trim()).filter(Boolean),
     propostas: (props || []).map((p: { titulo: string }) => p.titulo).filter(Boolean),
