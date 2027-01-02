@@ -186,7 +186,8 @@ export function minimoItem(x) {
   if (!x.venda) f.push({ k: 'venda', rot: 'valor de venda' });
   if (!custoDe(x) && x.produto !== 'Taxa de Planejamento') f.push({ k: usaMilhas(x) ? 'milhas' : 'custo', rot: usaMilhas(x) ? 'custo (milhas, milheiro e taxas)' : 'custo' });
   if (usaMilhas(x)) { if (!String(x.gestor || '').trim() && !String(x.conta || '').trim() && !(x.grupo && compraDe(x) === 'fornecedor' && String(x.fornecedor || '').trim())) f.push({ k: 'gestor', rot: 'gestor ou conta das milhas' }); }
-  else if (!String(x.fornecedor || '').trim()) f.push({ k: 'fornecedor', rot: 'onde comprou' });
+  // a taxa é serviço da própria Maktub: não tem onde comprar
+  else if (x.produto !== 'Taxa de Planejamento' && !String(x.fornecedor || '').trim()) f.push({ k: 'fornecedor', rot: 'onde comprou' });
   if (temFornecedor(x) && custoDe(x) > 0 && !x.fornecedor_vence_em) f.push({ k: 'fornecedor_vence_em', rot: 'data para pagar o fornecedor' });
   if (ehVoo(x)) {
     if (!String(x.localizador || '').trim()) f.push({ k: 'localizador', rot: 'localizador' });
